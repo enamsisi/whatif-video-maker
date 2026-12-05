@@ -145,7 +145,7 @@
         const heading = document.createElement('p');
         heading.textContent = 'Pilih ide yang ingin kamu kembangkan:';
         result.appendChild(heading);
-        ideas.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).forEach((line, index) => {
+        ideas.split(/\r?\n/).map(line => line.trim()).filter(Boolean).forEach((line, index) => {
           const choice = document.createElement('button');
           choice.type = 'button';
           choice.className = 'secondary';
@@ -153,7 +153,7 @@
           choice.style.width = '100%';
           choice.style.textAlign = 'left';
           choice.style.marginTop = '8px';
-          choice.textContent = line.replace(/^\\d+[.)]\\s*/, '');
+          choice.textContent = line.replace(/^\d+[.)]\s*/, '');
           choice.addEventListener('click', () => {
             $('idea').value = choice.textContent;
             saveDraft();
