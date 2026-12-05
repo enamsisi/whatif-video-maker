@@ -193,7 +193,8 @@
     const $ = (id) => document.getElementById(id);
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
-    const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj/sync';
+    const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj';
+    const STORYBOARD_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
     const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1';
     const IMAGE_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
     const VOICEOVER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/eJFEk1aTAFUFVCp2zDkgv/sync';
@@ -308,6 +309,46 @@
       }
     }
     loadDraft();
+    async function resumeStoryboardJob(jobId) {
+      const button = $('generateStoryboard');
+      button.disabled = true;
+      button.textContent = 'Memeriksa storyboard...';
+      $('storyboardStatus').textContent = 'Melanjutkan pemeriksaan storyboard yang masih diproses di server.';
+      const deadline = Date.now() + 6 * 60 * 1000;
+      try {
+        while(Date.now() < deadline) {
+          const statusResponse = await fetch(STORYBOARD_STATUS_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({job_id: jobId})
+          });
+          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal (HTTP ' + statusResponse.status + ').');
+          const statusResult = await statusResponse.json();
+          if(statusResult.status === 'completed' && statusResult.storyboard) {
+            $('storyboard').value = String(statusResult.storyboard).trim();
+            storyboardApproved = false;
+            localStorage.removeItem('whatif_active_storyboard_job');
+            saveDraft();
+            $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+            return;
+          }
+          if(statusResult.status === 'failed' || statusResult.status === 'error') {
+            localStorage.removeItem('whatif_active_storyboard_job');
+            throw new Error(statusResult.message || 'Proses pembuatan storyboard gagal.');
+          }
+          $('storyboardStatus').textContent = 'Storyboard masih diproses di server. Status: ' + (statusResult.status || 'menunggu') + '.';
+          await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+        $('storyboardStatus').textContent = 'Server masih memproses storyboard. Muat ulang halaman nanti untuk memeriksa hasilnya kembali.';
+      } catch(error) {
+        $('storyboardStatus').textContent = error.message || 'Gagal memeriksa storyboard.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Buat storyboard dengan AI';
+      }
+    }
+    const activeStoryboardJob = localStorage.getItem('whatif_active_storyboard_job');
+    if(activeStoryboardJob) resumeStoryboardJob(activeStoryboardJob);
     for(const key of keys) $(key).addEventListener('input', saveDraft);
     const resumeJobId = new URLSearchParams(window.location.search).get('job_id')
       || localStorage.getItem('whatif_active_image_job')
@@ -499,39 +540,71 @@
       }
       const button = $('generateStoryboard');
       button.disabled = true;
-      button.textContent = 'Sedang membuat storyboard...';
-      $('storyboardStatus').textContent = 'AI sedang membagi narasi menjadi adegan. Proses dapat memerlukan sekitar 1 menit; mohon tunggu dan jangan tutup halaman.';
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 120000);
+      button.textContent = 'Mengirim permintaan...';
+      const jobId = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'sb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('whatif_active_storyboard_job', jobId);
+      $('storyboardStatus').textContent = 'Permintaan diterima. AI sedang menyusun storyboard di server; halaman akan memeriksa hasil secara berkala.';
       try {
-        const response = await fetch(STORYBOARD_WEBHOOK_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({
-            script,
-            duration: Number($('duration').value),
-            format: $('format').value,
-            resolution: $('resolution').value,
-            style: $('style').value
-          }),
-          signal: controller.signal
-        });
-        const storyboard = await response.text();
-        if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
-        if(!storyboard.trim()) throw new Error('AI mengirim storyboard kosong. Coba lagi.');
-        $('storyboard').value = storyboard.trim();
-        storyboardApproved = false;
-        saveDraft();
-        $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
-        $('storyboard').focus();
+        const startController = new AbortController();
+        const startTimeout = setTimeout(() => startController.abort(), 25000);
+        let startResponse;
+        try {
+          startResponse = await fetch(STORYBOARD_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+              job_id: jobId,
+              script,
+              duration: Number($('duration').value),
+              format: $('format').value,
+              resolution: $('resolution').value,
+              style: $('style').value
+            }),
+            signal: startController.signal
+          });
+        } finally {
+          clearTimeout(startTimeout);
+        }
+        if(!startResponse.ok) throw new Error('Server tidak dapat menerima permintaan storyboard (HTTP ' + startResponse.status + ').');
+        button.textContent = 'Menunggu storyboard...';
+        const deadline = Date.now() + 6 * 60 * 1000;
+        let completed = false;
+        while(Date.now() < deadline) {
+          const statusResponse = await fetch(STORYBOARD_STATUS_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({job_id: jobId})
+          });
+          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal (HTTP ' + statusResponse.status + ').');
+          const statusResult = await statusResponse.json();
+          if(statusResult.status === 'completed' && statusResult.storyboard) {
+            $('storyboard').value = String(statusResult.storyboard).trim();
+            storyboardApproved = false;
+            localStorage.removeItem('whatif_active_storyboard_job');
+            saveDraft();
+            $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+            $('storyboard').focus();
+            completed = true;
+            break;
+          }
+          if(statusResult.status === 'failed' || statusResult.status === 'error') {
+            throw new Error(statusResult.message || 'Proses pembuatan storyboard gagal.');
+          }
+          $('storyboardStatus').textContent = 'AI masih menyusun storyboard. Status: ' + (statusResult.status || 'menunggu') + '.';
+          await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+        if(!completed) {
+          $('storyboardStatus').textContent = 'Proses masih berjalan di server. Jangan tekan tombol lagi; muat ulang halaman lalu periksa kembali beberapa saat lagi.';
+        }
       } catch(error) {
         $('storyboardStatus').textContent = error.name === 'AbortError'
-          ? 'Waktu tunggu habis setelah 2 menit. Periksa koneksi lalu coba lagi.'
+          ? 'Koneksi saat mengirim permintaan terputus. Periksa status kembali sebelum mencoba ulang.'
           : error instanceof TypeError
-            ? 'Tidak dapat terhubung ke server storyboard. Periksa koneksi atau akses webhook.'
+            ? 'Tidak dapat terhubung ke server storyboard atau pemeriksa status. Periksa koneksi internet.'
             : (error.message || 'Terjadi kesalahan saat membuat storyboard.');
       } finally {
-        clearTimeout(timeout);
         button.disabled = false;
         button.textContent = 'Buat storyboard dengan AI';
       }
