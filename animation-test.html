@@ -1,86 +1,117 @@
 <!doctype html>
 <html lang="id"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHAT IF? — Uji Animasi 3D</title>
+<title>WHAT IF? — Real 3D Animation Test</title>
 <style>
 :root{color-scheme:dark;--panel:#1a2030;--ink:#fff8e8;--muted:#b9c2d2;--orange:#ff9b38;--line:#39445b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#29344b,#10131d 62%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main{width:min(980px,100% - 28px);margin:28px auto 56px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted);margin:0 0 17px}
 .stage{background:#101827;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0008}
-canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}
+#view{display:block;width:100%;height:auto;aspect-ratio:9/16}
 .controls{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border-top:1px solid var(--line)}
 button{border:0;border-radius:10px;padding:11px 16px;font-weight:800;background:var(--orange);color:#24180e;cursor:pointer}button.secondary{background:#303b50;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
 .status{padding:0 15px 14px;background:var(--panel);color:var(--muted);font-size:13px}
 .note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#171e2c;color:var(--muted)}.note strong{color:var(--ink)}a{color:#ffb36f}
 </style></head><body><main>
 <h1>Uji Gerakan Objek — WHAT IF?</h1>
-<p>Eksperimen visual 3D stylized: bentuk membulat, pencahayaan lembut, bayangan, dan material bergradasi tanpa outline/garis tepi.</p>
-<section class="stage"><canvas id="scene" width="720" height="1280" aria-label="Animasi ilustrasi 3D stylized seseorang berjalan di kota"></canvas>
+<p>Scene ini memakai geometri 3D sungguhan: mesh, volume, perspektif kamera, dan karakter berartikulasi. Bukan gambar 2D dengan efek bayangan.</p>
+<section class="stage"><canvas id="view" width="720" height="1280" aria-label="Scene animasi 3D karakter berjalan di kota"></canvas>
 <div class="controls"><button id="play">Jeda</button><button id="record">Rekam 8 detik</button><button id="restart" class="secondary">Ulangi</button></div>
-<div class="status" id="status">Animasi berjalan. Rekaman diunduh sebagai WebM jika browser mendukung MediaRecorder.</div></section>
-<div class="note"><strong>Catatan:</strong> ini uji arah visual 3D stylized tanpa garis tepi. Karakter, kendaraan, awan, dan latar bergerak dengan JavaScript. Ini belum model 3D sungguhan atau hasil akhir video WHAT IF?.</div>
+<div class="status" id="status">Memuat engine 3D…</div></section>
+<div class="note"><strong>Yang diuji:</strong> objek 3D berbentuk mesh, karakter dengan sendi dan ayunan anggota tubuh, kota dengan bangunan ber-volume, kendaraan bergerak, kamera perspektif, dan pencahayaan 3D. Rekaman browser disimpan sebagai WebM.</div>
 <p style="margin-top:18px"><a href="./">← Kembali ke WHAT IF? Video Maker</a></p>
-</main><script>
-(()=> {
-const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
-const playBtn=document.getElementById('play'),recordBtn=document.getElementById('record'),restartBtn=document.getElementById('restart'),status=document.getElementById('status');
-const W=720,H=1280;let running=true,start=performance.now(),pausedAt=0,raf=0;
-function gradient(x,y,w,h,c1,c2){let g=ctx.createLinearGradient(x,y,x+w*.75,y+h);g.addColorStop(0,c1);g.addColorStop(1,c2);return g}
-function ellipse(x,y,rx,ry,fill,blur=0){ctx.save();ctx.shadowColor='rgba(25,35,55,.22)';ctx.shadowBlur=blur;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.restore()}
-function rounded(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
-function sphere(x,y,r,c1,c2){let g=ctx.createRadialGradient(x-r*.35,y-r*.45,r*.08,x,y,r*1.15);g.addColorStop(0,c1);g.addColorStop(1,c2);ellipse(x,y,r,r,g,8)}
-function cloud(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);let g=gradient(-50,-35,140,90,'#ffffff','#c6e0ed');ctx.shadowColor='#47738a55';ctx.shadowBlur=16;ctx.beginPath();ctx.arc(-28,5,32,Math.PI,0);ctx.arc(10,-14,43,Math.PI,0);ctx.arc(48,3,30,Math.PI,0);ctx.lineTo(78,24);ctx.lineTo(-60,24);ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.restore()}
-function building(x,y,w,h,c,shift){let xx=((x-shift)%900+900)%900-100;rounded(xx,y,w,h,12,gradient(xx,y,w,h,c,'#35466b'));for(let wy=y+42;wy<y+h-30;wy+=72)for(let wx=xx+25;wx<xx+w-22;wx+=58){rounded(wx,wy,31,39,8,gradient(wx,wy,31,39,'#fff1bd','#d8a66c'))}rounded(xx+12,y+10,w-24,13,7,'#ffffff22')}
-function limb(x1,y1,x2,y2,width,c1,c2){let dx=x2-x1,dy=y2-y1,ang=Math.atan2(dy,dx),len=Math.hypot(dx,dy);ctx.save();ctx.translate(x1,y1);ctx.rotate(ang);let g=ctx.createLinearGradient(0,-width/2,0,width/2);g.addColorStop(0,c1);g.addColorStop(1,c2);rounded(0,-width/2,len,width,width/2,g);sphere(len,0,width*.53,c1,c2);ctx.restore()}
-function draw(t){
-ctx.clearRect(0,0,W,H);
-let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#71c7e4');sky.addColorStop(.58,'#c4e4df');sky.addColorStop(1,'#f3c58d');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-sphere(575,155,75,'#fff1a8','#f4a94c');cloud(90+(t*.02)%820,240,1.05);cloud(500-(t*.014)%820,345,.75);
-building(0,430,210,430,'#e99a82',t*.028);building(240,365,220,495,'#9b9ad2',t*.028);building(500,420,210,440,'#eab66f',t*.028);
-rounded(0,835,720,120,0,gradient(0,835,720,120,'#e7bd8b','#b98965'));rounded(0,930,720,350,0,gradient(0,930,720,350,'#596b82','#26374f'));
-for(let x=-120+(t*.28)%260;x<850;x+=260)rounded(x,1080,125,14,7,'#f4d28b');
-// small storefronts with depth
-rounded(22,628,190,208,14,gradient(22,628,190,208,'#fff0d0','#d4b18d'));rounded(22,628,190,58,12,gradient(22,628,190,58,'#f58b79','#b84f62'));
-rounded(45,704,70,132,8,gradient(45,704,70,132,'#a3d8d2','#4f9f9b'));rounded(129,704,65,132,8,gradient(129,704,65,132,'#f4c17d','#ce8753'));
-rounded(275,690,160,146,12,gradient(275,690,160,146,'#fff0d2','#d7b48c'));rounded(288,710,135,50,8,'#596985');ctx.fillStyle='#fff2d5';ctx.font='800 24px system-ui';ctx.fillText('KOTA',318,743);
-// moving car
-let carX=((t*.19)%980)-180;ctx.save();ctx.translate(carX,850);ellipse(85,24,90,17,'#1d2c4055',0);rounded(0,-45,170,70,22,gradient(0,-90,170,125,'#ff9c91','#c74b59'));rounded(42,-91,88,58,22,gradient(42,-91,88,58,'#ffe4b1','#b8dce1'));ellipse(40,26,20,20,gradient(20,10,40,40,'#657487','#17253a'));ellipse(135,26,20,20,gradient(115,10,40,40,'#657487','#17253a'));ctx.restore();
-// walker shadow and articulated body
-const phase=t*.008,swing=Math.sin(phase),lift=Math.max(0,Math.cos(phase)),cx=365+Math.sin(t*.001)*12,hip=770+Math.abs(swing)*5;
-ellipse(cx,980,95,20,'#26364b40');
-ctx.save();ctx.translate(cx,0);
-// legs
-limb(-13,hip-12,-25+swing*38,hip+100-lift*16,35,'#617fc0','#263e78');limb(-25+swing*38,hip+100-lift*16,-45+swing*55,hip+190-lift*12,29,'#526eaa','#263e78');limb(-45+swing*55,hip+190-lift*12,-7+swing*55,hip+198-lift*12,24,'#f6a17d','#b85c50');
-limb(14,hip-12,20-swing*38,hip+100-(1-lift)*16,35,'#7893d0','#304779');limb(20-swing*38,hip+100-(1-lift)*16,42-swing*55,hip+190-(1-lift)*12,29,'#607bb6','#263e78');limb(42-swing*55,hip+190-(1-lift)*12,80-swing*55,hip+198-(1-lift)*12,24,'#f6a17d','#b85c50');
-// torso rounded volumetric
-let shirt=ctx.createLinearGradient(-50,hip-230,65,hip-20);shirt.addColorStop(0,'#ffb27e');shirt.addColorStop(.48,'#f47b65');shirt.addColorStop(1,'#b94d58');rounded(-49,hip-228,100,210,39,shirt);ellipse(-22,hip-205,15,65,'#ffffff22');
-// arms swinging
-limb(-42,hip-178,-72-swing*34,hip-91,27,'#e8a77f','#a96552');limb(43,hip-178,77+swing*34,hip-91,27,'#e8a77f','#a96552');sphere(-75-swing*34,hip-82,16,'#f1bd99','#b8785e');sphere(80+swing*34,hip-82,16,'#f1bd99','#b8785e');
-// neck and head
-rounded(-16,hip-282,32,50,14,gradient(-16,hip-282,32,50,'#f2c19c','#b9785f'));sphere(0,hip-318,62,'#ffdab8','#b87961');
-// hair cap, soft shapes no outlines
-let hair=ctx.createLinearGradient(-45,hip-380,50,hip-305);hair.addColorStop(0,'#53638b');hair.addColorStop(1,'#202d50');ctx.beginPath();ctx.ellipse(0,hip-350,62,38,-.08,Math.PI,Math.PI*2);ctx.fillStyle=hair;ctx.fill();ellipse(-42,hip-337,20,28,'#34466f');
-// facial features softly shaded
-ellipse(-21,hip-318,5,7,'#34405a');ellipse(22,hip-318,5,7,'#34405a');ctx.beginPath();ctx.arc(0,hip-296,17,.2,Math.PI-.2);ctx.strokeStyle='#b36e60';ctx.lineWidth=4;ctx.stroke();
-ctx.restore();
-// softly shaded trees and planters
-rounded(8,795,70,65,18,gradient(8,795,70,65,'#e99c86','#a95558'));sphere(43,754,35,'#9fd09d','#478c79');sphere(28,773,22,'#b8dda6','#579477');
-rounded(640,790,70,68,18,gradient(640,790,70,68,'#e99c86','#a95558'));sphere(675,750,37,'#a9d59c','#4d927b');sphere(655,770,23,'#c0dfa6','#639b78');
-// title card, subtle no outlines
-rounded(25,42,390,86,18,'#fff1d9dd');ctx.fillStyle='#394967';ctx.font='900 35px system-ui';ctx.fillText('KOTA YANG',48,80);ctx.fillStyle='#dc6a60';ctx.fillText('TAK PERNAH DIAM!',48,115);
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.getElementById('view'),status=document.getElementById('status');
+const playBtn=document.getElementById('play'),recordBtn=document.getElementById('record'),restartBtn=document.getElementById('restart');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#9bd6e8');scene.fog=new THREE.Fog('#9bd6e8',24,62);
+const camera=new THREE.PerspectiveCamera(38,9/16,.1,100);camera.position.set(8,7.5,17);camera.lookAt(0,3.1,0);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+scene.add(new THREE.HemisphereLight(0xe8f7ff,0x79617a,2.1));
+const sun=new THREE.DirectionalLight(0xffe4bd,3.2);sun.position.set(-7,13,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9bcaff,1.2);fill.position.set(8,7,-8);scene.add(fill);
+const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const mats={ground:mat('#d7b58b'),road:mat('#47566c'),side:mat('#e9c49a'),yellow:mat('#f5cf70'),blue:mat('#557bb7'),blue2:mat('#304c83'),skin:mat('#d99b73'),skinLight:mat('#efbd98'),shirt:mat('#f36e54'),shirtDark:mat('#c84e4a'),pants:mat('#344e87'),shoe:mat('#f4a17a'),hair:mat('#283b62'),glass:mat('#9bd9e6',.28),white:mat('#fff0d6'),leaf:mat('#62a77b'),trunk:mat('#8b634d'),red:mat('#e96b65'),orange:mat('#efa14f')};
+function mesh(geo,material,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function box(parent,x,y,z,w,h,d,material,r=0){let g;if(r){g=new THREE.BoxGeometry(w,h,d,1,1,1)}else g=new THREE.BoxGeometry(w,h,d);return mesh(g,material,parent,x,y,z)}
+function sphere(parent,x,y,z,sx,sy,sz,material){return mesh(new THREE.SphereGeometry(1,24,18),material,parent,x,y,z).scale.set(sx,sy,sz)}
+function cyl(parent,x,y,z,rt,rb,h,material){return mesh(new THREE.CylinderGeometry(rt,rb,h,20),material,parent,x,y,z)}
+// Ground, road and curb
+box(scene,0,-.34,0,80,.6,80,mats.ground);box(scene,0,-.02,3,18,.12,34,mats.road);box(scene,0,.02, -5.8,18,.18,1.2,mats.side);box(scene,0,.02,11.8,18,.18,1.2,mats.side);
+for(let z=-8;z<14;z+=5)box(scene,0,.055,z,1.7,.025,1.2,mats.yellow);
+// Buildings: solid 3D blocks with inset windows
+function building(x,z,w,h,depth,color){
+ const bmat=mat(color);box(scene,x,h/2-.1,z,w,h,depth,bmat);
+ const front=z+depth/2+.012;
+ for(let y=1.2;y<h-.7;y+=1.55)for(let xx=-w/2+.65;xx<w/2-.3;xx+=1.25){
+  box(scene,x+xx,y,front,.62,.82,.045,mat('#ffe3ad',.42));
+  box(scene,x+xx,y,front+.035,.48,.67,.035,mat('#8fc8d2',.35));
+ }
+ box(scene,x,h+.1,z,w+.12,.22,depth+.12,mat('#f4d3a2'));
 }
-function tick(now){if(running){draw(now-start-pausedAt);raf=requestAnimationFrame(tick)}}
-function setRunning(v){running=v;if(v){start=performance.now();raf=requestAnimationFrame(tick);playBtn.textContent='Jeda'}else{cancelAnimationFrame(raf);playBtn.textContent='Lanjutkan'}}
-playBtn.addEventListener('click',()=>{if(running){pausedAt+=performance.now()-start;setRunning(false)}else setRunning(true)});
-restartBtn.addEventListener('click',()=>{pausedAt=0;start=performance.now();draw(0);if(!running)setRunning(true)});
+building(-7,-5,4.6,10,3.6,'#e58d79');building(-2.8,-7,3.4,7.4,3.2,'#8b91c8');building(7,-6,5,9,3.8,'#e5a75e');building(11,-1,3.5,6,3.3,'#78a9a7');
+// shop blocks near street
+box(scene,-7,1.65,1.5,4,3.3,2.8,mat('#fff0d5'));box(scene,-7,3.4,1.5,4.1,.55,2.9,mat('#e96e68'));
+for(let x=-8.3;x<-5.7;x+=1.35){box(scene,x,1.35,2.94,.9,2,.08,mat('#7bbfc1'))}
+box(scene,-1.8,1.6,1.4,3.2,3.2,2.8,mat('#f5dfbd'));box(scene,-1.8,3.35,1.4,3.3,.4,2.9,mat('#6d789b'));
+// Stylized trees
+function tree(x,z,s=1){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cyl(g,0,1.05,0,.23,.32,2.1,mats.trunk);sphere(g,0,2.55,0,1.05,1.25,1,mats.leaf);sphere(g,-.65,2.35,.1,.7,.75,.7,mat('#83bd83'));sphere(g,.62,2.85,-.1,.72,.82,.72,mat('#4f986f'));g.scale.setScalar(s)}
+tree(-9,4,1.1);tree(9,4,1.15);tree(5,-2,.85);
+// Articulated 3D character, facing camera direction
+const person=new THREE.Group();person.position.set(2.2,0,4.4);scene.add(person);
+const torso=new THREE.Group();torso.position.y=3.25;person.add(torso);
+sphere(torso,0,.05,0,.72,.95,.42,mats.shirt);
+sphere(torso,0,.66,0,.68,.38,.4,mat('#ff9971'));
+const neck=cyl(torso,0,1.08,0,.19,.22,.43,mats.skin); 
+sphere(torso,0,1.75,0,.58,.67,.53,mats.skinLight);
+sphere(torso,0,2.12,-.02,.59,.32,.55,mats.hair);
+sphere(torso,-.4,1.98,.08,.2,.33,.3,mats.hair);
+sphere(torso,.4,1.98,.08,.2,.33,.3,mats.hair);
+// face details on forward side (+z)
+sphere(torso,-.2,1.78,.49,.045,.065,.025,mat('#28344c'));sphere(torso,.2,1.78,.49,.045,.065,.025,mat('#28344c'));
+const smile=mesh(new THREE.TorusGeometry(.13,.018,8,24,Math.PI),mat('#a65f53'),torso,0,1.55,.51);smile.rotation.z=Math.PI;
+// limb helpers create upper/lower segment pivots
+function makeLimb(parent,x,y,z,upperLen,lowerLen,material,foot=false){
+ const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);
+ const upper=mesh(new THREE.CapsuleGeometry(.17,Math.max(.1,upperLen-.34),5,12),material,pivot,0,-upperLen/2,0);upper.rotation.z=0;
+ const knee=new THREE.Group();knee.position.y=-upperLen; pivot.add(knee);
+ mesh(new THREE.CapsuleGeometry(.145,Math.max(.1,lowerLen-.29),5,12),material,knee,0,-lowerLen/2,0);
+ if(foot){sphere(knee,0,-lowerLen-.02,.19,.22,.13,.42,mats.shoe)}
+ return {pivot,knee};
+}
+const legs=[];
+for(const side of [-1,1]){const hip=new THREE.Group();hip.position.set(side*.34,-.55,0);person.add(hip);const l=makeLimb(hip,0,0,0,.82,.78,mats.pants,true);legs.push(l)}
+const arms=[];
+for(const side of [-1,1]){const shoulder=new THREE.Group();shoulder.position.set(side*.7,3.82,0);person.add(shoulder);const arm=makeLimb(shoulder,0,0,0,.72,.66,mats.skinLight,false);sphere(arm.knee,0,-.7,0,.17,.18,.17,mats.skinLight);arms.push({shoulder,...arm})}
+// Backpack
+sphere(person,-.72,3.15,-.12,.25,.65,.42,mat('#e8a64f'));
+// moving car 3D
+const car=new THREE.Group();scene.add(car);car.position.set(-10,.1,7.1);
+box(car,0,.65,0,2.8,.75,1.45,mat('#e96765'));box(car,.12,1.12,-.02,1.5,.65,1.25,mat('#f5c98d'));
+box(car,.12,1.13,.63,.65,.42,.04,mats.glass);box(car,.12,1.13,-.65,.65,.42,.04,mats.glass);
+for(const x of [-.9,.95])for(const z of [-.7,.7]){let w=mesh(new THREE.CylinderGeometry(.32,.32,.18,24),mat('#273348'),car,x,.35,z);w.rotation.x=Math.PI/2}
+function animate(t){
+ const phase=t*.006;person.position.x=2.2+Math.sin(t*.0007)*.3;person.position.y=.05+Math.abs(Math.sin(phase*2))*.06;torso.rotation.z=Math.sin(phase)*.035;
+ legs.forEach((l,i)=>{const a=phase+(i*Math.PI);l.pivot.rotation.x=Math.sin(a)*.58;l.knee.rotation.x=Math.max(0,Math.cos(a))*.78});
+ arms.forEach((a,i)=>{a.shoulder.rotation.x=Math.sin(phase+(i?0:Math.PI))*.48;a.shoulder.rotation.z=(i?1:-1)*-.12});
+ car.position.x=-10+((t*.003)%21);car.position.z=7.1;car.rotation.y=0;
+ camera.position.x=8+Math.sin(t*.00025)*.3;camera.lookAt(0,3.3,1.2);
+ renderer.render(scene,camera);
+}
+let running=true,last=0,elapsed=0,raf=0;
+function loop(now){if(running){elapsed=now-last+elapsed;last=now;animate(elapsed);raf=requestAnimationFrame(loop)}}
+function setRun(v){running=v;if(v){last=performance.now();raf=requestAnimationFrame(loop);playBtn.textContent='Jeda'}else{cancelAnimationFrame(raf);playBtn.textContent='Lanjutkan'}}
+playBtn.addEventListener('click',()=>setRun(!running));
+restartBtn.addEventListener('click',()=>{elapsed=0;last=performance.now();animate(0);if(!running)setRun(true)});
 recordBtn.addEventListener('click',()=>{
-if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas. Coba Chrome atau Edge terbaru.';return}
-const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';
-let rec;try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){status.textContent='Perekam tidak dapat dijalankan di browser ini.';return}
-const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whatif-3d-no-outline-test.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Selesai. File WebM berhasil dibuat; ini masih file uji, belum MP4 final.'};
-recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Sedang merekam animasi selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(x=>x.stop())},8000);
+ if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas.';return}
+ const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';
+ let rec;try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){status.textContent='Perekam tidak dapat dijalankan.';return}
+ const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whatif-real-3d-test.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Rekaman WebM selesai.'};
+ recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Merekam scene 3D selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(s=>s.stop())},8000)
 });
-draw(0);raf=requestAnimationFrame(tick);
-})();
-</script></body></html>
+animate(0);last=performance.now();raf=requestAnimationFrame(loop);status.textContent='Engine 3D aktif. Scene memakai mesh 3D dan kamera perspektif.';
+window.addEventListener('resize',()=>{const w=canvas.clientWidth;renderer.setSize(w,w*16/9,false);camera.aspect=9/16;camera.updateProjectionMatrix()});
+})();</script></body></html>
