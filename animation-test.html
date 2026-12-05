@@ -1,171 +1,185 @@
 <!doctype html>
-<html lang="id"><head>
+<html lang="id">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHAT IF? — Real 3D Animation Test</title>
+<title>WHAT IF? — Isometric 3D Chicken Diorama</title>
 <style>
-:root{color-scheme:dark;--panel:#1a2030;--ink:#fff8e8;--muted:#b9c2d2;--orange:#ff9b38;--line:#39445b}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#29344b,#10131d 62%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{width:min(980px,100% - 28px);margin:28px auto 56px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted);margin:0 0 17px}
-.stage{background:#101827;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0008}
+:root{color-scheme:dark;--panel:#20283a;--ink:#fff8ed;--muted:#c3c9d5;--orange:#f6ad67;--line:#3c4860}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#34415a,#121722 68%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(980px,100% - 28px);margin:26px auto 52px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted);margin:0 0 17px}
+.stage{background:#141c2b;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0008}
 #view{display:block;width:100%;height:auto;aspect-ratio:9/16}
 .controls{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border-top:1px solid var(--line)}
-button{border:0;border-radius:10px;padding:11px 16px;font-weight:800;background:var(--orange);color:#24180e;cursor:pointer}button.secondary{background:#303b50;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:800;background:var(--orange);color:#2c2118;cursor:pointer}button.secondary{background:#354159;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
 .status{padding:0 15px 14px;background:var(--panel);color:var(--muted);font-size:13px}
-.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#171e2c;color:var(--muted)}.note strong{color:var(--ink)}a{color:#ffb36f}
-</style></head><body><main>
-<h1>Uji Gerakan Objek — WHAT IF?</h1>
-<p>Scene ini memakai geometri 3D sungguhan: mesh, volume, perspektif kamera, dan karakter berartikulasi. Bukan gambar 2D dengan efek bayangan.</p>
-<section class="stage"><canvas id="view" width="720" height="1280" aria-label="Scene animasi 3D karakter berjalan di kota"></canvas>
+.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#1b2434;color:var(--muted)}.note strong{color:var(--ink)}a{color:#ffc28b}
+</style></head>
+<body><main>
+<h1>Isometric 3D — Ayam Mengais Tanah</h1>
+<p>Diorama 3D bergaya miniatur: kamera ortografis isometrik, warna pastel matte, pencahayaan lembut, ambient occlusion, dan gerakan ayam yang berulang.</p>
+<section class="stage">
+<canvas id="view" width="720" height="1280" aria-label="Diorama 3D isometrik seekor ayam sedang mengais tanah"></canvas>
 <div class="controls"><button id="play">Jeda</button><button id="record">Rekam 8 detik</button><button id="restart" class="secondary">Ulangi</button></div>
-<div class="status" id="status">Memuat engine 3D…</div></section>
-<div class="note"><strong>Yang diuji:</strong> objek 3D berbentuk mesh, karakter dengan sendi dan ayunan anggota tubuh, kota dengan bangunan ber-volume, kendaraan bergerak, kamera perspektif, dan pencahayaan 3D. Rekaman browser disimpan sebagai WebM.</div>
+<div class="status" id="status">Memuat engine 3D dan efek pencahayaan…</div>
+</section>
+<div class="note"><strong>Gaya visual:</strong> sudut kamera isometrik tanpa perspektif mengecil, objek berbentuk volume 3D, permukaan matte, palet pastel, bayangan lembut, dan sedikit bloom. Model ayam dibuat dari mesh 3D; GLTFLoader juga disiapkan untuk mengganti model dengan file .glb dari Blender nantinya.</div>
 <p style="margin-top:18px"><a href="./">← Kembali ke WHAT IF? Video Maker</a></p>
 </main>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
 const canvas=document.getElementById('view'),status=document.getElementById('status');
 const playBtn=document.getElementById('play'),recordBtn=document.getElementById('record'),restartBtn=document.getElementById('restart');
-const scene=new THREE.Scene();scene.background=new THREE.Color('#9bd6e8');scene.fog=new THREE.Fog('#9bd6e8',24,62);
-const camera=new THREE.PerspectiveCamera(38,9/16,.1,100);camera.position.set(8,7.5,17);camera.lookAt(0,3.1,0);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-scene.add(new THREE.HemisphereLight(0xe8f7ff,0x79617a,2.1));
-const sun=new THREE.DirectionalLight(0xffe4bd,3.2);sun.position.set(-7,13,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
-const fill=new THREE.DirectionalLight(0x9bcaff,1.2);fill.position.set(8,7,-8);scene.add(fill);
-const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-const mats={ground:mat('#d7b58b'),road:mat('#47566c'),side:mat('#e9c49a'),yellow:mat('#f5cf70'),blue:mat('#557bb7'),blue2:mat('#304c83'),skin:mat('#d99b73'),skinLight:mat('#efbd98'),shirt:mat('#f36e54'),shirtDark:mat('#c84e4a'),pants:mat('#344e87'),shoe:mat('#f4a17a'),hair:mat('#283b62'),glass:mat('#9bd9e6',.28),white:mat('#fff0d6'),leaf:mat('#62a77b'),trunk:mat('#8b634d'),red:mat('#e96b65'),orange:mat('#efa14f')};
-function mesh(geo,material,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function box(parent,x,y,z,w,h,d,material,r=0){let g;if(r){g=new THREE.BoxGeometry(w,h,d,1,1,1)}else g=new THREE.BoxGeometry(w,h,d);return mesh(g,material,parent,x,y,z)}
-function sphere(parent,x,y,z,sx,sy,sz,material){return mesh(new THREE.SphereGeometry(1,24,18),material,parent,x,y,z).scale.set(sx,sy,sz)}
-function cyl(parent,x,y,z,rt,rb,h,material){return mesh(new THREE.CylinderGeometry(rt,rb,h,20),material,parent,x,y,z)}
-// Ground, road and curb
-box(scene,0,-.34,0,80,.6,80,mats.ground);box(scene,0,-.02,3,18,.12,34,mats.road);box(scene,0,.02, -5.8,18,.18,1.2,mats.side);box(scene,0,.02,11.8,18,.18,1.2,mats.side);
-for(let z=-8;z<14;z+=5)box(scene,0,.055,z,1.7,.025,1.2,mats.yellow);
-// Buildings: solid 3D blocks with inset windows
-function building(x,z,w,h,depth,color){
- const bmat=mat(color);box(scene,x,h/2-.1,z,w,h,depth,bmat);
- const front=z+depth/2+.012;
- for(let y=1.2;y<h-.7;y+=1.55)for(let xx=-w/2+.65;xx<w/2-.3;xx+=1.25){
-  box(scene,x+xx,y,front,.62,.82,.045,mat('#ffe3ad',.42));
-  box(scene,x+xx,y,front+.035,.48,.67,.035,mat('#8fc8d2',.35));
- }
- box(scene,x,h+.1,z,w+.12,.22,depth+.12,mat('#f4d3a2'));
+const scene=new THREE.Scene();scene.background=new THREE.Color('#c9d9e9');scene.fog=new THREE.Fog('#c9d9e9',24,48);
+const aspect=9/16, viewHeight=15.5;
+const camera=new THREE.OrthographicCamera(-viewHeight*aspect/2,viewHeight*aspect/2,viewHeight/2,-viewHeight/2,.1,100);
+camera.position.set(13,15,16);camera.lookAt(0,1.4,0);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(720,1280,false);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+scene.add(new THREE.HemisphereLight(0xe8edff,0x8d7890,2.3));
+const sun=new THREE.DirectionalLight(0xffe6cb,3.0);sun.position.set(-7,14,9);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=15;sun.shadow.camera.bottom=-15;sun.shadow.bias=-.00015;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xb8ceff,1.25);fill.position.set(8,7,-8);scene.add(fill);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const ssao=new SSAOPass(scene,camera,720,1280);ssao.kernelRadius=12;ssao.minDistance=.003;ssao.maxDistance=.12;composer.addPass(ssao);
+const bloom=new UnrealBloomPass(new THREE.Vector2(720,1280),.22,.55,.88);composer.addPass(bloom);
+
+const M=(color,roughness=.92,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const palette={
+soil:M('#b98d69'),soil2:M('#caa17c'),grass:M('#9fbd91'),grass2:M('#b4cda0'),
+cream:M('#f6edda'),feather:M('#f5f0e5'),featherShade:M('#ddd5c7'),wing:M('#e9e0d1'),
+beak:M('#efa94b'),leg:M('#d99143'),comb:M('#d66d69'),eye:M('#333747'),
+green:M('#8eae91'),green2:M('#b1c49a'),trunk:M('#98775f'),
+wall1:M('#e6bba6'),wall2:M('#aebbd6'),roof:M('#d98f7e'),window:M('#b6d6d8'),
+stone:M('#e4d5c0'),flower:M('#e7a6a0'),white:M('#fff9eb')
+};
+function add(parent,geo,material,x=0,y=0,z=0){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function block(parent,x,y,z,w,h,d,material){return add(parent,new THREE.BoxGeometry(w,h,d),material,x,y,z)}
+function ball(parent,x,y,z,sx,sy,sz,material){const o=add(parent,new THREE.SphereGeometry(1,28,20),material,x,y,z);o.scale.set(sx,sy,sz);return o}
+function cylinder(parent,x,y,z,rt,rb,h,material,n=18){return add(parent,new THREE.CylinderGeometry(rt,rb,h,n),material,x,y,z)}
+function capsule(parent,x,y,z,r,len,material){return add(parent,new THREE.CapsuleGeometry(r,len,5,10),material,x,y,z)}
+
+// Floating square diorama base
+const base=new THREE.Group();scene.add(base);
+block(base,0,-.32,0,11,.65,11,palette.soil);
+block(base,0,.02,0,10.9,.12,10.9,palette.grass);
+block(base,0,.09,0,6.1,.08,5.4,palette.soil2);
+// little path stones
+for(let i=0;i<4;i++){const p=add(base,new THREE.CylinderGeometry(.38,.42,.08,6),palette.stone,-3.5+i*.8,.15,3.8);p.rotation.y=.3}
+// stylized background houses, like miniature diorama
+function house(x,z,w,h,wall,roof){
+ const g=new THREE.Group();g.position.set(x,.12,z);base.add(g);
+ block(g,0,h/2,0,w,h,w*.72,wall);
+ const r=add(g,new THREE.ConeGeometry(w*.72,h*.42,4),roof,0,h+h*.2,0);r.rotation.y=Math.PI/4;
+ block(g,0,.9,w*.365,.62,1.05,.06,palette.window);
+ block(g,0,.47,w*.37,.58,.1,.08,palette.roof);
 }
-building(-7,-5,4.6,10,3.6,'#e58d79');building(-2.8,-7,3.4,7.4,3.2,'#8b91c8');building(7,-6,5,9,3.8,'#e5a75e');building(11,-1,3.5,6,3.3,'#78a9a7');
-// shop blocks near street
-box(scene,-7,1.65,1.5,4,3.3,2.8,mat('#fff0d5'));box(scene,-7,3.4,1.5,4.1,.55,2.9,mat('#e96e68'));
-for(let x=-8.3;x<-5.7;x+=1.35){box(scene,x,1.35,2.94,.9,2,.08,mat('#7bbfc1'))}
-box(scene,-1.8,1.6,1.4,3.2,3.2,2.8,mat('#f5dfbd'));box(scene,-1.8,3.35,1.4,3.3,.4,2.9,mat('#6d789b'));
-// Stylized trees
-function tree(x,z,s=1){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cyl(g,0,1.05,0,.23,.32,2.1,mats.trunk);sphere(g,0,2.55,0,1.05,1.25,1,mats.leaf);sphere(g,-.65,2.35,.1,.7,.75,.7,mat('#83bd83'));sphere(g,.62,2.85,-.1,.72,.82,.72,mat('#4f986f'));g.scale.setScalar(s)}
-tree(-9,4,1.1);tree(9,4,1.15);tree(5,-2,.85);
-// 3D chicken: pecking and scratching the soil
-const chicken=new THREE.Group();
-chicken.position.set(2.2,0,4.4);
-scene.add(chicken);
-const chickenBody=new THREE.Group();
-chickenBody.position.y=0.95;
-chicken.add(chickenBody);
-const feather=mat('#f4eee0'), featherShade=mat('#d8d1c4'), wingMat=mat('#e7dfd1');
-const beakMat=mat('#f2a52f'), legMat=mat('#e5a02c'), combMat=mat('#d94d45'), eyeMat=mat('#202938');
-// Rounded body and breast
-sphere(chickenBody,0,0,0,1.02,.78,.72,feather);
-sphere(chickenBody,.12,-.18,.42,.68,.53,.43,mat('#fff8e9'));
-// Tail feathers at the rear
-for(let i=0;i<3;i++){
- sphere(chickenBody,-.2+(i-1)*.22,.38,-.68,.2,.48,.19,featherShade);
+house(-3.6,-3.5,2.2,2.7,palette.wall1,palette.roof);
+house(3.45,-3.7,2.35,3.1,palette.wall2,palette.roof);
+function tree(x,z,s=1){
+ const g=new THREE.Group();g.position.set(x,.12,z);g.scale.setScalar(s);base.add(g);
+ cylinder(g,0,.75,0,.16,.2,1.5,palette.trunk);
+ ball(g,0,1.85,0,.75,.85,.72,palette.green);
+ ball(g,-.42,1.72,.08,.5,.58,.5,palette.green2);
+ ball(g,.43,2.02,-.08,.5,.6,.5,palette.grass);
 }
-// Head pivot allows a clear pecking motion
-const headPivot=new THREE.Group();
-headPivot.position.set(.12,.48,.48);
-chickenBody.add(headPivot);
-sphere(headPivot,0,.22,.12,.43,.43,.42,feather);
-sphere(headPivot,0,.55,.08,.12,.2,.12,combMat);
-sphere(headPivot,-.15,.5,.04,.12,.18,.12,combMat);
-sphere(headPivot,.15,.5,.04,.12,.18,.12,combMat);
-// Beak points forward toward the ground
-const beak=mesh(new THREE.ConeGeometry(.18,.38,5),beakMat,headPivot,0,.02,.56);
-beak.rotation.x=Math.PI/2;
-for(const side of [-1,1]){
- sphere(headPivot,side*.31,.27,.2,.075,.085,.055,eyeMat);
- sphere(headPivot,side*.33,.3,.245,.022,.024,.018,mat('#fffdf1'));
+tree(-4.1,2.8,.9);tree(4.05,2.4,.95);tree(3.7,-1.3,.68);
+// small stones and plants
+for(let i=0;i<10;i++){
+ const x=-4.5+(i%5)*2.1,z=(i<5?-.2:4.5);
+ ball(base,x,.18,z,.16,.11,.14,i%2?palette.flower:palette.green2);
 }
-// Wings on both sides, with a subtle flap while scratching
+
+// Chicken built as articulated 3D geometry
+const chicken=new THREE.Group();chicken.position.set(.1,.2,.8);base.add(chicken);
+const body=new THREE.Group();body.position.y=.9;chicken.add(body);
+ball(body,0,0,0,.92,.7,.7,palette.feather);
+ball(body,.12,-.17,.4,.63,.48,.4,palette.cream);
+// tail feathers, fanned behind
+for(let i=0;i<4;i++){const t=ball(body,-.55+(i-1.5)*.15,.34,-.58,.17,.4,.16,palette.featherShade);t.rotation.z=-.35+(i*.2)}
+// head on a pivot, facing toward the front edge of the soil patch
+const neck=new THREE.Group();neck.position.set(.16,.35,.48);body.add(neck);
+ball(neck,0,.3,.08,.37,.4,.36,palette.feather);
+ball(neck,0,.62,.03,.11,.18,.11,palette.comb);
+ball(neck,-.13,.58,.02,.1,.15,.1,palette.comb);ball(neck,.13,.58,.02,.1,.15,.1,palette.comb);
+const beak=add(neck,new THREE.ConeGeometry(.14,.32,5),palette.beak,0,.18,.48);beak.rotation.x=Math.PI/2;
+for(const s of [-1,1]){ball(neck,s*.27,.36,.23,.055,.065,.045,palette.eye);ball(neck,s*.285,.385,.27,.018,.02,.012,palette.white)}
 const wings=[];
-for(const side of [-1,1]){
- const wingPivot=new THREE.Group();
- wingPivot.position.set(side*.72,.06,.02);
- chickenBody.add(wingPivot);
- sphere(wingPivot,side*.04,0,.02,.34,.48,.2,wingMat);
- wings.push({pivot:wingPivot,side});
+for(const s of [-1,1]){
+ const pivot=new THREE.Group();pivot.position.set(s*.68,.04,0);body.add(pivot);
+ const w=ball(pivot,s*.05,-.02,.02,.28,.39,.18,palette.wing);w.rotation.z=s*.18;
+ wings.push({pivot,side:s});
 }
-// Two articulated legs and three toes on each foot
-const feet=[];
-for(const side of [-1,1]){
- const leg=new THREE.Group();
- leg.position.set(side*.38,-.55,.05);
- chickenBody.add(leg);
- cyl(leg,0,-.19,0,.075,.09,.4,legMat);
- const ankle=new THREE.Group();
- ankle.position.set(0,-.39,.02);
- leg.add(ankle);
- cyl(ankle,0,-.06,.02,.055,.06,.18,legMat);
- for(let toe=-1;toe<=1;toe++){
-  const t=mesh(new THREE.CapsuleGeometry(.045,.22,4,8),legMat,ankle,toe*.105,-.16,.17);
-  t.rotation.x=Math.PI/2-.12;
- }
- feet.push({leg,ankle,side});
+// articulated legs, knees and toes
+const legs=[];
+for(const s of [-1,1]){
+ const upper=new THREE.Group();upper.position.set(s*.34,-.48,.08);body.add(upper);
+ capsule(upper,0,-.16,0,.065,.23,palette.leg);
+ const foot=new THREE.Group();foot.position.set(0,-.34,.03);upper.add(foot);
+ cylinder(foot,0,-.04,.03,.045,.055,.15,palette.leg,10);
+ for(let k=-1;k<=1;k++){const toe=capsule(foot,k*.09,-.12,.19,.035,.14,palette.leg);toe.rotation.x=Math.PI/2}
+ legs.push({upper,foot,side:s});
 }
-// A few loose soil clumps around the beak and feet
-const soilBits=[];
-for(let i=0;i<9;i++){
- const bit=mesh(new THREE.SphereGeometry(.055,8,6),mat(i%2?'#9a795c':'#b38a65'),chicken,
-  (Math.random()-.5)*1.5,.035,(Math.random()-.5)*1.1);
- bit.scale.set(1,.55,1);soilBits.push(bit);
+// soil crumbs for visible scratching
+const crumbs=[];
+for(let i=0;i<14;i++){
+ const c=ball(chicken,(Math.random()-.5)*1.8,.18,.65+(Math.random()-.5)*1.3,.07,.045,.07,i%2?palette.soil:palette.soil2);
+ crumbs.push({obj:c,phase:i*.63});
 }
-// moving car 3D
-const car=new THREE.Group();scene.add(car);car.position.set(-10,.1,7.1);
-box(car,0,.65,0,2.8,.75,1.45,mat('#e96765'));box(car,.12,1.12,-.02,1.5,.65,1.25,mat('#f5c98d'));
-box(car,.12,1.13,.63,.65,.42,.04,mats.glass);box(car,.12,1.13,-.65,.65,.42,.04,mats.glass);
-for(const x of [-.9,.95])for(const z of [-.7,.7]){let w=mesh(new THREE.CylinderGeometry(.32,.32,.18,24),mat('#273348'),car,x,.35,z);w.rotation.x=Math.PI/2}
-function animate(t){
- const phase=t*.006;
- const peck=Math.max(0,Math.sin(t*.0042));
- const scratch=Math.max(0,Math.sin(t*.0024+1.1));
- chicken.position.x=2.2+Math.sin(t*.00045)*.16;
- chicken.position.z=4.4+Math.sin(t*.0008)*.08;
- chickenBody.position.y=.95+Math.abs(Math.sin(phase*1.5))*.035;
- chickenBody.rotation.z=Math.sin(phase)*.025;
- headPivot.rotation.x=.08+peck*.62;
- headPivot.rotation.z=Math.sin(phase*.7)*.035;
- wings.forEach((w)=>{w.pivot.rotation.z=w.side*(.05+scratch*.12);});
- feet.forEach((f,i)=>{
-  const active=(i===0)?scratch:Math.max(0,Math.sin(t*.0024+4.2));
-  f.leg.rotation.x=-active*.72;
-  f.leg.position.z=.05-active*.16;
-  f.ankle.rotation.x=active*.2;
+// GLTFLoader hook: if a Blender-exported chicken.glb is added later, it replaces the procedural chicken.
+// Until then, the fully articulated procedural model above is shown.
+const gltfLoader=new GLTFLoader();
+gltfLoader.load('./assets/chicken.glb',gltf=>{
+ const imported=gltf.scene;imported.scale.setScalar(.9);imported.position.set(0,.05,0);
+ chicken.add(imported);body.visible=false;status.textContent='Model ayam .glb berhasil dimuat.';
+},undefined,()=>{ /* optional model absent: keep built-in articulated chicken */ });
+
+function animate(ms){
+ const t=ms*.001,peck=Math.max(0,Math.sin(t*3.1)),scratch=Math.max(0,Math.sin(t*2.1+1.2));
+ chicken.position.x=.1+Math.sin(t*.55)*.08;
+ body.position.y=.9+Math.abs(Math.sin(t*2.5))*.025;
+ body.rotation.z=Math.sin(t*1.5)*.018;
+ neck.rotation.x=.04+peck*.62;
+ wings.forEach(w=>w.pivot.rotation.z=w.side*(.035+scratch*.1));
+ legs.forEach((l,i)=>{
+  const a=i===0?scratch:Math.max(0,Math.sin(t*2.1+4.2));
+  l.upper.rotation.x=-a*.78;l.upper.position.z=.08-a*.13;l.foot.rotation.x=a*.18;
  });
- soilBits.forEach((b,i)=>{
-  const burst=Math.max(0,Math.sin(t*.0024+1.1+i*.7));
-  b.position.y=.035+burst*.16;
-  b.position.x=((i%3)-1)*.48+Math.sin(t*.003+i)*.04;
+ crumbs.forEach(c=>{
+  const burst=Math.max(0,Math.sin(t*2.1+1.2+c.phase));
+  c.obj.position.y=.18+burst*.22;
+  c.obj.position.x=Math.sin(c.phase+t*1.4)*.06+(c.phase%3-.9)*.16;
  });
- car.position.x=-10+((t*.003)%21);car.position.z=7.1;car.rotation.y=0;
- camera.position.x=8+Math.sin(t*.00025)*.3;camera.lookAt(0,1.5,1.2);
- renderer.render(scene,camera);
+ composer.render();
 }
-let running=true,last=0,elapsed=0,raf=0;
+let running=true,elapsed=0,last=0,raf=0;
 function loop(now){if(running){elapsed=now-last+elapsed;last=now;animate(elapsed);raf=requestAnimationFrame(loop)}}
 function setRun(v){running=v;if(v){last=performance.now();raf=requestAnimationFrame(loop);playBtn.textContent='Jeda'}else{cancelAnimationFrame(raf);playBtn.textContent='Lanjutkan'}}
 playBtn.addEventListener('click',()=>setRun(!running));
 restartBtn.addEventListener('click',()=>{elapsed=0;last=performance.now();animate(0);if(!running)setRun(true)});
 recordBtn.addEventListener('click',()=>{
  if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas.';return}
+ if(running)setRun(false);
  const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';
  let rec;try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){status.textContent='Perekam tidak dapat dijalankan.';return}
  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whatif-real-3d-test.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Rekaman WebM selesai.'};
- recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Merekam scene 3D selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(s=>s.stop())},8000)
+ rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whatif-isometric-chicken.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Rekaman WebM selesai.';setRun(true)};
+ recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Merekam diorama 3D selama 8 detik…';rec.start();
+ const start=performance.now();const capture=now=>{if(rec.state!=='recording')return;animate(elapsed+(now-start));if(now-start<8000)requestAnimationFrame(capture);else{rec.stop();stream.getTracks().forEach(s=>s.stop())}};requestAnimationFrame(capture);
 });
-animate(0);last=performance.now();raf=requestAnimationFrame(loop);status.textContent='Engine 3D aktif. Scene memakai mesh 3D dan kamera perspektif.';
-window.addEventListener('resize',()=>{const w=canvas.clientWidth;renderer.setSize(w,w*16/9,false);camera.aspect=9/16;camera.updateProjectionMatrix()});
+function resize(){
+ const w=canvas.clientWidth,h=w*16/9;renderer.setSize(w,h,false);composer.setSize(w,h);ssao.setSize(w,h);
+ const a=w/h;camera.left=-viewHeight*a/2;camera.right=viewHeight*a/2;camera.top=viewHeight/2;camera.bottom=-viewHeight/2;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);resize();
+animate(0);last=performance.now();raf=requestAnimationFrame(loop);
+status.textContent='Diorama aktif: kamera ortografis, material matte, soft lighting, SSAO dan bloom.';
 </script></body></html>
