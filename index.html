@@ -50,9 +50,12 @@
       <textarea id="idea" maxlength="500" placeholder="Contoh: Bagaimana jika dunia ini tidak ada ayam?"></textarea>
       <p class="hint">Cukup tulis idenya. AI akan mengembangkan cerita berdasarkan pengaturan video di bawah.</p>
       <div class="actions">
+        <button class="secondary" id="generateIdeas" type="button">Generate Ide</button>
         <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
       </div>
-      <p class="hint">Pembuatan narasi memerlukan koneksi internet dan waktu tunggu beberapa saat.</p>
+      <div id="ideasResult" class="notice" style="display:none;margin-top:14px"></div>
+      <p class="hint">Klik Generate Ide untuk meminta 5 ide baru. Pilih salah satu untuk mengisi kolom ide, lalu buat narasinya.</p>
+      <p class="hint">Pembuatan ide dan narasi memerlukan koneksi internet.</p>
     </section>
 
     <section class="panel">
@@ -106,6 +109,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
+    const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
     const keys = ['idea','duration','format','resolution','voice','script'];
     function loadDraft(){
       for(const key of keys){
@@ -118,6 +122,58 @@
     }
     loadDraft();
     for(const key of keys) $(key).addEventListener('input', saveDraft);
+    $('generateIdeas').addEventListener('click', async () => {
+      const button = $('generateIdeas');
+      const result = $('ideasResult');
+      button.disabled = true;
+      button.textContent = 'Sedang mencari ide...';
+      result.style.display = 'block';
+      result.textContent = 'AI sedang menyiapkan 5 ide WHAT IF?. Mohon tunggu.';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 28000);
+      try {
+        const response = await fetch(IDEAS_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({preference: ''}),
+          signal: controller.signal
+        });
+        const ideas = await response.text();
+        if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
+        if(!ideas.trim()) throw new Error('AI belum mengirim ide. Coba lagi.');
+        result.textContent = '';
+        const heading = document.createElement('p');
+        heading.textContent = 'Pilih ide yang ingin kamu kembangkan:';
+        result.appendChild(heading);
+        ideas.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).forEach((line, index) => {
+          const choice = document.createElement('button');
+          choice.type = 'button';
+          choice.className = 'secondary';
+          choice.style.display = 'block';
+          choice.style.width = '100%';
+          choice.style.textAlign = 'left';
+          choice.style.marginTop = '8px';
+          choice.textContent = line.replace(/^\\d+[.)]\\s*/, '');
+          choice.addEventListener('click', () => {
+            $('idea').value = choice.textContent;
+            saveDraft();
+            result.textContent = 'Ide dipilih. Kamu bisa langsung klik “Buat narasi dengan AI”.';
+            $('idea').focus();
+          });
+          result.appendChild(choice);
+        });
+      } catch(error) {
+        result.textContent = error.name === 'AbortError'
+          ? 'Waktu tunggu habis saat membuat ide. Coba lagi.'
+          : error instanceof TypeError
+            ? 'Tidak dapat terhubung ke server ide. Periksa koneksi atau akses webhook.'
+            : (error.message || 'Terjadi kesalahan saat membuat ide.');
+      } finally {
+        clearTimeout(timeout);
+        button.disabled = false;
+        button.textContent = 'Generate Ide';
+      }
+    });
     $('generateNarrative').addEventListener('click', async () => {
       const idea = $('idea').value.trim();
       const duration = Number($('duration').value);
