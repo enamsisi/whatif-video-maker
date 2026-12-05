@@ -28,7 +28,7 @@
     button.secondary{background:#30394a;color:#f5f6fa;border:1px solid #465168}
     .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .status{margin-top:12px;min-height:22px;color:#ffd0a3;font-size:.9rem}
-    .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:18px}
+    .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:18px}
     .step{border:1px solid var(--line);border-radius:11px;padding:10px 6px;text-align:center;color:var(--muted);font-size:.82rem}
     .step b{display:block;color:#fff;margin-bottom:3px}
     .step.active{border-color:var(--accent);color:#ffd0a3}
@@ -157,7 +157,7 @@
     <section class="panel">
       <h2>07 — Gambar adegan pendukung</h2>
       <div class="notice">Buat gambar berdasarkan storyboard yang sudah kamu setujui. Hasilnya akan ditampilkan di sini agar bisa diperiksa dan diunduh satu per satu.</div>
-      <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
+      <div class="actions"><button id="generateImages" type="button">Buat gambar pendukung</button></div>
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
       <p class="hint">Gambar ini digunakan untuk adegan yang tidak memerlukan klip AI bergerak.</p>
@@ -167,9 +167,9 @@
       <h2>08 — Susun video akhir</h2>
       <div class="notice">Tahap perakitan akhir akan menggunakan klip gerak AI, gambar pendukung, dan voice-over. Render Shotstack yang lama masih merupakan jalur terpisah dan dapat memerlukan layanan berbayar; jangan jalankan jika tidak ingin memakai layanan tersebut.</div>
       <div class="actions">
-        <button id="renderVideo" type="button">Buat video MP4</button>
+        <button id="renderVideo" type="button" disabled>Perakitan gratis belum tersedia</button>
       </div>
-      <div class="status" id="renderStatus" role="status" aria-live="polite">Selesaikan gambar dan voice-over terlebih dahulu.</div>
+      <div class="status" id="renderStatus" role="status" aria-live="polite">Perakitan gratis akan dihubungkan setelah klip gerak AI dan gambar pendukung tersedia. Render Shotstack lama tidak digunakan agar tidak memicu layanan berbayar.</div>
       <video id="videoPlayer" class="video-result" controls playsinline style="display:none"></video>
       <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Buka / unduh video MP4</a>
     </section>
@@ -179,9 +179,10 @@
       <div class="steps" aria-label="Tahapan pembuatan video">
         <div class="step active"><b>01</b>Narasi</div>
         <div class="step"><b>02</b>Storyboard</div>
-        <div class="step"><b>03</b>Visual kartun 2D berwarna</div>
-        <div class="step"><b>04</b>Voice-over</div>
-        <div class="step"><b>05</b>Video MP4</div>
+        <div class="step"><b>03</b>Klip gerak AI</div>
+        <div class="step"><b>04</b>Gambar pendukung</div>
+        <div class="step"><b>05</b>Voice-over</div>
+        <div class="step"><b>06</b>Video akhir</div>
       </div>
     </section>
     <footer>WHAT IF? Video Maker • Prototipe antarmuka. Draf disimpan di browser perangkat ini.</footer>
