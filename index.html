@@ -6,62 +6,125 @@
   <meta name="theme-color" content="#10131b">
   <title>WHAT IF? Video Maker</title>
   <style>
-    :root{color-scheme:dark;--bg:#10131b;--panel:#191e2a;--muted:#aab2c3;--accent:#ff9d42;--line:#303849}
+    :root{color-scheme:dark;--bg:#10131b;--panel:#191e2a;--muted:#aab2c3;--accent:#ff9d42;--line:#303849;--green:#75d6a0}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#252c3b 0,#10131b 48%);color:#f5f6fa;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
-    main{width:min(720px,100%)}
+    body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#252c3b 0,#10131b 52%);color:#f5f6fa;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 18px}
+    main{width:min(760px,100%);margin:0 auto}
     .eyebrow{color:var(--accent);font-weight:750;letter-spacing:.16em;font-size:.78rem}
     h1{font-size:clamp(2.5rem,8vw,4.5rem);line-height:1;margin:12px 0}
     h1 span{color:var(--accent)}
-    .intro{color:var(--muted);max-width:580px;margin:0 0 28px}
-    .panel{background:rgba(25,30,42,.94);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 24px 70px #0005}
-    label{display:block;font-weight:700;margin-bottom:10px}
-    textarea{width:100%;min-height:132px;resize:vertical;border:1px solid #3b465b;border-radius:14px;background:#101521;color:#fff;padding:16px;font:inherit;outline:none}
-    textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #ff9d4222}
-    button{margin-top:16px;border:0;border-radius:12px;background:var(--accent);color:#21160d;padding:13px 20px;font:700 1rem inherit;cursor:pointer}
+    .intro{color:var(--muted);max-width:620px;margin:0 0 26px}
+    .panel{background:rgba(25,30,42,.96);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,26px);margin:16px 0;box-shadow:0 20px 60px #0003}
+    h2{font-size:1.1rem;margin:0 0 16px}
+    label{display:block;font-weight:650;margin:0 0 8px}
+    textarea,input,select{width:100%;border:1px solid #3b465b;border-radius:12px;background:#101521;color:#fff;padding:13px;font:inherit;outline:none}
+    textarea{min-height:115px;resize:vertical}
+    textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #ff9d4222}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .field{min-width:0}
+    .hint,.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+    button{border:0;border-radius:12px;background:var(--accent);color:#21160d;padding:13px 18px;font:700 1rem system-ui;cursor:pointer}
     button:hover{filter:brightness(1.08)}
-    button:disabled{opacity:.55;cursor:not-allowed}
-    .note{font-size:.88rem;color:var(--muted);margin:12px 0 0}
-    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}
-    .step{border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;color:var(--muted);font-size:.85rem}
-    .step b{display:block;color:#fff;font-size:1rem;margin-bottom:3px}
-    #status{margin-top:16px;color:#ffd0a3;min-height:24px}
-    footer{color:#7f899c;font-size:.8rem;text-align:center;margin-top:20px}
-    @media(max-width:520px){.steps{grid-template-columns:repeat(2,1fr)}}
+    button.secondary{background:#30394a;color:#f5f6fa;border:1px solid #465168}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+    .status{margin-top:12px;min-height:22px;color:#ffd0a3;font-size:.9rem}
+    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:18px}
+    .step{border:1px solid var(--line);border-radius:11px;padding:10px 6px;text-align:center;color:var(--muted);font-size:.82rem}
+    .step b{display:block;color:#fff;margin-bottom:3px}
+    .step.active{border-color:var(--accent);color:#ffd0a3}
+    .pill{display:inline-block;border:1px solid #465168;border-radius:99px;padding:4px 9px;color:#cbd3e2;font-size:.78rem;margin:0 5px 6px 0}
+    .notice{border-left:3px solid var(--accent);padding:10px 12px;background:#ff9d4210;border-radius:0 10px 10px 0;color:#d7deeb;font-size:.88rem}
+    footer{color:#7f899c;font-size:.8rem;text-align:center;margin:24px 0 8px}
+    @media(max-width:540px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}}
   </style>
 </head>
 <body>
   <main>
     <div class="eyebrow">EDUKASI • EKSPERIMEN PIKIRAN</div>
     <h1>WHAT IF<span>?</span></h1>
-    <p class="intro">Ubah satu pertanyaan sederhana menjadi ide video edukasi singkat. Cukup tulis gagasanmu—alur cerita dan visual nantinya akan disusun otomatis.</p>
+    <p class="intro">Masukkan satu pertanyaan. WHAT IF? akan dirancang untuk mengubahnya menjadi video edukasi dengan narasi yang bisa kamu periksa dan edit sebelum produksi dimulai.</p>
+
     <section class="panel">
+      <h2>01 — Ide video</h2>
       <label for="idea">Apa yang ingin kamu bayangkan?</label>
       <textarea id="idea" maxlength="500" placeholder="Contoh: Bagaimana jika dunia ini tidak ada ayam?"></textarea>
-      <button id="start" type="button">Mulai buat video</button>
-      <p class="note">Format target: vertikal 9:16 • Bahasa: Indonesia • Gaya: ilustrasi 3D sederhana</p>
-      <div id="status" role="status" aria-live="polite"></div>
+      <p class="hint">Cukup tulis idenya. Sistem nantinya akan mengembangkan cerita dan menentukan visual yang sesuai.</p>
+    </section>
+
+    <section class="panel">
+      <h2>02 — Pengaturan video</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="duration">Durasi (detik)</label>
+          <input id="duration" type="number" min="15" max="600" step="5" value="60">
+          <p class="hint">Bisa diubah, 15–600 detik.</p>
+        </div>
+        <div class="field">
+          <label for="format">Format</label>
+          <select id="format"><option value="9:16" selected>Portrait 9:16</option><option value="16:9">Landscape 16:9</option><option value="1:1">Square 1:1</option></select>
+        </div>
+        <div class="field">
+          <label for="resolution">Resolusi</label>
+          <select id="resolution"><option value="1080x1920" selected>1080 × 1920 (Full HD)</option><option value="720x1280">720 × 1280 (HD)</option></select>
+        </div>
+        <div class="field">
+          <label for="voice">Gaya suara</label>
+          <select id="voice"><option value="energetic" selected>Energetic — bersemangat</option><option value="natural">Natural — santai</option><option value="documentary">Dokumenter edukasi</option></select>
+        </div>
+      </div>
+      <div style="margin-top:14px"><span class="pill">Bahasa Indonesia</span><span class="pill">Ilustrasi 3D sederhana</span><span class="pill">Narator hanya voice-over</span></div>
+    </section>
+
+    <section class="panel">
+      <h2>03 — Pemeriksaan narasi</h2>
+      <div class="notice">Narasi akan dibuat oleh AI pada tahap integrasi berikutnya. Setelah muncul di sini, kamu bisa mengubah setiap kalimat dan menyetujuinya sebelum storyboard, visual, serta suara diproses.</div>
+      <label for="script" style="margin-top:16px">Naskah narasi (bisa diedit)</label>
+      <textarea id="script" placeholder="Narasi hasil AI akan muncul di sini. Kamu juga bisa menulis atau menempelkan naskah sendiri." ></textarea>
+      <div class="actions">
+        <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
+        <button id="approveScript" type="button">Setujui narasi</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <p class="hint">Persetujuan ini belum memulai produksi. Mesin AI dan tahap video belum dihubungkan.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Alur produksi</h2>
       <div class="steps" aria-label="Tahapan pembuatan video">
-        <div class="step"><b>01</b>Cerita</div>
-        <div class="step"><b>02</b>Visual</div>
-        <div class="step"><b>03</b>Suara</div>
-        <div class="step"><b>04</b>Video</div>
+        <div class="step active"><b>01</b>Narasi</div>
+        <div class="step"><b>02</b>Storyboard & visual</div>
+        <div class="step"><b>03</b>Voice-over</div>
+        <div class="step"><b>04</b>Video MP4</div>
       </div>
     </section>
-    <footer>Versi awal • Fitur pembuatan video otomatis belum dihubungkan.</footer>
+    <footer>WHAT IF? Video Maker • Prototipe antarmuka. Draf disimpan di browser perangkat ini.</footer>
   </main>
   <script>
-    const idea = document.getElementById('idea');
-    const start = document.getElementById('start');
-    const status = document.getElementById('status');
-    start.addEventListener('click', () => {
-      const value = idea.value.trim();
-      if (!value) {
-        status.textContent = 'Tulis satu ide terlebih dahulu.';
-        idea.focus();
+    const $ = (id) => document.getElementById(id);
+    const keys = ['idea','duration','format','resolution','voice','script'];
+    function loadDraft(){
+      for(const key of keys){
+        const saved = localStorage.getItem('whatif_'+key);
+        if(saved !== null) $(key).value = saved;
+      }
+    }
+    function saveDraft(){
+      for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
+    }
+    loadDraft();
+    for(const key of keys) $(key).addEventListener('input', saveDraft);
+    $('saveScript').addEventListener('click', () => {
+      saveDraft();
+      $('status').textContent = 'Edit narasi tersimpan di browser ini.';
+    });
+    $('approveScript').addEventListener('click', () => {
+      if(!$('script').value.trim()){
+        $('status').textContent = 'Narasi masih kosong. Tunggu narasi AI terhubung atau masukkan naskah terlebih dahulu.';
+        $('script').focus();
         return;
       }
-      status.textContent = 'Ide tersimpan di halaman ini: “' + value + '”. Tahap berikutnya adalah menghubungkan pembuat cerita, visual, suara, dan video.';
+      saveDraft();
+      $('status').textContent = 'Narasi ditandai disetujui di prototipe ini. Produksi belum berjalan karena mesin AI belum dihubungkan.';
     });
   </script>
 </body>
