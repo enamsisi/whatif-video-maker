@@ -1,7 +1,7 @@
 import { resolveObjectId, createLibraryObject } from './scene-object-library.js';
 import { inferObjectAction } from './storyboard-motion-director.js';
 
-const KNOWN_ACTIONS = new Set(['idle','peck','scratch','walk','run','jump','drive','turn','brake','sway','grow','rotate','orbit']);
+const KNOWN_ACTIONS = new Set(['idle','move','peck','scratch','walk','run','jump','drive','turn','brake','sway','grow','rotate','orbit']);
 
 function parseJsonArray(raw) {
   if (!raw) return [];
