@@ -62,3 +62,10 @@ Fondasi pemuatan model dan animasi sudah dibuat, tetapi belum dihubungkan ke pro
 - The Activepieces storyboard flow validates successfully, but its prompt change is still a draft and has not been published.
 - Current limitation: only chicken, tree, car, and planet have procedural builders. Unknown models are reported, not generated automatically. Current object actions are simple predefined procedural cycles; detailed natural-language motion parameters, audio mixing, MP4 export, and production-site integration remain future work.
 - Test URL: `https://enamsisi.github.io/whatif-video-maker/storyboard-animation.html`.
+
+
+## Perluasan library prosedural (2026-12-05)
+- Menambahkan builder reusable untuk manusia, rumah, meja, kursi, buku, ponsel, komputer, uang/koin, cangkir, botol, mangkuk, piring, apel/makanan, roti, pisang, matahari, awan, gunung, batu, dan api.
+- Semua objek dibangun dari geometri Three.js dan terdaftar di `scene-library.json`; kode tersimpan di repository sehingga model dapat dibuat ulang dan digunakan kembali.
+- Ini adalah model stylized sederhana, bukan aset anatomi/tekstur realistis atau rig karakter profesional. Aksi umum seperti bergerak, berputar, dan bergoyang tersedia secara sederhana; ayam tetap memiliki aksi khusus.
+- Nama alias Indonesia dan Inggris ditambahkan agar storyboard lebih mudah menemukan objek.
