@@ -116,18 +116,7 @@
     </section>
 
     <section class="panel">
-      <h2>04 — Voice-over narasi</h2>
-      <div class="notice">Setelah narasi disetujui, buat suara berbahasa Indonesia. Audio akan disimpan di Cloudflare R2 dan bisa diputar di sini.</div>
-      <div class="actions">
-        <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
-      </div>
-      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
-      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
-      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
-    </section>
-
-    <section class="panel">
-      <h2>05 — Storyboard per adegan</h2>
+      <h2>04 — Storyboard per adegan</h2>
       <div class="notice">Setujui narasi terlebih dahulu. AI akan membaginya menjadi adegan lengkap dengan deskripsi visual, kamera, transisi, dan perkiraan durasi. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
       <div class="actions">
         <button id="generateStoryboard" type="button">Buat storyboard dengan AI</button>
@@ -141,6 +130,17 @@
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <p class="hint">Setelah storyboard disetujui, tahap berikutnya adalah membuat beberapa klip gerak AI untuk adegan terpenting dan gambar diam untuk adegan lainnya.</p>
+    </section>
+
+    <section class="panel">
+      <h2>05 — Voice-over narasi</h2>
+      <div class="notice">Setelah narasi disetujui, buat suara berbahasa Indonesia. Audio akan disimpan di Cloudflare R2 dan bisa diputar di sini.</div>
+      <div class="actions">
+        <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
+      </div>
+      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
+      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
+      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
     </section>
 
     <section class="panel">
@@ -171,7 +171,7 @@
         <button id="renderVideo" type="button" disabled>Render Shotstack lama (dinonaktifkan)</button>
         <a href="./free-video-editor.html" target="_blank" rel="noopener" style="align-self:center;color:#ffc18b">Buka Perakit Video Gratis ↗</a>
       </div>
-      <div class="status" id="renderStatus" role="status" aria-live="polite">Gunakan Perakit Video Gratis untuk menggabungkan klip Google Flow, gambar pendukung yang sudah diunduh, dan voice-over. Proses berlangsung di browser dan menghasilkan WebM. Render Shotstack lama dinonaktifkan agar tidak memicu layanan berbayar.</div>
+      <div class="status" id="renderStatus" role="status" aria-live="polite">Unduh klip dari Google Flow, gambar pendukung dari galeri, dan voice-over. Buka Perakit Video Gratis, masukkan semua file tersebut, atur urutannya, lalu rakit. Proses berlangsung di browser dan menghasilkan WebM. Render Shotstack lama dinonaktifkan agar tidak memicu layanan berbayar.</div>
       <video id="videoPlayer" class="video-result" controls playsinline style="display:none"></video>
       <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Buka / unduh video MP4</a>
     </section>
