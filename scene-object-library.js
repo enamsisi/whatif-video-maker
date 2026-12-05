@@ -182,7 +182,7 @@ function createCar({position=[0,0,0],scale=1}={}) {
   }
   for(const z of [-.38,.38]) mesh(root,new THREE.BoxGeometry(.12,.16,.08),material('#fff0b0'),[1.2,.84,z]);
   root.userData.setAction=name=>{root.userData.action=['drive','brake','turn'].includes(name)?name:'idle'};
-  root.userData.update=t=>{const a=root.userData.action;wheels.forEach((w,i)=>{w.rotation.x=a==='drive'?t*5:a==='brake'?Math.sin(t*2)*.08:0;if(a==='turn'&&i>=2)w.rotation.y=Math.sin(t*1.6)*.28;});root.position.x=position[0]+(a==='drive'?Math.sin(t*.8)*.65:0);chassis.position.y=.78+(a==='brake'?Math.abs(Math.sin(t*3))*.06:0);};
+  root.userData.update=t=>{const a=root.userData.action;wheels.forEach((w,i)=>{w.rotation.z=a==='drive'?t*5:a==='brake'?Math.sin(t*2)*.08:0;if(a==='turn'&&i>=2)w.rotation.y=Math.sin(t*1.6)*.28;});root.position.x=position[0]+(a==='drive'?Math.sin(t*.8)*.65:0);chassis.position.y=.78+(a==='brake'?Math.abs(Math.sin(t*3))*.06:0);};
   root.userData.objectId='car';root.userData.animations=['idle','drive','brake','turn'];return root;
 }
 
