@@ -156,6 +156,34 @@
     function saveDraft(){
       for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
     }
+    function renderSceneImages(images){
+      const gallery = $('sceneGallery');
+      gallery.replaceChildren();
+      images.forEach((scene, index) => {
+        const card = document.createElement('article');
+        card.className = 'scene-card';
+        const img = document.createElement('img');
+        img.src = scene.public_url;
+        img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
+        img.loading = 'lazy';
+        img.onerror = () => {
+          img.style.display = 'none';
+          const error = document.createElement('p');
+          error.className = 'hint';
+          error.textContent = 'Pratinjau gagal dimuat. Gunakan tautan di bawah untuk membuka gambar langsung.';
+          card.insertBefore(error, title);
+        };
+        const title = document.createElement('strong');
+        title.textContent = 'Adegan ' + (scene.scene || index + 1);
+        const download = document.createElement('a');
+        download.href = scene.public_url;
+        download.target = '_blank';
+        download.rel = 'noopener';
+        download.textContent = 'Buka / unduh gambar';
+        card.append(img, title, download);
+        gallery.appendChild(card);
+      });
+    }
     async function resumeImageJob(jobId) {
       const button = $('generateImages');
       button.disabled = true;
@@ -173,24 +201,9 @@
           if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal dengan kode ' + statusResponse.status + '.');
           const statusResult = await statusResponse.json();
           if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
-            statusResult.images.forEach((scene, index) => {
-              const card = document.createElement('article');
-              card.className = 'scene-card';
-              const img = document.createElement('img');
-              img.src = scene.public_url;
-              img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
-              const title = document.createElement('strong');
-              title.textContent = 'Adegan ' + (scene.scene || index + 1);
-              const download = document.createElement('a');
-              download.href = scene.public_url;
-              download.target = '_blank';
-              download.rel = 'noopener';
-              download.textContent = 'Buka / unduh gambar';
-              card.append(img, title, download);
-              $('sceneGallery').appendChild(card);
-            });
+            renderSceneImages(statusResult.images);
             $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
-            localStorage.removeItem('whatif_active_image_job');
+            localStorage.setItem('whatif_last_image_job', jobId);
             localStorage.removeItem('whatif_active_image_job');
             completed = true;
             break;
@@ -211,8 +224,11 @@
     }
     loadDraft();
     for(const key of keys) $(key).addEventListener('input', saveDraft);
-    const resumeJobId = new URLSearchParams(window.location.search).get('job_id') || localStorage.getItem('whatif_active_image_job');
+    const resumeJobId = new URLSearchParams(window.location.search).get('job_id')
+      || localStorage.getItem('whatif_active_image_job')
+      || localStorage.getItem('whatif_last_image_job');
     if(resumeJobId) {
+      localStorage.setItem('whatif_last_image_job', resumeJobId);
       localStorage.setItem('whatif_active_image_job', resumeJobId);
       resumeImageJob(resumeJobId);
     }
@@ -421,6 +437,7 @@
       const button = $('generateImages');
       const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
       localStorage.setItem('whatif_active_image_job', jobId);
+      localStorage.setItem('whatif_last_image_job', jobId);
       button.disabled = true;
       button.textContent = 'Mengirim permintaan...';
       $('imageStatus').textContent = 'Permintaan diterima. Gambar akan dibuat di latar belakang dan disimpan ke R2.';
@@ -455,23 +472,10 @@
           }
           const statusResult = await statusResponse.json();
           if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
-            statusResult.images.forEach((scene, index) => {
-              const card = document.createElement('article');
-              card.className = 'scene-card';
-              const img = document.createElement('img');
-              img.src = scene.public_url;
-              img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
-              const title = document.createElement('strong');
-              title.textContent = 'Adegan ' + (scene.scene || index + 1);
-              const download = document.createElement('a');
-              download.href = scene.public_url;
-              download.target = '_blank';
-              download.rel = 'noopener';
-              download.textContent = 'Buka / unduh gambar';
-              card.append(img, title, download);
-              $('sceneGallery').appendChild(card);
-            });
+            renderSceneImages(statusResult.images);
             $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
+            localStorage.setItem('whatif_last_image_job', jobId);
+            localStorage.removeItem('whatif_active_image_job');
             completed = true;
             break;
           }
