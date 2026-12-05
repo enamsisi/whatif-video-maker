@@ -199,11 +199,121 @@ function createPlanet({position=[0,0,0],scale=1}={}) {
   root.userData.objectId='planet';root.userData.animations=['idle','rotate','orbit'];return root;
 }
 
+
+
+// General-purpose reusable procedural objects. These are built from native
+// Three.js geometry so they work offline after the module has loaded.
+function createCommonObject(id,{position=[0,0,0],scale=1}={}) {
+  const root=new THREE.Group();root.name=id;root.position.set(...position);root.scale.setScalar(scale);
+  const wood=material('#b8875b'),darkWood=material('#76513b'),cream=material('#eee3cf');
+  const accent=material('#e87550'),blue=material('#6d9fbd'),green=material('#79a96d');
+  const dark=material('#343943'),metal=material('#aeb8bd'),red=material('#cf665d');
+  const box=(w,h,d,m,p)=>mesh(root,new THREE.BoxGeometry(w,h,d),m,p);
+  const ball=(p,s,m)=>ellipsoid(root,p,s,m);
+  const cyl=(rt,rb,h,m,p,n=16)=>mesh(root,new THREE.CylinderGeometry(rt,rb,h,n),m,p);
+  const limb=(p,r,l,m)=>capsule(root,p,r,l,m);
+  let movers=[];
+  if(id==='human'){
+    const torso=new THREE.Group();torso.position.set(0,1.15,0);root.add(torso);
+    ball([0,0,0],[.34,.48,.22],blue);
+    const head=ellipsoid(torso,[0,.68,0],[.25,.29,.24],material('#d9a77f'));
+    ellipsoid(torso,[0,.91,0],[.15,.09,.14],dark);
+    for(const side of [-1,1]){
+      const arm=new THREE.Group();arm.position.set(side*.39,.27,0);torso.add(arm);
+      capsule(arm,[0,-.24,0],.09,.35,blue);ellipsoid(arm,[0,-.46,.01],[.09,.1,.09],material('#d9a77f'));
+      const leg=new THREE.Group();leg.position.set(side*.16,-.39,0);torso.add(leg);
+      capsule(leg,[0,-.27,0],.105,.39,dark);ellipsoid(leg,[0,-.5,.08],[.12,.08,.2],dark);
+      movers.push({arm,leg,side});
+    }
+    root.userData.update=t=>{const a=root.userData.action;const swing=a==='walk'||a==='run'?Math.sin(t*(a==='run'?8:4.5)):0;movers.forEach(m=>{m.leg.rotation.x=swing*m.side*.65;m.arm.rotation.x=-swing*m.side*.5});torso.position.y=1.15+(a==='jump'?Math.abs(Math.sin(t*3))*0.65:Math.abs(swing)*.025);};
+  } else if(id==='house'){
+    box(1.8,1.25,1.5,cream,[0,.72,0]);
+    const roof=mesh(root,new THREE.ConeGeometry(1.25,.8,4),red,[0,1.72,0]);roof.rotation.y=Math.PI/4;
+    box(.42,.78,.08,wood,[0,.39,.79]);box(.32,.32,.07,blue,[-.53,.9,.79]);box(.32,.32,.07,blue,[.53,.9,.79]);
+  } else if(id==='table'){
+    box(1.5,.16,1,wood,[0,.9,0]);
+    for(const x of [-.62,.62])for(const z of [-.38,.38])box(.13,.85,.13,darkWood,[x,.43,z]);
+  } else if(id==='chair'){
+    box(.85,.14,.8,wood,[0,.58,0]);box(.85,.9,.14,darkWood,[0,1.05,-.32]);
+    for(const x of [-.32,.32])for(const z of [-.28,.28])box(.12,.55,.12,wood,[x,.28,z]);
+  } else if(id==='book'){
+    box(.95,.13,.72,red,[0,.12,0]);box(.9,.025,.66,cream,[0,.2,0]);box(.08,.16,.74,darkWood,[-.43,.12,0]);
+  } else if(id==='phone'){
+    box(.62,1.05,.08,dark,[0,.55,0]);box(.53,.82,.018,blue,[0,.58,.05]);ball([0,.09,.06],[.035,.035,.018],metal);
+  } else if(id==='computer'){
+    box(1.15,.75,.09,dark,[0,1.05,-.08]);box(1.02,.61,.025,blue,[0,1.07,-.02]);
+    box(.12,.35,.12,metal,[0,.57,-.08]);box(1.35,.09,.65,dark,[0,.35,.12]);
+  } else if(id==='coin'||id==='money'){
+    const coin=cyl(.58,.58,.09,material('#e4b94e'),[0,.45,0],32);coin.rotation.x=Math.PI/2;
+    cyl(.4,.4,.095,material('#f3d77a'),[0,.45,.055],32).rotation.x=Math.PI/2;
+  } else if(id==='cup'){
+    cyl(.35,.43,.7,cream,[0,.4,0],24);
+    mesh(root,new THREE.TorusGeometry(.32,.055,8,24),cream,[0,.77,0]);
+    const handle=mesh(root,new THREE.TorusGeometry(.22,.055,8,20),cream,[.37,.48,0]);handle.rotation.y=Math.PI/2;
+  } else if(id==='bottle'){
+    cyl(.25,.32,.72,blue,[0,.43,0],20);cyl(.14,.14,.25,blue,[0,.9,0],20);cyl(.15,.15,.1,red,[0,1.08,0],20);
+  } else if(id==='bowl'||id==='plate'){
+    const isPlate=id==='plate';cyl(isPlate?.58:.48,isPlate?.62:.18,isPlate?.09:.25,cream,[0,isPlate?.12:.12:0],32);
+  } else if(id==='apple'||id==='food'){
+    ball([0,.38,0],[.42,.43,.4],red);limb([0,.82,0],.035,.16,darkWood);ellipsoid(root,[.18,.76,0],[.16,.07,.09],green);
+  } else if(id==='bread'){
+    ball([0,.28,0],[.62,.32,.38],material('#d9a15d'));
+    for(let i=-1;i<=1;i++)box(.035,.015,.48,cream,[i*.22,.56,0]);
+  } else if(id==='banana'){
+    const curve=new THREE.TorusGeometry(.42,.14,12,24,Math.PI);const b=mesh(root,curve,material('#e8d15b'),[0,.4,0]);b.rotation.z=Math.PI/2;
+  } else if(id==='sun'){
+    ball([0,.8,0],[.55,.55,.55],material('#f3c65b'));
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;const ray=mesh(root,new THREE.ConeGeometry(.09,.28,8),material('#f3c65b'),[Math.cos(a)*.78,.8+Math.sin(a)*.78,0]);ray.rotation.z=-a+Math.PI/2;}
+  } else if(id==='cloud'){
+    const m=material('#f5f4ee');ball([0,.5,0],[.52,.32,.3],m);ball([-.35,.43,0],[.34,.25,.28],m);ball([.34,.44,0],[.38,.26,.29],m);ball([-.1,.68,0],[.32,.3,.28],m);
+  } else if(id==='mountain'){
+    const m=material('#8d9c91');mesh(root,new THREE.ConeGeometry(.85,1.8,5),m,[0,.9,0]);mesh(root,new THREE.ConeGeometry(.32,.55,5),cream,[0,1.55,.02]);
+  } else if(id==='rock'){
+    const r=mesh(root,new THREE.DodecahedronGeometry(.55,1),material('#858b88'),[0,.42,0]);r.scale.set(1,.75,.85);
+  } else if(id==='fire'){
+    const flame=mesh(root,new THREE.ConeGeometry(.42,1.15,9),material('#ef8c42'),[0,.62,0]);ellipsoid(root,[0,.22,0],[.3,.22,.3],material('#d85d3e'));
+    root.userData.update=t=>{flame.scale.y=1+Math.sin(t*7)*.12;flame.rotation.z=Math.sin(t*5)*.08;};
+  }
+  const actions=['idle','move','rotate','sway','walk','run','jump'];
+  root.userData.action='idle';
+  root.userData.setAction=name=>{root.userData.action=actions.includes(name)?name:'idle'};
+  if(!root.userData.update)root.userData.update=t=>{
+    const a=root.userData.action;
+    if(a==='rotate')root.rotation.y=t*.7;
+    if(a==='sway')root.rotation.z=Math.sin(t*2)*.09;
+    if(a==='move'||a==='walk')root.position.x=position[0]+Math.sin(t*1.2)*.65;
+    if(a==='jump')root.position.y=position[1]+Math.abs(Math.sin(t*3))*.5;
+  };
+  root.userData.objectId=id;root.userData.animations=actions;return root;
+}
+
 export const OBJECT_BUILDERS = {
   chicken: createChicken,
   tree: createTree,
   car: createCar,
-  planet: createPlanet
+  planet: createPlanet,
+  human: (options={}) => createCommonObject('human',options),
+  house: (options={}) => createCommonObject('house',options),
+  table: (options={}) => createCommonObject('table',options),
+  chair: (options={}) => createCommonObject('chair',options),
+  book: (options={}) => createCommonObject('book',options),
+  phone: (options={}) => createCommonObject('phone',options),
+  computer: (options={}) => createCommonObject('computer',options),
+  coin: (options={}) => createCommonObject('coin',options),
+  money: (options={}) => createCommonObject('money',options),
+  cup: (options={}) => createCommonObject('cup',options),
+  bottle: (options={}) => createCommonObject('bottle',options),
+  bowl: (options={}) => createCommonObject('bowl',options),
+  plate: (options={}) => createCommonObject('plate',options),
+  apple: (options={}) => createCommonObject('apple',options),
+  food: (options={}) => createCommonObject('food',options),
+  bread: (options={}) => createCommonObject('bread',options),
+  banana: (options={}) => createCommonObject('banana',options),
+  sun: (options={}) => createCommonObject('sun',options),
+  cloud: (options={}) => createCommonObject('cloud',options),
+  mountain: (options={}) => createCommonObject('mountain',options),
+  rock: (options={}) => createCommonObject('rock',options),
+  fire: (options={}) => createCommonObject('fire',options)
 };
 
 export function resolveObjectId(requestedId, catalog) {
