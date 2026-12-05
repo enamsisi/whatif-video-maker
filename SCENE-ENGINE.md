@@ -69,3 +69,12 @@ Fondasi pemuatan model dan animasi sudah dibuat, tetapi belum dihubungkan ke pro
 - Semua objek dibangun dari geometri Three.js dan terdaftar di `scene-library.json`; kode tersimpan di repository sehingga model dapat dibuat ulang dan digunakan kembali.
 - Ini adalah model stylized sederhana, bukan aset anatomi/tekstur realistis atau rig karakter profesional. Aksi umum seperti bergerak, berputar, dan bergoyang tersedia secara sederhana; ayam tetap memiliki aksi khusus.
 - Nama alias Indonesia dan Inggris ditambahkan agar storyboard lebih mudah menemukan objek.
+
+
+## Storyboard Motion Director (2026-12-06)
+- `storyboard-motion-director.js` translates Indonesian/English action descriptions into supported object actions (walk, run, peck, scratch, jump, drive, sway, rotate, and related actions).
+- Camera cues are read from `KAMERA`, `CAMERA_MOTION`, `GERAKAN_KAMERA`, or the existing `GERAKAN` field. Supported cues include close-up/medium/wide framing, zoom in/out, pan/slide, tilt, orbit, and follow/tracking of the first active object.
+- `storyboard-scene-adapter.js` applies inferred actions when an object does not specify a non-idle action. Explicit object actions take precedence.
+- `storyboard-animation.html` uses the director during preview and WebM recording. This remains a deterministic rule-based director, not an AI model that can understand every arbitrary sentence.
+- The feature uses the existing procedural object library. It does not yet convert arbitrary images into rigged 3D models, create new anatomical rigs, or connect to the production MP4/voice-over workflow.
+- Test in the isolated studio: `https://enamsisi.github.io/whatif-video-maker/storyboard-animation.html` after these changes are merged to `main`.
