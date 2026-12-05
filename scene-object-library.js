@@ -126,17 +126,20 @@ export function createChicken({ position = [0, 0, 0], scale = 1 } = {}) {
     crumbs.push({obj:c,phase:i*0.63});
   }
 
+  let activeAction = 'idle';
+  root.userData.setAction = (name) => { activeAction = ['idle','peck','scratch','walk'].includes(name) ? name : 'idle'; };
   root.userData.update = (seconds) => {
     const t=seconds;
-    const peck=Math.max(0,Math.sin(t*3.1));
-    const scratch=Math.max(0,Math.sin(t*2.1+1.2));
+    const peck=activeAction==='peck' ? Math.max(0,Math.sin(t*3.1)) : 0;
+    const scratch=activeAction==='scratch' ? Math.max(0,Math.sin(t*2.1+1.2)) : 0;
+    const walking=activeAction==='walk' ? Math.sin(t*5.2) : 0;
     root.position.x=position[0]+Math.sin(t*0.55)*0.08;
-    body.position.y=0.9+Math.abs(Math.sin(t*2.5))*0.025;
-    body.rotation.z=Math.sin(t*1.5)*0.018;
+    body.position.y=0.9+Math.abs(Math.sin(t*2.5))*0.025+Math.abs(walking)*0.045;
+    body.rotation.z=Math.sin(t*1.5)*0.018+walking*0.035;
     neck.rotation.x=0.04+peck*0.62;
     wings.forEach(w=>w.pivot.rotation.z=w.side*(0.035+scratch*0.1));
     legs.forEach((leg,i)=>{
-      const a=i===0?scratch:Math.max(0,Math.sin(t*2.1+4.2));
+      const a=activeAction==='scratch' ? (i===0?scratch:0) : activeAction==='walk' ? Math.max(0,Math.sin(t*5.2+i*Math.PI)) : 0;
       leg.upper.rotation.x=-a*0.78;
       leg.upper.position.z=0.08-a*0.13;
       leg.foot.rotation.x=a*0.18;
