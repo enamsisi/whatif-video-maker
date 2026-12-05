@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Uji Animasi 2D</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--panel:#1a2030;--ink:#f7f3e8;--muted:#aeb8ca;--orange:#ff8b32;--line:#343e52}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#25324a 0,#10131d 55%);color:var(--ink);font:15px/1.5 system-ui, sans-serif}
+main{width:min(980px,100% - 28px);margin:30px auto 60px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 6px}p{color:var(--muted);margin:0 0 18px}
+.stage{background:#111827;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0007}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;background:#8bd5e8}
+.controls{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border-top:1px solid var(--line)}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;background:var(--orange);color:#20150d;cursor:pointer}
+button.secondary{background:#303b50;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+.status{padding:0 15px 14px;background:var(--panel);color:var(--muted);font-size:13px}
+.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#171e2c;color:var(--muted)}
+.note strong{color:var(--ink)}a{color:#ffb36f}
+</style>
+</head>
+<body>
+<main>
+<h1>Uji Gerakan Objek — WHAT IF?</h1>
+<p>Demo awal mesin animasi JavaScript: karakter benar-benar berjalan, latar bergerak, dan bukan sekadar gambar yang di-zoom.</p>
+<section class="stage">
+<canvas id="scene" width="720" height="1280" aria-label="Animasi ilustrasi seseorang berjalan di kota"></canvas>
+<div class="controls">
+<button id="play">Jeda</button>
+<button id="record">Rekam 8 detik</button>
+<button id="restart" class="secondary">Ulangi</button>
+</div>
+<div class="status" id="status">Animasi berjalan. Rekaman akan diunduh sebagai WebM jika browser mendukung MediaRecorder.</div>
+</section>
+<div class="note"><strong>Yang sedang diuji:</strong> siklus langkah kaki, ayunan tangan, gerakan badan, awan, kendaraan, dan parallax latar. Ini animasi karakter 2D yang digambar dengan JavaScript, belum menghidupkan gambar AI secara otomatis. Tahap berikutnya adalah menghubungkan gerakan berdasarkan instruksi storyboard.</div>
+<p style="margin-top:18px"><a href="./">← Kembali ke WHAT IF? Video Maker</a></p>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+const playBtn=document.getElementById('play'),recordBtn=document.getElementById('record'),restartBtn=document.getElementById('restart'),status=document.getElementById('status');
+let running=true, start=performance.now(), pausedAt=0, raf=0;
+const W=720,H=1280;
+function rr(x,y,w,h,r,fill,stroke='#172033',lw=8){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function line(x1,y1,x2,y2,color='#172033',width=18){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function circle(x,y,r,fill,stroke='#172033',lw=7){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function cloud(x,y,s){ctx.fillStyle='#fff4dc';ctx.strokeStyle='#172033';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,34*s,Math.PI,0);ctx.arc(x+42*s,y-20*s,43*s,Math.PI,0);ctx.arc(x+88*s,y,32*s,Math.PI,0);ctx.lineTo(x+120*s,y+24*s);ctx.lineTo(x-30*s,y+24*s);ctx.closePath();ctx.fill();ctx.stroke()}
+function building(x,y,w,h,color,offset){let xx=((x-offset)%900+900)%900-100;rr(xx,y,w,h,8,color);for(let wy=y+35;wy<y+h-25;wy+=65)for(let wx=xx+24;wx<xx+w-15;wx+=55)rr(wx,wy,27,34,4,'#ffe5a6',null)}
+function draw(t){
+ctx.clearRect(0,0,W,H);
+let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#62c9e5');sky.addColorStop(.62,'#b5e9e4');sky.addColorStop(1,'#f6cf83');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+circle(570,155,66,'#ffcf58',null);
+cloud(100+(t*.018)%800,210,.9);cloud(470-(t*.012)%700,330,.65);
+building(10,430,190,390,'#f58a54',t*.025);building(250,350,210,470,'#7e91c8',t*.025);building(510,410,180,410,'#e9a64f',t*.025);
+ctx.fillStyle='#e9c17d';ctx.fillRect(0,850,W,430);
+ctx.fillStyle='#4c5966';ctx.fillRect(0,925,W,180);
+ctx.fillStyle='#f8df9c';for(let x=-100+(t*.22)%260;x<W;x+=260)ctx.fillRect(x,1008,130,13);
+ctx.fillStyle='#d5a46a';ctx.fillRect(0,850,W,76);
+for(let x=-200+(t*.09)%280;x<W+200;x+=280){let carX=x;rr(carX,785,160,75,20,'#e85f4f');rr(carX+35,747,85,55,15,'#ffcf58');circle(carX+40,865,19,'#243044');circle(carX+125,865,19,'#243044')}
+let phase=t*.009, stride=Math.sin(phase), lift=Math.max(0,Math.cos(phase));
+let cx=355+Math.sin(t*.0012)*18, hipY=750+Math.abs(stride)*7;
+ctx.save();ctx.translate(cx,0);
+line(-8,hipY-15,-17+stride*42,hipY+115-lift*18,'#263d72',32);
+line(-17+stride*42,hipY+115-lift*18,-34+stride*60,hipY+205-lift*10,'#263d72',29);
+line(-34+stride*60,hipY+205-lift*10,-3+stride*60,hipY+211-lift*10,'#f05b43',22);
+line(12,hipY-15,15-stride*42,hipY+115-(1-lift)*18,'#263d72',32);
+line(15-stride*42,hipY+115-(1-lift)*18,30-stride*60,hipY+205-(1-lift)*10,'#263d72',29);
+line(30-stride*60,hipY+205-(1-lift)*10,62-stride*60,hipY+211-(1-lift)*10,'#f05b43',22);
+rr(-48,hipY-185,96,190,25,'#ff8b32');
+let armA=stride*38;
+line(-42,hipY-155,-72-armA,hipY-65,'#f4b27d',24);
+circle(-72-armA,hipY-58,14,'#f4b27d');
+line(42,hipY-155,75+armA,hipY-70,'#f4b27d',24);
+circle(75+armA,hipY-62,14,'#f4b27d');
+circle(0,hipY-245+Math.abs(stride)*5,62,'#f4b27d');
+ctx.beginPath();ctx.arc(0,hipY-265,64,Math.PI,Math.PI*2);ctx.lineTo(64,hipY-244);ctx.lineTo(-64,hipY-244);ctx.closePath();ctx.fillStyle='#273c70';ctx.fill();ctx.lineWidth=8;ctx.strokeStyle='#172033';ctx.stroke();
+circle(-22,hipY-247,5,'#172033',null);circle(22,hipY-247,5,'#172033',null);
+ctx.beginPath();ctx.arc(0,hipY-222,17,.15,Math.PI-.15);ctx.strokeStyle='#a84639';ctx.lineWidth=6;ctx.stroke();
+ctx.restore();
+rr(28,45,310,66,18,'#fff4dc');ctx.fillStyle='#172033';ctx.font='bold 30px system-ui';ctx.fillText('KOTA YANG BERGERAK',48,88);
+}
+function tick(now){if(running){draw(now-start-pausedAt);raf=requestAnimationFrame(tick)}}
+function setRunning(v){running=v;if(v){start=performance.now();raf=requestAnimationFrame(tick);playBtn.textContent='Jeda'}else{cancelAnimationFrame(raf);playBtn.textContent='Lanjutkan'}}
+playBtn.addEventListener('click',()=>{if(running){pausedAt+=performance.now()-start;setRunning(false)}else setRunning(true)});
+restartBtn.addEventListener('click',()=>{pausedAt=0;start=performance.now();draw(0);if(!running)setRunning(true)});
+recordBtn.addEventListener('click',async()=>{
+if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas. Coba Chrome atau Edge versi terbaru.';return}
+const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';
+let rec;try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){status.textContent='Perekam tidak dapat dijalankan di browser ini.';return}
+const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='whatif-uji-animasi-2d.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Selesai. File WebM berhasil dibuat. Ini masih file uji, belum MP4 final.'};
+recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Sedang merekam animasi selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(x=>x.stop())},8000)
+});
+draw(0);raf=requestAnimationFrame(tick);
+})();
+</script>
+</body></html>
