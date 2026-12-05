@@ -44,7 +44,9 @@ export function resolveStoryboardAssets(scenes,catalog) {
     const entry=resolveObjectId(object.requestedId,catalog);
     if(!entry)return {...object,status:'unknown-object',catalogId:null};
     if(entry.status!=='available')return {...object,status:'asset-not-ready',catalogId:entry.id};
-    return {...object,status:'available',catalogId:entry.id,reusable:entry.reusable===true};
+    const supportedActions=new Set(['idle',...Object.keys(entry.actions||{})]);
+    const actionValid=supportedActions.has(object.requestedAction);
+    return {...object,status:actionValid?'available':'unsupported-action',catalogId:entry.id,reusable:entry.reusable===true,actionValid,supportedActions:[...supportedActions]};
   })}));
 }
 
@@ -54,16 +56,16 @@ export function instantiateStoryboardScene(scene,catalog) {
     const result=createLibraryObject(spec.catalogId,{position:spec.position,scale:spec.scale},catalog);
     if(result.ok){
       result.object.rotation.set(...spec.rotation);
-      result.object.userData.setAction?.(spec.action);
+      result.object.userData.setAction?.(spec.actionValid===false?'idle':spec.action);
     }
-    return {...spec,instance:result.ok?result.object:null,status:result.ok?'loaded':result.reason};
+    return {...spec,instance:result.ok?result.object:null,status:result.ok?(spec.actionValid===false?'loaded-idle-fallback':'loaded'):result.reason};
   });
 }
 
 export function buildMissingAssetQueue(resolvedScenes) {
   const queue=new Map();
   for(const scene of resolvedScenes)for(const object of scene.resolvedObjects||[]){
-    if(object.status==='available')continue;
+    if(object.status==='available'||object.status==='unsupported-action')continue;
     const key=String(object.requestedId||'unnamed').toLowerCase();
     if(!queue.has(key))queue.set(key,{requestedId:object.requestedId||'unnamed',status:object.status,occurrences:[],requestedActions:[]});
     const item=queue.get(key);
