@@ -123,6 +123,7 @@
       </div>
       <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
       <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
+      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
     </section>
 
     <section class="panel">
@@ -167,9 +168,10 @@
       <h2>08 — Susun video akhir</h2>
       <div class="notice">Tahap perakitan akhir akan menggunakan klip gerak AI, gambar pendukung, dan voice-over. Render Shotstack yang lama masih merupakan jalur terpisah dan dapat memerlukan layanan berbayar; jangan jalankan jika tidak ingin memakai layanan tersebut.</div>
       <div class="actions">
-        <button id="renderVideo" type="button" disabled>Perakitan gratis belum tersedia</button>
+        <button id="renderVideo" type="button" disabled>Render Shotstack lama (dinonaktifkan)</button>
+        <a href="./free-video-editor.html" target="_blank" rel="noopener" style="align-self:center;color:#ffc18b">Buka Perakit Video Gratis ↗</a>
       </div>
-      <div class="status" id="renderStatus" role="status" aria-live="polite">Perakitan gratis akan dihubungkan setelah klip gerak AI dan gambar pendukung tersedia. Render Shotstack lama tidak digunakan agar tidak memicu layanan berbayar.</div>
+      <div class="status" id="renderStatus" role="status" aria-live="polite">Gunakan Perakit Video Gratis untuk menggabungkan klip Google Flow, gambar pendukung yang sudah diunduh, dan voice-over. Proses berlangsung di browser dan menghasilkan WebM. Render Shotstack lama dinonaktifkan agar tidak memicu layanan berbayar.</div>
       <video id="videoPlayer" class="video-result" controls playsinline style="display:none"></video>
       <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Buka / unduh video MP4</a>
     </section>
@@ -680,6 +682,8 @@
         if(!audioUrl) throw new Error(payload?.message || 'URL audio tidak ditemukan pada respons server.');
         $('voicePlayer').src = audioUrl;
         $('voicePlayer').style.display = 'block';
+        $('voiceDownload').href = audioUrl;
+        $('voiceDownload').style.display = 'inline-block';
         $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
         localStorage.setItem('whatif_last_voice_url', audioUrl);
         localStorage.setItem('whatif_last_voice_job', jobId);
@@ -785,6 +789,8 @@
     if(savedVoiceUrl) {
       $('voicePlayer').src = savedVoiceUrl;
       $('voicePlayer').style.display = 'block';
+      $('voiceDownload').href = savedVoiceUrl;
+      $('voiceDownload').style.display = 'inline-block';
       $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
     }
     const savedVideoUrl = localStorage.getItem('whatif_last_video_url');
