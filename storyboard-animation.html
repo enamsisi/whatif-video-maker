@@ -50,6 +50,8 @@ const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.96});
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,22),mat('#b98d69'));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
 const grass=new THREE.Mesh(new THREE.PlaneGeometry(12,12),mat('#9fbd91'));grass.rotation.x=-Math.PI/2;grass.position.y=-.045;grass.receiveShadow=true;scene.add(grass);
 const catalog=await fetch('./scene-library.json').then(r=>{if(!r.ok)throw Error('Katalog objek gagal dimuat');return r.json()});
+const transferredStoryboard=localStorage.getItem('whatif_storyboard_for_3d');
+if(transferredStoryboard){$('input').value=transferredStoryboard;localStorage.removeItem('whatif_storyboard_for_3d');}
 let scenes=[],active=[],sceneIndex=-1,sceneStart=0,elapsed=0,playing=false,recording=false,recordStart=0,recorder=null,chunks=[];
 function clearActive(){for(const item of active){scene.remove(item);item.traverse(n=>{if(n.isMesh){n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose()}})}active=[]}
 function setScene(index){if(index===sceneIndex)return;clearActive();sceneIndex=index;const s=scenes[index];if(!s)return;const items=instantiateStoryboardScene(s,catalog);for(const item of items){if(item.instance){active.push(item.instance);scene.add(item.instance)}}$('sceneInfo').textContent='Adegan '+s.sceneId+' / '+scenes.length+' · '+s.duration+' detik\n'+(s.visual||'')+'\nObjek aktif: '+active.length;sceneStart=elapsed;}
@@ -62,5 +64,5 @@ function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop(
 $('load').onclick=()=>{try{loadStoryboard()}catch(e){$('status').textContent=e.message}};
 $('play').onclick=()=>{if(playing){playing=false;$('play').textContent='Lanjutkan';$('status').textContent='Animasi dijeda.';return}if(elapsed>0&&elapsed<scenes.reduce((a,s)=>a+s.duration,0))resumePlayback();else startPlayback()};
 $('record').onclick=()=>{if(!scenes.length)return;const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';try{chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);$('result').src=url;$('result').style.display='block';$('download').href=url;$('download').style.display='inline-block';$('status').textContent='Rekaman selesai. Video WebM siap diputar dan diunduh.'};recorder.start();recording=true;$('record').disabled=true;$('record').textContent='Merekam…';startPlayback();}catch(e){$('status').textContent='Browser tidak mendukung perekaman: '+e.message}};
-loadStoryboard();requestAnimationFrame(frame);
+try{loadStoryboard()}catch(e){$('status').textContent=e.message}requestAnimationFrame(frame);
 </script></body></html>
