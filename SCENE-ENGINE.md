@@ -38,3 +38,11 @@ Model GLB sebaiknya memiliki:
 
 ## Status saat ini
 Fondasi pemuatan model dan animasi sudah dibuat, tetapi belum dihubungkan ke produksi MP4. Katalog selain ayam masih berupa rencana; jangan menganggap file modelnya sudah tersedia. Tahap berikutnya adalah memindahkan model ayam yang sudah disetujui ke modul objek, lalu menguji pergantian model dan animasi di halaman demo terpisah. Setelah stabil, baru sambungkan storyboard dan renderer video.
+
+## Tahap perpustakaan aset (uji terisolasi)
+- `scene-object-library.js`: modul builder objek prosedural dan resolver ID/alias.
+- `asset-library-test.html`: halaman uji terpisah untuk memuat aset dari katalog.
+- Ayam terdaftar sebagai `available` dan `reusable`; builder mengembalikan model beserta fungsi pembaruan animasi.
+- Objek lain tetap `planned`; resolver menolak objek yang belum tersedia dan tidak menggantinya secara keliru.
+- Uji: buka `https://enamsisi.github.io/whatif-video-maker/asset-library-test.html`, pilih objek, lalu tekan **Muat objek dari library**. Ayam harus muncul; manusia/mobil/pohon/planet harus menampilkan status belum tersedia.
+- Ini baru resolver dan satu builder prosedural. Pembuatan model 3D baru secara otomatis dari deskripsi storyboard belum diimplementasikan dan belum terhubung ke workflow produksi.
