@@ -1,25 +1,73 @@
 {
-  "version": 1,
+  "version": 2,
+  "policy": {
+    "reuseBeforeCreate": true,
+    "saveNewAssets": true,
+    "preferredFormat": "glb",
+    "generationMode": "free-first",
+    "requireAnimationRigWhenActionsExist": true
+  },
   "visualStyle": {
     "camera": "orthographic-isometric",
     "lighting": "soft-pastel",
     "materials": "matte",
-    "worldScale": "meters"
+    "worldScale": "meters",
+    "background": "story-specific-stylized-environment"
   },
   "objects": [
     {
       "id": "chicken",
       "name": "Ayam",
+      "aliases": [
+        "hen",
+        "rooster",
+        "ayam betina",
+        "ayam jantan"
+      ],
+      "tags": [
+        "animal",
+        "bird",
+        "farm",
+        "poultry"
+      ],
       "category": "animal",
       "status": "prototype-procedural",
       "asset": null,
+      "sourcePage": "animation-test.html",
+      "reusable": false,
       "description": "Ayam dengan badan, leher, kepala, jengger, paruh, pial, mata, sayap berlapis, ekor, dan dua kaki berjari.",
+      "requiredParts": [
+        "body",
+        "neck",
+        "head",
+        "comb",
+        "beak",
+        "wattles",
+        "eyes",
+        "wings",
+        "tail",
+        "legs",
+        "toes"
+      ],
+      "materials": [
+        "feathers",
+        "beak",
+        "comb",
+        "wattles",
+        "legs"
+      ],
       "actions": {
         "peck": "Menundukkan kepala dan mengarahkan paruh ke tanah secara berulang.",
         "scratch": "Mengangkat satu kaki, menarik tanah ke belakang, lalu menapak kembali.",
         "idle": "Gerakan badan dan kepala kecil seperti ayam hidup.",
         "walk": "Langkah kaki bergantian dengan ayunan badan."
       },
+      "animationRequirements": [
+        "head-pivot",
+        "wing-pivots",
+        "leg-pivots",
+        "foot-pivots"
+      ],
       "detailRequirements": [
         "anatomi dan proporsi sesuai jenis objek",
         "bagian fungsional terpisah bila perlu dianimasikan",
@@ -31,50 +79,145 @@
     {
       "id": "human",
       "name": "Manusia",
+      "aliases": [
+        "person",
+        "farmer",
+        "woman",
+        "man",
+        "orang",
+        "petani"
+      ],
+      "tags": [
+        "character",
+        "person",
+        "human"
+      ],
       "category": "character",
       "status": "planned",
       "asset": null,
+      "reusable": false,
+      "description": "Karakter manusia stylized 3D dengan proporsi tubuh konsisten dan anatomi yang dapat dianimasikan.",
+      "requiredParts": [
+        "torso",
+        "head",
+        "upper-arms",
+        "forearms",
+        "hands",
+        "thighs",
+        "shins",
+        "feet"
+      ],
       "actions": {
         "idle": "Pernapasan dan pergeseran berat badan.",
         "walk": "Siklus langkah kiri dan kanan.",
         "run": "Langkah cepat dengan ayunan lengan.",
         "jump": "Tekuk lutut, tolakan, melayang, dan mendarat.",
         "point": "Mengangkat lengan dan menunjuk objek."
-      }
+      },
+      "animationRequirements": [
+        "humanoid-armature",
+        "root-motion",
+        "walk-cycle"
+      ]
     },
     {
       "id": "car",
       "name": "Mobil",
+      "aliases": [
+        "vehicle",
+        "automobile",
+        "kendaraan"
+      ],
+      "tags": [
+        "vehicle",
+        "transport"
+      ],
       "category": "vehicle",
       "status": "planned",
       "asset": null,
+      "reusable": false,
+      "description": "Mobil stylized 3D dengan roda dan bagian kemudi yang terpisah.",
+      "requiredParts": [
+        "body",
+        "windows",
+        "four-wheels",
+        "front-lights",
+        "rear-lights"
+      ],
       "actions": {
         "drive": "Roda berputar dan badan mengikuti gerakan kendaraan.",
         "brake": "Perlambatan dengan sedikit gerak suspensi.",
         "turn": "Roda depan berbelok dan badan mengikuti lintasan."
-      }
+      },
+      "animationRequirements": [
+        "wheel-pivots",
+        "front-steering",
+        "suspension"
+      ]
     },
     {
       "id": "tree",
       "name": "Pohon",
+      "aliases": [
+        "plant",
+        "tree",
+        "tanaman"
+      ],
+      "tags": [
+        "nature",
+        "environment",
+        "plant"
+      ],
       "category": "nature",
       "status": "planned",
       "asset": null,
+      "reusable": false,
+      "description": "Pohon stylized dengan batang, cabang, dan kelompok daun yang dapat bergoyang.",
+      "requiredParts": [
+        "trunk",
+        "branches",
+        "foliage"
+      ],
       "actions": {
         "sway": "Batang dan cabang bergoyang tertiup angin.",
         "grow": "Pertumbuhan bertahap dari tunas menjadi pohon."
-      }
+      },
+      "animationRequirements": [
+        "branch-pivots",
+        "foliage-motion"
+      ]
     },
     {
       "id": "planet",
       "name": "Planet",
+      "aliases": [
+        "earth",
+        "world",
+        "bumi"
+      ],
+      "tags": [
+        "space",
+        "astronomy",
+        "planet"
+      ],
       "category": "space",
       "status": "planned",
       "asset": null,
+      "reusable": false,
+      "description": "Planet dengan permukaan, atmosfer, dan fitur geografis sesuai kebutuhan cerita.",
+      "requiredParts": [
+        "sphere",
+        "surface",
+        "atmosphere"
+      ],
       "actions": {
         "rotate": "Rotasi pada sumbu planet.",
         "orbit": "Bergerak mengelilingi objek pusat."
-      }
+      },
+      "animationRequirements": [
+        "axial-rotation",
+        "orbital-path"
+      ]
     }
   ]
 }
