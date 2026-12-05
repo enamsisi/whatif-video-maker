@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "policy": {
     "reuseBeforeCreate": true,
     "saveNewAssets": true,
@@ -81,25 +81,29 @@
     },
     {
       "id": "human",
-      "name": "Manusia",
+      "name": "Human",
       "aliases": [
+        "manusia",
+        "orang",
         "person",
+        "people",
         "farmer",
+        "petani",
         "woman",
         "man",
-        "orang",
-        "petani"
+        "child",
+        "anak",
+        "karakter"
       ],
       "tags": [
-        "character",
-        "person",
-        "human"
+        "general",
+        "story-object"
       ],
       "category": "character",
-      "status": "planned",
+      "status": "available",
       "asset": null,
-      "reusable": false,
-      "description": "Karakter manusia stylized 3D dengan proporsi tubuh konsisten dan anatomi yang dapat dianimasikan.",
+      "reusable": true,
+      "description": "Karakter manusia stylized dengan kepala, badan, dua lengan, dan dua kaki.",
       "requiredParts": [
         "torso",
         "head",
@@ -111,17 +115,19 @@
         "feet"
       ],
       "actions": {
-        "idle": "Pernapasan dan pergeseran berat badan.",
-        "walk": "Siklus langkah kiri dan kanan.",
-        "run": "Langkah cepat dengan ayunan lengan.",
-        "jump": "Tekuk lutut, tolakan, melayang, dan mendarat.",
-        "point": "Mengangkat lengan dan menunjuk objek."
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
       },
       "animationRequirements": [
         "humanoid-armature",
         "root-motion",
         "walk-cycle"
-      ]
+      ],
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
     },
     {
       "id": "car",
@@ -228,6 +234,557 @@
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
       "note": "Builder prosedural Three.js tersedia; telah ditambahkan ke uji perpustakaan objek."
+    },
+    {
+      "id": "house",
+      "name": "House",
+      "aliases": [
+        "rumah",
+        "home",
+        "building",
+        "bangunan",
+        "cottage"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Rumah sederhana dengan dinding, atap, pintu, dan jendela.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "aliases": [
+        "meja",
+        "desk"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Meja dengan permukaan datar dan empat kaki.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "chair",
+      "name": "Chair",
+      "aliases": [
+        "kursi"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Kursi dengan dudukan, sandaran, dan kaki.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "book",
+      "name": "Book",
+      "aliases": [
+        "buku",
+        "notebook"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Buku tertutup dengan sampul dan halaman.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "phone",
+      "name": "Phone",
+      "aliases": [
+        "ponsel",
+        "hp",
+        "smartphone",
+        "handphone",
+        "telepon"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Ponsel dengan layar dan tombol.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "computer",
+      "name": "Computer",
+      "aliases": [
+        "komputer",
+        "laptop",
+        "pc",
+        "monitor"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Komputer desktop dengan monitor dan papan ketik.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "coin",
+      "name": "Coin",
+      "aliases": [
+        "koin",
+        "uang logam"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Koin bundar berwarna emas.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "money",
+      "name": "Money",
+      "aliases": [
+        "uang",
+        "cash",
+        "banknote",
+        "rupiah",
+        "currency"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Simbol uang berupa tumpukan koin emas.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "cup",
+      "name": "Cup",
+      "aliases": [
+        "cangkir",
+        "gelas"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Cangkir dengan pegangan.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "bottle",
+      "name": "Bottle",
+      "aliases": [
+        "botol"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Botol dengan badan, leher, dan tutup.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "bowl",
+      "name": "Bowl",
+      "aliases": [
+        "mangkuk"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Mangkuk sederhana.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "plate",
+      "name": "Plate",
+      "aliases": [
+        "piring"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Piring datar.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "apple",
+      "name": "Apple",
+      "aliases": [
+        "apel",
+        "buah"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Buah apel merah dengan tangkai dan daun.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "food",
+      "name": "Food",
+      "aliases": [
+        "makanan",
+        "meal",
+        "dish"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Representasi makanan sederhana berupa buah stylized.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "bread",
+      "name": "Bread",
+      "aliases": [
+        "roti"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Roti dengan permukaan berwarna keemasan.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "banana",
+      "name": "Banana",
+      "aliases": [
+        "pisang"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Pisang melengkung berwarna kuning.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "sun",
+      "name": "Sun",
+      "aliases": [
+        "matahari"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Matahari bulat dengan sinar.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "cloud",
+      "name": "Cloud",
+      "aliases": [
+        "awan"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Awan putih dari beberapa volume bulat.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "mountain",
+      "name": "Mountain",
+      "aliases": [
+        "gunung",
+        "bukit"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Gunung berbentuk kerucut dengan puncak bersalju.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "aliases": [
+        "batu",
+        "rocks"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Batu dengan bentuk tidak beraturan.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
+    },
+    {
+      "id": "fire",
+      "name": "Fire",
+      "aliases": [
+        "api",
+        "flame",
+        "flames"
+      ],
+      "tags": [
+        "general",
+        "story-object"
+      ],
+      "category": "prop",
+      "status": "available",
+      "asset": null,
+      "reusable": true,
+      "description": "Api stylized dengan nyala yang bergerak.",
+      "actions": {
+        "idle": "Diam pada posisi adegan.",
+        "move": "Bergerak maju-mundur secara sederhana.",
+        "rotate": "Berputar pada sumbu vertikal.",
+        "sway": "Bergoyang perlahan."
+      },
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Objek prosedural generik; detail visual dapat disempurnakan sesuai kebutuhan cerita."
     }
   ]
 }
