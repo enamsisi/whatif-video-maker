@@ -39,6 +39,8 @@
     .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:9px;background:#20283a}
     .scene-card strong{display:block;margin:8px 0 4px}
     .scene-card a{color:#ffc18b;font-size:.9rem}
+    .video-result{width:100%;margin-top:14px;border-radius:12px;background:#000}
+    .video-download{display:inline-block;margin-top:10px;color:#ffc18b;font-weight:650}
     footer{color:#7f899c;font-size:.8rem;text-align:center;margin:24px 0 8px}
     @media(max-width:540px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}}
   </style>
@@ -136,6 +138,17 @@
     </section>
 
     <section class="panel">
+      <h2>07 — Susun video MP4</h2>
+      <div class="notice">Setelah gambar dan voice-over tersedia, sistem akan menyatukan semua adegan sesuai durasi storyboard dan membuat video MP4.</div>
+      <div class="actions">
+        <button id="renderVideo" type="button">Buat video MP4</button>
+      </div>
+      <div class="status" id="renderStatus" role="status" aria-live="polite">Selesaikan gambar dan voice-over terlebih dahulu.</div>
+      <video id="videoPlayer" class="video-result" controls playsinline style="display:none"></video>
+      <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Buka / unduh video MP4</a>
+    </section>
+
+    <section class="panel">
       <h2>Alur produksi</h2>
       <div class="steps" aria-label="Tahapan pembuatan video">
         <div class="step active"><b>01</b>Narasi</div>
@@ -155,6 +168,8 @@
     const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1';
     const IMAGE_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
     const VOICEOVER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/eJFEk1aTAFUFVCp2zDkgv/sync';
+    const RENDER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/HYzeihgAlFY5XN6c8DCEg/sync';
+    const RENDER_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/dzEFk9SgYpPHCM5OEgYxD/sync';
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
     const RECOVERABLE_IMAGES = Array.from({length:8}, (_, index) => ({
       scene: index + 1,
@@ -173,6 +188,7 @@
       for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
     }
     function renderSceneImages(images){
+      localStorage.setItem('whatif_last_images', JSON.stringify(images));
       const gallery = $('sceneGallery');
       gallery.replaceChildren();
       images.forEach((scene, index) => {
@@ -578,11 +594,101 @@
       }
     });
 
+    $('renderVideo').addEventListener('click', async () => {
+      const images = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
+      const audioUrl = localStorage.getItem('whatif_last_voice_url');
+      if(!images.length) {
+        $('renderStatus').textContent = 'Gambar adegan belum tersedia. Selesaikan pembuatan gambar terlebih dahulu.';
+        return;
+      }
+      if(!audioUrl) {
+        $('renderStatus').textContent = 'Voice-over belum tersedia. Buat voice-over terlebih dahulu.';
+        return;
+      }
+      const button = $('renderVideo');
+      button.disabled = true;
+      button.textContent = 'Mengirim ke Shotstack...';
+      $('renderStatus').textContent = 'Menyusun timeline dan mengirim gambar serta audio ke Shotstack.';
+      $('videoPlayer').style.display = 'none';
+      $('videoDownload').style.display = 'none';
+      try {
+        const sceneDurations = [...$('storyboard').value.matchAll(/ADEGAN\\s+\\d+\\s*\\|\\s*DURASI:\\s*(\\d+(?:[.,]\\d+)?)\\s*detik/gi)]
+          .map(match => Number(match[1].replace(',', '.')));
+        const submitResponse = await fetch(RENDER_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            images,
+            audio_url: audioUrl,
+            scene_durations: sceneDurations,
+            duration: Number($('duration').value),
+            format: $('format').value,
+            resolution: $('resolution').value
+          })
+        });
+        const submitText = await submitResponse.text();
+        if(!submitResponse.ok) throw new Error('Shotstack merespons dengan status ' + submitResponse.status + '. ' + submitText.slice(0,180));
+        let submitted;
+        try { submitted = JSON.parse(submitText); }
+        catch { throw new Error('Respons Shotstack tidak dapat dibaca.'); }
+        const renderId = submitted?.response?.id || submitted?.body?.response?.id || submitted?.id;
+        if(!renderId) throw new Error(submitted?.message || 'ID proses render tidak ditemukan.');
+        localStorage.setItem('whatif_last_render_id', renderId);
+        $('renderStatus').textContent = 'Video sedang dirender. Jangan tutup halaman ini; status akan diperiksa otomatis.';
+        button.textContent = 'Sedang merender...';
+        const deadline = Date.now() + 10 * 60 * 1000;
+        let finished = false;
+        while(Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 5000));
+          const statusResponse = await fetch(RENDER_STATUS_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({render_id: renderId})
+          });
+          if(!statusResponse.ok) throw new Error('Pemeriksaan render gagal dengan kode ' + statusResponse.status + '.');
+          const statusText = await statusResponse.text();
+          let statusResult;
+          try { statusResult = JSON.parse(statusText); }
+          catch { throw new Error('Respons status render tidak dapat dibaca.'); }
+          const render = statusResult?.response || statusResult?.body?.response || statusResult?.body || statusResult;
+          const state = render?.status || statusResult?.status;
+          if(state === 'done') {
+            const videoUrl = render?.url;
+            if(!videoUrl) throw new Error('Render selesai, tetapi URL video tidak ditemukan.');
+            $('videoPlayer').src = videoUrl;
+            $('videoPlayer').style.display = 'block';
+            $('videoDownload').href = videoUrl;
+            $('videoDownload').style.display = 'inline-block';
+            localStorage.setItem('whatif_last_video_url', videoUrl);
+            $('renderStatus').textContent = 'Video MP4 berhasil dibuat. Kamu bisa memutarnya atau membuka tautan untuk mengunduh.';
+            finished = true;
+            break;
+          }
+          if(state === 'failed') throw new Error(render?.error || 'Shotstack gagal merender video.');
+          $('renderStatus').textContent = 'Video sedang diproses Shotstack. Status: ' + (state || 'menunggu') + '.';
+        }
+        if(!finished) $('renderStatus').textContent = 'Proses masih berjalan di Shotstack. Tekan tombol Buat video MP4 lagi hanya jika proses sebelumnya sudah gagal; ID render tersimpan di browser.';
+      } catch(error) {
+        $('renderStatus').textContent = error.message || 'Terjadi kesalahan saat menyusun video.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Buat video MP4';
+      }
+    });
+
     const savedVoiceUrl = localStorage.getItem('whatif_last_voice_url');
     if(savedVoiceUrl) {
       $('voicePlayer').src = savedVoiceUrl;
       $('voicePlayer').style.display = 'block';
       $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
+    }
+    const savedVideoUrl = localStorage.getItem('whatif_last_video_url');
+    if(savedVideoUrl) {
+      $('videoPlayer').src = savedVideoUrl;
+      $('videoPlayer').style.display = 'block';
+      $('videoDownload').href = savedVideoUrl;
+      $('videoDownload').style.display = 'inline-block';
+      $('renderStatus').textContent = 'Menampilkan video MP4 terakhir yang tersimpan di browser ini.';
     }
   </script>
 </body>
