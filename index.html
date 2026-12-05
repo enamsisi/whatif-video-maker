@@ -61,6 +61,7 @@
         <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
       </div>
       <div id="ideasResult" class="notice" style="display:none;margin-top:14px"></div>
+      <p class="hint">Target produksi: satu video selesai per hari. Tidak perlu membuat banyak video atau mengejar durasi tertentu.</p>
       <p class="hint">Klik Generate Ide untuk meminta 5 ide baru. Pilih salah satu untuk mengisi kolom ide, lalu buat narasinya.</p>
       <p class="hint">Pembuatan ide dan narasi memerlukan koneksi internet.</p>
     </section>
@@ -85,8 +86,20 @@
           <label for="voice">Gaya suara</label>
           <select id="voice"><option value="energetic" selected>Energetic — bersemangat</option><option value="natural">Natural — santai</option><option value="documentary">Dokumenter edukasi</option></select>
         </div>
+        <div class="field">
+          <label for="style">Gaya visual</label>
+          <select id="style">
+            <option value="minimalist_3d" selected>Minimalist 3D Illustration</option>
+            <option value="colorful_3d">Colorful Stylized 3D</option>
+            <option value="2d_cartoon">Bold Colorful 2D Cartoon</option>
+            <option value="clay">Clay Animation</option>
+            <option value="anime">Anime Cinematic</option>
+            <option value="cinematic_realistic">Cinematic Realistic</option>
+          </select>
+          <p class="hint">Gaya yang sama dipakai pada storyboard, gambar, dan prompt klip video.</p>
+        </div>
       </div>
-      <div style="margin-top:14px"><span class="pill">Bahasa Indonesia</span><span class="pill">Bold Colorful 2D Cartoon</span><span class="pill">Narator hanya voice-over</span></div>
+      <div style="margin-top:14px"><span class="pill">Bahasa Indonesia</span><span class="pill">Style mengikuti pilihan di atas</span><span class="pill">Narator hanya voice-over</span></div>
     </section>
 
     <section class="panel">
@@ -126,21 +139,33 @@
         <button class="secondary" id="open3DStudio" type="button">Buka animasi 3D dari storyboard</button>
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
-      <p class="hint">Setelah storyboard disetujui, kamu bisa membuat gambar ilustrasi untuk setiap adegan.</p>
+      <p class="hint">Setelah storyboard disetujui, tahap berikutnya adalah membuat beberapa klip gerak AI untuk adegan terpenting dan gambar diam untuk adegan lainnya.</p>
     </section>
 
     <section class="panel">
-      <h2>06 — Gambar setiap adegan</h2>
+      <h2>06 — Klip gerak AI (Google Flow)</h2>
+      <div class="notice">Agar hemat kredit, AI hanya membuat gerakan pada adegan paling penting. Target awal 3–4 klip pendek; adegan lain memakai ilustrasi dengan gerakan kamera saat dirangkai.</div>
+      <div class="actions">
+        <button id="prepareMotionPrompts" type="button">Siapkan prompt klip gerak</button>
+        <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener" style="align-self:center;color:#ffc18b">Buka Google Flow ↗</a>
+      </div>
+      <div class="status" id="motionStatus" role="status" aria-live="polite">Setujui storyboard, lalu siapkan prompt gerakan.</div>
+      <div id="motionPromptGallery"></div>
+      <p class="hint">Akun gratis Google Flow mendapat 50 kredit harian. Untuk Veo 3.1 Lite, klip 4–8 detik menggunakan 10 kredit. Sisakan kredit untuk percobaan ulang. Pembuatan klip dilakukan di Google Flow, bukan otomatis dari website ini.</p>
+    </section>
+
+    <section class="panel">
+      <h2>07 — Gambar adegan pendukung</h2>
       <div class="notice">Buat gambar berdasarkan storyboard yang sudah kamu setujui. Hasilnya akan ditampilkan di sini agar bisa diperiksa dan diunduh satu per satu.</div>
       <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
-      <p class="hint">Gambar akan disimpan di Cloudflare R2 dan ditampilkan setelah proses selesai. Tahap penyusunan video MP4 akan ditambahkan berikutnya.</p>
+      <p class="hint">Gambar ini digunakan untuk adegan yang tidak memerlukan klip AI bergerak.</p>
     </section>
 
     <section class="panel">
-      <h2>07 — Susun video MP4</h2>
-      <div class="notice">Setelah gambar dan voice-over tersedia, sistem akan menyatukan semua adegan sesuai durasi storyboard dan membuat video MP4.</div>
+      <h2>08 — Susun video akhir</h2>
+      <div class="notice">Tahap perakitan akhir akan menggunakan klip gerak AI, gambar pendukung, dan voice-over. Render Shotstack yang lama masih merupakan jalur terpisah dan dapat memerlukan layanan berbayar; jangan jalankan jika tidak ingin memakai layanan tersebut.</div>
       <div class="actions">
         <button id="renderVideo" type="button">Buat video MP4</button>
       </div>
@@ -409,6 +434,49 @@
       saveDraft();
       $('status').textContent = 'Edit narasi tersimpan di browser ini.';
     });
+    $('prepareMotionPrompts').addEventListener('click', () => {
+      const raw = $('storyboard').value.trim();
+      if(!raw || !storyboardApproved) {
+        $('motionStatus').textContent = 'Buat dan setujui storyboard terlebih dahulu.';
+        return;
+      }
+      const blocks = raw.split(/(?=^ADEGAN\\s+\\d+\\s*\\|)/m).filter(x => /^ADEGAN\\s+\\d+/m.test(x));
+      const candidates = blocks.map(block => {
+        const scene = (block.match(/^ADEGAN\\s+(\\d+)/m) || [])[1] || '?';
+        const type = (block.match(/^TIPE_VISUAL:\\s*(VIDEO_AI|STILL)/mi) || [])[1] || 'STILL';
+        const match = block.match(/^PROMPT_VIDEO_AI:\\s*([\\s\\S]*?)(?=\\n[A-Z_]+:|$)/mi);
+        return {scene,type,prompt:match ? match[1].trim() : ''};
+      }).filter(x => x.type === 'VIDEO_AI' && x.prompt);
+      const selected = candidates.slice(0,4);
+      const gallery = $('motionPromptGallery');
+      gallery.replaceChildren();
+      if(!selected.length) {
+        $('motionStatus').textContent = 'Storyboard belum memiliki prompt klip video. Buat ulang storyboard setelah memilih gaya visual.';
+        return;
+      }
+      selected.forEach((item,index) => {
+        const card = document.createElement('div');
+        card.className = 'scene-card';
+        const title = document.createElement('strong');
+        title.textContent = 'Klip ' + (index+1) + ' · Adegan ' + item.scene;
+        const prompt = document.createElement('textarea');
+        prompt.value = item.prompt;
+        prompt.rows = 5;
+        prompt.style.minHeight = '120px';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'secondary';
+        copy.textContent = 'Salin prompt';
+        copy.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(prompt.value);
+          copy.textContent = 'Tersalin';
+        });
+        card.append(title,prompt,copy);
+        gallery.appendChild(card);
+      });
+      $('motionStatus').textContent = selected.length + ' prompt klip siap. Buat klip 4–8 detik di Google Flow, lalu unduh hasilnya.';
+    });
+
     $('generateStoryboard').addEventListener('click', async () => {
       const script = $('script').value.trim();
       if(!script){
@@ -436,7 +504,8 @@
             script,
             duration: Number($('duration').value),
             format: $('format').value,
-            resolution: $('resolution').value
+            resolution: $('resolution').value,
+            style: $('style').value
           }),
           signal: controller.signal
         });
@@ -517,7 +586,8 @@
             storyboard,
             duration: Number($('duration').value),
             format: $('format').value,
-            resolution: $('resolution').value
+            resolution: $('resolution').value,
+            style: $('style').value
           })
         });
         if(!startResponse.ok) {
