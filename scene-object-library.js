@@ -325,9 +325,52 @@ export function resolveObjectId(requestedId, catalog) {
   ) || null;
 }
 
+function createCustomObject(definition, { position = [0,0,0], scale = 1 } = {}) {
+  const root = new THREE.Group();
+  root.name = definition.id || 'custom-object';
+  root.position.set(...position);
+  root.scale.setScalar(scale);
+  const shapeBuilders = {
+    box: (p,m,d) => mesh(p,new THREE.BoxGeometry(d.width,d.height,d.depth),m,d.position),
+    sphere: (p,m,d) => { const o=mesh(p,new THREE.SphereGeometry(1,24,18),m,d.position);o.scale.set(d.width/2,d.height/2,d.depth/2);return o; },
+    cylinder: (p,m,d) => mesh(p,new THREE.CylinderGeometry(d.radiusTop,d.radiusBottom,d.height,24),m,d.position),
+    cone: (p,m,d) => mesh(p,new THREE.ConeGeometry(d.width/2,d.height,20),m,d.position),
+    torus: (p,m,d) => mesh(p,new THREE.TorusGeometry(d.width/2,Math.max(.025,d.depth/8),10,28),m,d.position)
+  };
+  for (const part of definition.parts || []) {
+    const dims = {
+      width: Math.max(.03,Number(part.width)||.5),
+      height: Math.max(.03,Number(part.height)||.5),
+      depth: Math.max(.03,Number(part.depth)||.5),
+      radiusTop: Math.max(.02,Number(part.radiusTop)||.16),
+      radiusBottom: Math.max(.02,Number(part.radiusBottom)||.22),
+      position: [Number(part.x)||0,Number(part.y)||0,Number(part.z)||0]
+    };
+    const builder=shapeBuilders[part.shape]||shapeBuilders.box;
+    const mat=material(/^#[0-9a-f]{6}$/i.test(part.color||'')?part.color:'#d8b38a');
+    const item=builder(root,mat,dims);
+    if(part.shape==='cylinder'||part.shape==='cone') item.rotation.z=Number(part.rotationZ)||0;
+    if(part.shape==='torus') item.rotation.x=Math.PI/2;
+  }
+  root.userData.objectId=definition.id;
+  root.userData.action='idle';
+  root.userData.setAction=name=>{root.userData.action=['idle','move','rotate','sway','walk','run','jump'].includes(name)?name:'idle';};
+  root.userData.update=t=>{
+    const action=root.userData.action;
+    root.position.x=position[0]+(action==='move'||action==='walk'||action==='run'?Math.sin(t*(action==='run'?3:1.4))*.55:0);
+    root.position.y=position[1]+(action==='jump'?Math.abs(Math.sin(t*3))*.5:0);
+    root.rotation.y=action==='rotate'?t*.7:0;
+    root.rotation.z=action==='sway'?Math.sin(t*2)*.09:0;
+  };
+  return root;
+}
+
 export function createLibraryObject(requestedId, options = {}, catalog) {
   const entry=resolveObjectId(requestedId,catalog);
   if (!entry) return { ok:false, reason:'unknown-object', requestedId };
+  if (entry.customDefinition && entry.status==='available') {
+    return { ok:true, objectId:entry.id, object:createCustomObject(entry.customDefinition,options), reused:true, custom:true };
+  }
   const builder=OBJECT_BUILDERS[entry.id];
   if (!builder || entry.status!=='available') {
     return { ok:false, reason:'asset-not-ready', requestedId, objectId:entry.id, status:entry.status };
