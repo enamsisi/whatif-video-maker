@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Perakit Video Gratis</title>
+<style>
+:root{color-scheme:dark;--bg:#101722;--panel:#1d2939;--line:#3b4a60;--ink:#f6f4ef;--muted:#b4c0d0;--accent:#ffb477;--green:#8ce0b0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#2a3a50,#101722 65%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(960px,calc(100% - 28px));margin:24px auto 48px}h1{font-size:clamp(26px,5vw,38px);margin:0 0 6px}p{color:var(--muted)}.panel{background:#1d2939ee;border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+label{display:block;font-weight:700;margin:12px 0 7px}input[type=file],select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#111b29;color:var(--ink)}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:#2a1c10;font-weight:800;cursor:pointer;margin:6px 6px 0 0}button.secondary{background:#394b63;color:white}button:disabled{opacity:.45;cursor:not-allowed}
+.notice{background:#ffb47712;border-left:3px solid var(--accent);padding:11px 13px;border-radius:0 9px 9px 0;color:#dce4ee}
+#items{display:grid;gap:8px;margin-top:12px}.item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:#111b29}.item small{display:block;color:var(--muted)}.item-actions{white-space:nowrap}
+canvas{width:min(100%,360px);height:auto;aspect-ratio:9/16;display:block;margin:12px auto;background:#000;border-radius:12px}
+.status{white-space:pre-wrap;color:var(--muted);margin-top:10px}.progress{height:8px;background:#0b111a;border-radius:9px;overflow:hidden;margin-top:10px}.progress i{display:block;width:0;height:100%;background:var(--accent)}
+a{color:#ffc18b}
+@media(max-width:560px){.item{grid-template-columns:1fr}.item-actions{white-space:normal}}
+</style>
+</head>
+<body><main>
+<h1>Perakit Video Gratis</h1>
+<p>Gabungkan klip bergerak dari Google Flow, gambar pendukung, dan voice-over menjadi satu video langsung di browser. Tidak memakai Shotstack atau layanan render berbayar.</p>
+<div class="panel">
+<div class="notice">Alur yang disarankan: masukkan klip video AI terlebih dahulu, lalu gambar pendukung. Urutan daftar bisa diubah. Durasi gambar akan dibagi otomatis untuk mengisi sisa durasi voice-over.</div>
+<label for="mediaFiles">1. Pilih klip video AI dan gambar pendukung</label>
+<input id="mediaFiles" type="file" accept="video/*,image/*" multiple>
+<div class="status" id="mediaStatus">Belum ada media yang dipilih.</div>
+<div id="items"></div>
+<label for="audioFile">2. Pilih file voice-over (MP3, WAV, atau audio lain)</label>
+<input id="audioFile" type="file" accept="audio/*">
+<div class="status" id="audioStatus">Voice-over belum dipilih.</div>
+<label for="ratio">3. Format video</label>
+<select id="ratio"><option value="9:16" selected>Portrait 9:16</option><option value="16:9">Landscape 16:9</option><option value="1:1">Square 1:1</option></select>
+<div class="actions">
+<button id="render" disabled>Rakit video sekarang</button>
+<button id="clear" class="secondary">Kosongkan pilihan</button>
+</div>
+<div class="status" id="status">Pilih media dan voice-over untuk memulai.</div>
+<div class="progress"><i id="bar"></i></div>
+<canvas id="preview" width="720" height="1280"></canvas>
+<video id="videoSource" muted playsinline preload="auto" style="display:none"></video>
+<img id="imageSource" alt="" style="display:none">
+<audio id="audioSource" preload="auto" style="display:none"></audio>
+<a id="download" style="display:none;font-weight:800" download="what-if-video.webm">Unduh video WebM</a>
+</div>
+<div class="panel">
+<b>Catatan</b>
+<ul>
+<li>Klip dari Google Flow akan menampilkan gerakan asli. Gambar diam diberi gerakan kamera perlahan agar tidak monoton.</li>
+<li>Jika durasi klip video melebihi durasi voice-over, kurangi klip atau gunakan audio yang lebih panjang.</li>
+<li>Hasil dari browser adalah WebM, bukan MP4. Proses ini gratis dan tidak mengirim file ke server.</li>
+<li>Gunakan Chrome desktop dan biarkan tab tetap terbuka selama proses perakitan.</li>
+</ul>
+<a href="./index.html">← Kembali ke WHAT IF? Video Maker</a>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const files=[];
+let audioFile=null,audioDuration=0,rendering=false;
+const video=$('videoSource'),image=$('imageSource'),audio=$('audioSource'),canvas=$('preview'),ctx=canvas.getContext('2d');
+function formatTime(n){if(!Number.isFinite(n))return '—';const m=Math.floor(n/60),s=Math.round(n%60);return m+':'+String(s).padStart(2,'0')}
+function updateButton(){ $('render').disabled=rendering||!files.length||!audioFile||audioDuration<=0; }
+function renderList(){
+ const root=$('items');root.replaceChildren();
+ files.forEach((item,index)=>{
+  const row=document.createElement('div');row.className='item';
+  const info=document.createElement('div');info.textContent=item.file.name;
+  const meta=document.createElement('small');meta.textContent=(item.kind==='video'?'Klip video':'Gambar')+(item.duration?' · '+formatTime(item.duration):'');
+  info.appendChild(meta);
+  const actions=document.createElement('div');actions.className='item-actions';
+  [['↑',-1],['↓',1],['Hapus',0]].forEach(([label,move])=>{
+   const b=document.createElement('button');b.className='secondary';b.textContent=label;
+   b.addEventListener('click',()=>{
+    if(move===0)files.splice(index,1);
+    else{const next=index+move;if(next<0||next>=files.length)return;[files[index],files[next]]=[files[next],files[index]];}
+    renderList();updateButton();
+   });actions.appendChild(b);
+  });
+  row.append(info,actions);root.appendChild(row);
+ });
+ $('mediaStatus').textContent=files.length+' file media dipilih. Video: '+files.filter(x=>x.kind==='video').length+' · Gambar: '+files.filter(x=>x.kind==='image').length+'.';
+}
+$('mediaFiles').addEventListener('change',async e=>{
+ for(const file of Array.from(e.target.files||[])){
+  const kind=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':null;
+  if(!kind)continue;
+  const item={file,kind,url:URL.createObjectURL(file),duration:0};
+  if(kind==='video'){
+   const probe=document.createElement('video');probe.preload='metadata';probe.src=item.url;
+   await new Promise(resolve=>{probe.onloadedmetadata=()=>{item.duration=probe.duration;resolve()};probe.onerror=resolve;});
+  }
+  files.push(item);
+ }
+ renderList();updateButton();e.target.value='';
+});
+$('audioFile').addEventListener('change',async e=>{
+ audioFile=e.target.files?.[0]||null;
+ if(!audioFile){audioDuration=0;updateButton();return;}
+ audio.src=URL.createObjectURL(audioFile);
+ await new Promise(resolve=>{audio.onloadedmetadata=()=>{audioDuration=audio.duration;resolve()};audio.onerror=()=>{audioDuration=0;resolve()};});
+ $('audioStatus').textContent=audioDuration?'Voice-over siap · '+formatTime(audioDuration):'File audio tidak dapat dibaca.';
+ updateButton();
+});
+function dims(){const ratio=$('ratio').value;if(ratio==='16:9')return {w:1280,h:720};if(ratio==='1:1')return {w:900,h:900};return {w:720,h:1280};}
+function drawCover(source,sw,sh,progress=0){
+ const {w,h}=dims();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ const scale=Math.max(w/sw,h/sh),zoom=1+progress*.07,dw=sw*scale*zoom,dh=sh*scale*zoom;
+ const drift=(progress-.5)*Math.min(w,h)*.035;
+ const x=(w-dw)/2+drift,y=(h-dh)/2;
+ ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);ctx.drawImage(source,x,y,dw,dh);
+}
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+async function playVideoItem(item,duration,progressBase,total){
+ video.src=item.url;video.currentTime=0;video.muted=true;
+ await new Promise(resolve=>{if(video.readyState>=2)return resolve();video.onloadeddata=resolve;video.onerror=resolve;});
+ const originalDuration=item.duration||duration;video.playbackRate=originalDuration/duration;
+ await video.play().catch(()=>{});
+ const start=performance.now();
+ await new Promise(resolve=>{
+  function frame(now){
+   const elapsed=(now-start)/1000,p=Math.min(1,elapsed/duration);
+   if(video.readyState>=2)drawCover(video,video.videoWidth,video.videoHeight,p);
+   $('bar').style.width=((progressBase+elapsed)/total*100)+'%';
+   if(elapsed>=duration||video.ended){video.pause();resolve();return;}
+   requestAnimationFrame(frame);
+  }requestAnimationFrame(frame);
+ });
+ video.pause();
+}
+async function playImageItem(item,duration,progressBase,total){
+ image.src=item.url;
+ await new Promise(resolve=>{if(image.complete&&image.naturalWidth)return resolve();image.onload=resolve;image.onerror=resolve;});
+ const start=performance.now();
+ await new Promise(resolve=>{
+  function frame(now){
+   const elapsed=(now-start)/1000,p=Math.min(1,elapsed/duration);
+   if(image.naturalWidth)drawCover(image,image.naturalWidth,image.naturalHeight,p);
+   $('bar').style.width=((progressBase+elapsed)/total*100)+'%';
+   if(elapsed>=duration){resolve();return;}requestAnimationFrame(frame);
+  }requestAnimationFrame(frame);
+ });
+}
+$('render').addEventListener('click',async()=>{
+ if(rendering||!files.length||!audioFile||!audioDuration)return;
+ const videos=files.filter(x=>x.kind==='video'),images=files.filter(x=>x.kind==='image');
+ const videoTotal=videos.reduce((sum,x)=>sum+(x.duration||0),0);
+ if(videoTotal>=audioDuration){$('status').textContent='Durasi klip video ('+formatTime(videoTotal)+') harus lebih pendek dari voice-over ('+formatTime(audioDuration)+') agar gambar pendukung bisa mengisi sisa waktu.';return;}
+ if(!images.length){$('status').textContent='Tambahkan minimal satu gambar pendukung agar seluruh durasi voice-over terisi.';return;}
+ const imageDuration=(audioDuration-videoTotal)/images.length;
+ if(imageDuration<1.5){$('status').textContent='Sisa durasi untuk gambar terlalu pendek. Kurangi klip video atau gunakan voice-over lebih panjang.';return;}
+ const timeline=files.map(item=>({item,duration:item.kind==='video'?(item.duration||4):imageDuration}));
+ const total=timeline.reduce((sum,x)=>sum+x.duration,0);
+ rendering=true;updateButton();$('download').style.display='none';$('status').textContent='Menyiapkan rekaman browser…';
+ const stream=canvas.captureStream(24);
+ const audioStream=audio.captureStream?audio.captureStream():audio.mozCaptureStream?.();
+ if(audioStream)audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+ if(!mime){$('status').textContent='Browser ini tidak mendukung perekaman WebM.';rendering=false;updateButton();return;}
+ const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000});
+ const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ const finished=new Promise(resolve=>recorder.onstop=resolve);
+ try{
+  recorder.start(1000);audio.currentTime=0;await audio.play();
+  let cursor=0;
+  for(const entry of timeline){
+   $('status').textContent='Merakit '+(timeline.indexOf(entry)+1)+' dari '+timeline.length+' bagian…';
+   if(entry.item.kind==='video')await playVideoItem(entry.item,entry.duration,cursor,total);
+   else await playImageItem(entry.item,entry.duration,cursor,total);
+   cursor+=entry.duration;
+  }
+  audio.pause();recorder.stop();await finished;
+  const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
+  $('download').href=url;$('download').style.display='inline-block';
+  $('status').textContent='Selesai. Video '+formatTime(total)+' berhasil dirakit di browser. Tekan tautan unduh.';
+  $('bar').style.width='100%';
+ }catch(err){
+  try{if(recorder.state!=='inactive')recorder.stop()}catch{}
+  $('status').textContent='Perakitan gagal: '+(err.message||err);
+ }finally{rendering=false;updateButton();}
+});
+$('clear').addEventListener('click',()=>{
+ files.splice(0,files.length);audioFile=null;audioDuration=0;
+ $('mediaFiles').value='';$('audioFile').value='';$('audioStatus').textContent='Voice-over belum dipilih.';
+ $('items').replaceChildren();$('mediaStatus').textContent='Belum ada media yang dipilih.';$('status').textContent='Pilihan dikosongkan.';$('bar').style.width='0%';$('download').style.display='none';updateButton();
+});
+</script>
+</body></html>
