@@ -342,8 +342,8 @@ function createCustomObject(definition, { position = [0,0,0], scale = 1 } = {}) 
       width: Math.max(.03,Number(part.width)||.5),
       height: Math.max(.03,Number(part.height)||.5),
       depth: Math.max(.03,Number(part.depth)||.5),
-      radiusTop: Math.max(.02,Number(part.radiusTop)||.16),
-      radiusBottom: Math.max(.02,Number(part.radiusBottom)||.22),
+      radiusTop: Math.max(.02,(Number(part.width)||.32)/2),
+      radiusBottom: Math.max(.02,(Number(part.depth)||.44)/2),
       position: [Number(part.x)||0,Number(part.y)||0,Number(part.z)||0]
     };
     const builder=shapeBuilders[part.shape]||shapeBuilders.box;
