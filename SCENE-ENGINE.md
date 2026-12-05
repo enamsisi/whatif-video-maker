@@ -54,3 +54,11 @@ Fondasi pemuatan model dan animasi sudah dibuat, tetapi belum dihubungkan ke pro
 - `storyboard-3d-test.html`: halaman uji menampilkan beberapa objek yang tersedia dan daftar kebutuhan objek yang belum tersedia.
 - Manusia tetap `planned`; belum dibuat karena perlu model anatomi dan rig gerak yang layak. Objek lain yang tidak dikenal hanya masuk antrean, tidak diganti dengan model yang keliru.
 - Belum ada AI text-to-3D atau penyimpanan GLB otomatis ke Cloudflare R2. Model yang ada sekarang dibuat secara prosedural dan dibangun ulang dari kode saat halaman dijalankan.
+
+## Storyboard animation prototype (2026-12-05)
+- `storyboard-animation.html` is a separate browser-based 3D animation test studio. It reads the storyboard blocks, switches through scenes according to each duration, loads reusable objects from the catalog, applies their supported procedural action, and applies camera motion separately.
+- The page can record the Three.js canvas with browser `MediaRecorder` and export a local WebM file without a paid render service.
+- The storyboard generator prompt has been revised in the Activepieces draft to request genuine stylized 3D scenes and a one-line `OBJEK_3D` JSON array per scene.
+- The Activepieces storyboard flow validates successfully, but its prompt change is still a draft and has not been published.
+- Current limitation: only chicken, tree, car, and planet have procedural builders. Unknown models are reported, not generated automatically. Current object actions are simple predefined procedural cycles; detailed natural-language motion parameters, audio mixing, MP4 export, and production-site integration remain future work.
+- Test URL: `https://enamsisi.github.io/whatif-video-maker/storyboard-animation.html`.
