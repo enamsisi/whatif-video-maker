@@ -214,18 +214,17 @@ function createCommonObject(id,{position=[0,0,0],scale=1}={}) {
   const limb=(p,r,l,m)=>capsule(root,p,r,l,m);
   let movers=[];
   if(id==='human'){
-    const torso=new THREE.Group();torso.position.set(0,1.15,0);root.add(torso);
-    ball([0,0,0],[.34,.48,.22],blue);
-    const head=ellipsoid(torso,[0,.68,0],[.25,.29,.24],material('#d9a77f'));
-    ellipsoid(torso,[0,.91,0],[.15,.09,.14],dark);
+    ball([0,1.15,0],[.34,.48,.22],blue);
+    ellipsoid(root,[0,1.83,0],[.25,.29,.24],material('#d9a77f'));
+    ellipsoid(root,[0,2.06,0],[.15,.09,.14],dark);
     for(const side of [-1,1]){
-      const arm=new THREE.Group();arm.position.set(side*.39,.27,0);torso.add(arm);
+      const arm=new THREE.Group();arm.position.set(side*.39,1.42,0);root.add(arm);
       capsule(arm,[0,-.24,0],.09,.35,blue);ellipsoid(arm,[0,-.46,.01],[.09,.1,.09],material('#d9a77f'));
-      const leg=new THREE.Group();leg.position.set(side*.16,-.39,0);torso.add(leg);
+      const leg=new THREE.Group();leg.position.set(side*.16,.76,0);root.add(leg);
       capsule(leg,[0,-.27,0],.105,.39,dark);ellipsoid(leg,[0,-.5,.08],[.12,.08,.2],dark);
       movers.push({arm,leg,side});
     }
-    root.userData.update=t=>{const a=root.userData.action;const swing=a==='walk'||a==='run'?Math.sin(t*(a==='run'?8:4.5)):0;movers.forEach(m=>{m.leg.rotation.x=swing*m.side*.65;m.arm.rotation.x=-swing*m.side*.5});torso.position.y=1.15+(a==='jump'?Math.abs(Math.sin(t*3))*0.65:Math.abs(swing)*.025);};
+    root.userData.update=t=>{const a=root.userData.action;const swing=a==='walk'||a==='run'?Math.sin(t*(a==='run'?8:4.5)):0;movers.forEach(m=>{m.leg.rotation.x=swing*m.side*.65;m.arm.rotation.x=-swing*m.side*.5});root.position.y=position[1]+(a==='jump'?Math.abs(Math.sin(t*3))*0.65:Math.abs(swing)*.025);};
   } else if(id==='house'){
     box(1.8,1.25,1.5,cream,[0,.72,0]);
     const roof=mesh(root,new THREE.ConeGeometry(1.25,.8,4),red,[0,1.72,0]);roof.rotation.y=Math.PI/4;
@@ -253,7 +252,7 @@ function createCommonObject(id,{position=[0,0,0],scale=1}={}) {
   } else if(id==='bottle'){
     cyl(.25,.32,.72,blue,[0,.43,0],20);cyl(.14,.14,.25,blue,[0,.9,0],20);cyl(.15,.15,.1,red,[0,1.08,0],20);
   } else if(id==='bowl'||id==='plate'){
-    const isPlate=id==='plate';cyl(isPlate?.58:.48,isPlate?.62:.18,isPlate?.09:.25,cream,[0,isPlate?.12:.12:0],32);
+    const isPlate=id==='plate';cyl(isPlate ? .58 : .48,isPlate ? .62 : .18,isPlate ? .09 : .25,cream,[0,.12,0],32);
   } else if(id==='apple'||id==='food'){
     ball([0,.38,0],[.42,.43,.4],red);limb([0,.82,0],.035,.16,darkWood);ellipsoid(root,[.18,.76,0],[.16,.07,.09],green);
   } else if(id==='bread'){
