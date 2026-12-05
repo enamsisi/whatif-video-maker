@@ -155,8 +155,55 @@ export function createChicken({ position = [0, 0, 0], scale = 1 } = {}) {
   return root;
 }
 
+
+function createTree({position=[0,0,0],scale=1}={}) {
+  const root=new THREE.Group();root.name='tree';root.position.set(...position);root.scale.setScalar(scale);
+  const trunkMat=material('#9b6846'),leafA=material('#72a96b'),leafB=material('#8fbd79'),leafC=material('#5e9563');
+  mesh(root,new THREE.CylinderGeometry(.18,.27,1.8,9),trunkMat,[0,.9,0]);
+  const crown=new THREE.Group();crown.position.set(0,1.65,0);root.add(crown);
+  [[0,.45,0,.72,leafA],[-.42,.18,.08,.55,leafB],[.42,.18,-.06,.58,leafC],[0,.05,.42,.48,leafB],[0,.1,-.4,.5,leafA]].forEach(([x,y,z,s,m])=>ellipsoid(crown,[x,y,z],[s,s*1.05,s],m));
+  root.userData.setAction=name=>{root.userData.action=name==='sway'?'sway':'idle'};
+  root.userData.update=t=>{const sway=root.userData.action==='sway'?Math.sin(t*1.8)*.11:0;crown.rotation.z=sway;};
+  root.userData.objectId='tree';root.userData.animations=['idle','sway'];return root;
+}
+
+function createCar({position=[0,0,0],scale=1}={}) {
+  const root=new THREE.Group();root.name='car';root.position.set(...position);root.scale.setScalar(scale);
+  const bodyMat=material('#e87550'),glass=material('#9fc8d7'),rubber=material('#30333b'),hub=material('#d6d4c9');
+  const chassis=mesh(root,new THREE.BoxGeometry(2.35,.62,1.12),bodyMat,[0,.78,0]);
+  mesh(root,new THREE.BoxGeometry(1.2,.62,.94),glass,[.12,1.34,0]);
+  mesh(root,new THREE.BoxGeometry(.72,.25,1.05),bodyMat,[.78,1.02,0]);
+  const wheels=[];
+  for(const x of [-.78,.78]) for(const z of [-.59,.59]){
+    const pivot=new THREE.Group();pivot.position.set(x,.48,z);root.add(pivot);
+    const tire=mesh(pivot,new THREE.CylinderGeometry(.29,.29,.16,18),rubber);tire.rotation.x=Math.PI/2;
+    const center=mesh(pivot,new THREE.CylinderGeometry(.13,.13,.17,12),hub);center.rotation.x=Math.PI/2;
+    wheels.push(pivot);
+  }
+  for(const z of [-.38,.38]) mesh(root,new THREE.BoxGeometry(.12,.16,.08),material('#fff0b0'),[1.2,.84,z]);
+  root.userData.setAction=name=>{root.userData.action=['drive','brake','turn'].includes(name)?name:'idle'};
+  root.userData.update=t=>{const a=root.userData.action;wheels.forEach((w,i)=>{w.rotation.x=a==='drive'?t*5:a==='brake'?Math.sin(t*2)*.08:0;if(a==='turn'&&i>=2)w.rotation.y=Math.sin(t*1.6)*.28;});root.position.x=position[0]+(a==='drive'?Math.sin(t*.8)*.65:0);chassis.position.y=.78+(a==='brake'?Math.abs(Math.sin(t*3))*.06:0);};
+  root.userData.objectId='car';root.userData.animations=['idle','drive','brake','turn'];return root;
+}
+
+function createPlanet({position=[0,0,0],scale=1}={}) {
+  const root=new THREE.Group();root.name='planet';root.position.set(...position);root.scale.setScalar(scale);
+  const ocean=material('#4c91c8'),land=material('#78ad75'),cloud=material('#e9f0e9');
+  const surface=new THREE.Group();surface.position.y=1.15;root.add(surface);
+  mesh(surface,new THREE.SphereGeometry(1.15,40,28),ocean);
+  const patch=(x,y,z,sx,sy,sz,mat)=>ellipsoid(surface,[x,y,z],[sx,sy,sz],mat);
+  patch(-.48,.57,.75,.32,.17,.09,land);patch(.43,.20,.96,.27,.21,.08,land);patch(.12,-.43,.88,.22,.13,.08,land);
+  const cloudBand=mesh(surface,new THREE.TorusGeometry(1.2,.025,6,64),cloud);cloudBand.rotation.x=Math.PI/2.5;
+  root.userData.setAction=name=>{root.userData.action=name==='rotate'||name==='orbit'?name:'idle'};
+  root.userData.update=t=>{if(root.userData.action==='rotate')surface.rotation.y=t*.5;if(root.userData.action==='orbit')root.position.x=position[0]+Math.cos(t*.7)*.8;};
+  root.userData.objectId='planet';root.userData.animations=['idle','rotate','orbit'];return root;
+}
+
 export const OBJECT_BUILDERS = {
-  chicken: createChicken
+  chicken: createChicken,
+  tree: createTree,
+  car: createCar,
+  planet: createPlanet
 };
 
 export function resolveObjectId(requestedId, catalog) {
