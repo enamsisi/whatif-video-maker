@@ -195,7 +195,7 @@ function createPlanet({position=[0,0,0],scale=1}={}) {
   patch(-.48,.57,.75,.32,.17,.09,land);patch(.43,.20,.96,.27,.21,.08,land);patch(.12,-.43,.88,.22,.13,.08,land);
   const cloudBand=mesh(surface,new THREE.TorusGeometry(1.2,.025,6,64),cloud);cloudBand.rotation.x=Math.PI/2.5;
   root.userData.setAction=name=>{root.userData.action=name==='rotate'||name==='orbit'?name:'idle'};
-  root.userData.update=t=>{if(root.userData.action==='rotate')surface.rotation.y=t*.5;if(root.userData.action==='orbit')root.position.x=position[0]+Math.cos(t*.7)*.8;};
+  root.userData.update=t=>{if(root.userData.action==='rotate')surface.rotation.y=t*.5;if(root.userData.action==='orbit'){root.position.x=position[0]+Math.cos(t*.7)*.8;root.position.z=position[2]+Math.sin(t*.7)*.8;}};
   root.userData.objectId='planet';root.userData.animations=['idle','rotate','orbit'];return root;
 }
 
