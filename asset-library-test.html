@@ -34,7 +34,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuf
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 scene.add(new THREE.HemisphereLight(0xe8edff,0x8d7890,2.3));
 const sun=new THREE.DirectionalLight(0xffe6cb,3);sun.position.set(-7,14,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-scene.add(new THREE.DirectionalLight(0xb8ceff,1.25).position.set(8,7,-8));
+const fill=new THREE.DirectionalLight(0xb8ceff,1.25);fill.position.set(8,7,-8);scene.add(fill);
 const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
 function block(x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=true;scene.add(o);return o}
 block(0,-.32,0,11,.65,11,mat('#b98d69'));block(0,.02,0,10.9,.12,10.9,mat('#9fbd91'));block(0,.09,0,6.1,.08,5.4,mat('#caa17c'));
