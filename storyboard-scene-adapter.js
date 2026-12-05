@@ -68,6 +68,6 @@ export function instantiateStoryboardScene(scene, catalog) {
       position: spec.position,
       scale: spec.scale
     }, catalog);
-    return { ...spec, instance: result.ok ? result.object : null, status: result.ok ? 'loaded' : result.reason };
+    if (result.ok) result.object.userData.setAction?.(spec.action);\n    return { ...spec, instance: result.ok ? result.object : null, status: result.ok ? 'loaded' : result.reason };
   });
 }
