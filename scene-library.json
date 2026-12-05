@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "visualStyle": {
+    "camera": "orthographic-isometric",
+    "lighting": "soft-pastel",
+    "materials": "matte",
+    "worldScale": "meters"
+  },
+  "objects": [
+    {
+      "id": "chicken",
+      "name": "Ayam",
+      "category": "animal",
+      "status": "prototype-procedural",
+      "asset": null,
+      "description": "Ayam dengan badan, leher, kepala, jengger, paruh, pial, mata, sayap berlapis, ekor, dan dua kaki berjari.",
+      "actions": {
+        "peck": "Menundukkan kepala dan mengarahkan paruh ke tanah secara berulang.",
+        "scratch": "Mengangkat satu kaki, menarik tanah ke belakang, lalu menapak kembali.",
+        "idle": "Gerakan badan dan kepala kecil seperti ayam hidup.",
+        "walk": "Langkah kaki bergantian dengan ayunan badan."
+      },
+      "detailRequirements": [
+        "anatomi dan proporsi sesuai jenis objek",
+        "bagian fungsional terpisah bila perlu dianimasikan",
+        "titik engsel pada leher, sayap, kaki, dan jari",
+        "material dan warna tiap bagian konsisten",
+        "animasi tidak menembus bagian tubuh lain"
+      ]
+    },
+    {
+      "id": "human",
+      "name": "Manusia",
+      "category": "character",
+      "status": "planned",
+      "asset": null,
+      "actions": {
+        "idle": "Pernapasan dan pergeseran berat badan.",
+        "walk": "Siklus langkah kiri dan kanan.",
+        "run": "Langkah cepat dengan ayunan lengan.",
+        "jump": "Tekuk lutut, tolakan, melayang, dan mendarat.",
+        "point": "Mengangkat lengan dan menunjuk objek."
+      }
+    },
+    {
+      "id": "car",
+      "name": "Mobil",
+      "category": "vehicle",
+      "status": "planned",
+      "asset": null,
+      "actions": {
+        "drive": "Roda berputar dan badan mengikuti gerakan kendaraan.",
+        "brake": "Perlambatan dengan sedikit gerak suspensi.",
+        "turn": "Roda depan berbelok dan badan mengikuti lintasan."
+      }
+    },
+    {
+      "id": "tree",
+      "name": "Pohon",
+      "category": "nature",
+      "status": "planned",
+      "asset": null,
+      "actions": {
+        "sway": "Batang dan cabang bergoyang tertiup angin.",
+        "grow": "Pertumbuhan bertahap dari tunas menjadi pohon."
+      }
+    },
+    {
+      "id": "planet",
+      "name": "Planet",
+      "category": "space",
+      "status": "planned",
+      "asset": null,
+      "actions": {
+        "rotate": "Rotasi pada sumbu planet.",
+        "orbit": "Bergerak mengelilingi objek pusat."
+      }
+    }
+  ]
+}
