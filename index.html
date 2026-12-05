@@ -48,7 +48,11 @@
       <h2>01 — Ide video</h2>
       <label for="idea">Apa yang ingin kamu bayangkan?</label>
       <textarea id="idea" maxlength="500" placeholder="Contoh: Bagaimana jika dunia ini tidak ada ayam?"></textarea>
-      <p class="hint">Cukup tulis idenya. Sistem nantinya akan mengembangkan cerita dan menentukan visual yang sesuai.</p>
+      <p class="hint">Cukup tulis idenya. AI akan mengembangkan cerita berdasarkan pengaturan video di bawah.</p>
+      <div class="actions">
+        <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
+      </div>
+      <p class="hint">Pembuatan narasi memerlukan koneksi internet dan waktu tunggu beberapa saat.</p>
     </section>
 
     <section class="panel">
@@ -77,7 +81,7 @@
 
     <section class="panel">
       <h2>03 — Pemeriksaan narasi</h2>
-      <div class="notice">Narasi akan dibuat oleh AI pada tahap integrasi berikutnya. Setelah muncul di sini, kamu bisa mengubah setiap kalimat dan menyetujuinya sebelum storyboard, visual, serta suara diproses.</div>
+      <div class="notice">Setelah narasi dibuat, kamu bisa mengubah setiap kalimat, menyimpan draf, lalu menyetujuinya sebelum storyboard, visual, serta suara diproses.</div>
       <label for="script" style="margin-top:16px">Naskah narasi (bisa diedit)</label>
       <textarea id="script" placeholder="Narasi hasil AI akan muncul di sini. Kamu juga bisa menulis atau menempelkan naskah sendiri." ></textarea>
       <div class="actions">
@@ -85,7 +89,7 @@
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
       <div class="status" id="status" role="status" aria-live="polite"></div>
-      <p class="hint">Persetujuan ini belum memulai produksi. Mesin AI dan tahap video belum dihubungkan.</p>
+      <p class="hint">Persetujuan hanya menandai narasi siap. Tahap storyboard, visual, suara, dan video akan dihubungkan setelahnya.</p>
     </section>
 
     <section class="panel">
@@ -101,6 +105,7 @@
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const keys = ['idea','duration','format','resolution','voice','script'];
     function loadDraft(){
       for(const key of keys){
@@ -113,6 +118,61 @@
     }
     loadDraft();
     for(const key of keys) $(key).addEventListener('input', saveDraft);
+    $('generateNarrative').addEventListener('click', async () => {
+      const idea = $('idea').value.trim();
+      const duration = Number($('duration').value);
+      if(!idea){
+        $('status').textContent = 'Tulis ide video terlebih dahulu.';
+        $('idea').focus();
+        return;
+      }
+      if(!Number.isFinite(duration) || duration < 15 || duration > 600){
+        $('status').textContent = 'Durasi harus antara 15 sampai 600 detik.';
+        $('duration').focus();
+        return;
+      }
+
+      const button = $('generateNarrative');
+      button.disabled = true;
+      button.textContent = 'Sedang membuat narasi...';
+      $('status').textContent = 'Mengirim ide ke AI. Mohon tunggu dan jangan tutup halaman ini.';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 28000);
+
+      try {
+        const response = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            idea,
+            duration,
+            format: $('format').value,
+            resolution: $('resolution').value,
+            voice: $('voice').value
+          }),
+          signal: controller.signal
+        });
+        const narrative = await response.text();
+        if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
+        if(!narrative.trim()) throw new Error('AI mengirim narasi kosong. Coba lagi.');
+        $('script').value = narrative.trim();
+        saveDraft();
+        $('status').textContent = 'Narasi berhasil dibuat. Silakan periksa dan edit sebelum menyetujuinya.';
+        $('script').focus();
+      } catch(error) {
+        if(error.name === 'AbortError') {
+          $('status').textContent = 'Waktu tunggu habis. Proses AI mungkin terlalu lama; coba lagi.';
+        } else if(error instanceof TypeError) {
+          $('status').textContent = 'Tidak dapat terhubung ke server AI. Periksa koneksi atau pengaturan akses webhook.';
+        } else {
+          $('status').textContent = error.message || 'Terjadi kesalahan saat membuat narasi.';
+        }
+      } finally {
+        clearTimeout(timeout);
+        button.disabled = false;
+        button.textContent = 'Buat narasi dengan AI';
+      }
+    });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
       $('status').textContent = 'Edit narasi tersimpan di browser ini.';
