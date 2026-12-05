@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Storyboard 3D Adapter Test</title>
+<style>
+:root{color-scheme:dark;--bg:#141a27;--panel:#20283a;--line:#3c4860;--ink:#fff8ed;--muted:#c3c9d5;--accent:#f6ad67}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#34415a,#121722 68%);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{width:min(1050px,calc(100% - 28px));margin:24px auto 50px}h1{font-size:clamp(24px,5vw,36px);margin:0 0 6px}p{color:var(--muted)}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0}
+textarea{width:100%;min-height:350px;resize:vertical;background:#101725;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.5 ui-monospace,monospace}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:#2c2118;font-weight:800;cursor:pointer;margin-top:10px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;border-radius:10px;background:#c9d9e9}
+.status{color:var(--muted);font-size:13px;margin-top:9px;white-space:pre-wrap}.result{margin-top:14px}.scene{border-top:1px solid var(--line);padding:10px 0}.ok{color:#9be2b4}.warn{color:#ffca88}
+@media(max-width:760px){.layout{grid-template-columns:1fr}textarea{min-height:260px}}
+</style></head><body><main>
+<h1>Storyboard → Scene 3D</h1>
+<p>Uji alur: storyboard dibaca, objek dikenali dari katalog, lalu aset yang tersedia dimuat ulang. Halaman ini tidak mengubah website utama.</p>
+<div class="layout">
+<section class="panel"><b>Input storyboard</b>
+<textarea id="input">ADEGAN 1 | DURASI: 6 detik
+NARASI: Seekor ayam mencari makanan di tanah.
+VISUAL: Ayam betina berbulu krem berada di halaman tanah dengan rumput dan pepohonan.
+KAMERA: Medium shot, sudut isometrik.
+GERAKAN: slideRight mengikuti ayam.
+LINGKUNGAN_3D: Halaman rumah pedesaan, tanah cokelat, rumput hijau, pepohonan miniatur.
+OBJEK_3D: [{"id":"chicken","action":"peck","position":[0,0.2,0.8],"scale":1}]
+
+ADEGAN 2 | DURASI: 5 detik
+NARASI: Ayam mengais tanah menggunakan kakinya.
+VISUAL: Fokus pada kaki ayam dan tanah yang terlempar.
+KAMERA: Close-up isometrik.
+GERAKAN: zoomIn ke kaki ayam.
+LINGKUNGAN_3D: Permukaan tanah dengan butiran kecil.
+OBJEK_3D: [{"id":"ayam","action":"scratch","position":[0,0.2,0.8],"scale":1}]</textarea>
+<button id="analyze">Analisis storyboard & muat aset</button>
+<div class="status" id="status">Siap membaca storyboard.</div><div class="result" id="result"></div>
+</section>
+<section class="panel"><b>Preview objek 3D</b><canvas id="view" width="720" height="1280"></canvas><div class="status">Model ayam dipakai ulang dari scene-object-library.js. Adegan kedua menggunakan instance baru dari builder yang sama, bukan model berbeda.</div></section>
+</div>
+<p><a href="./asset-library-test.html">← Perpustakaan aset</a> · <a href="./">Halaman utama</a></p>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { parseStoryboard3D, resolveStoryboardAssets, instantiateStoryboardScene } from './storyboard-scene-adapter.js';
+const canvas=document.getElementById('view'),status=document.getElementById('status'),resultBox=document.getElementById('result');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#c9d9e9');scene.fog=new THREE.Fog('#c9d9e9',24,48);
+const camera=new THREE.OrthographicCamera(-4.36,4.36,7.75,-7.75,.1,100);camera.position.set(13,15,16);camera.lookAt(0,1.4,0);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+scene.add(new THREE.HemisphereLight(0xe8edff,0x8d7890,2.3));const sun=new THREE.DirectionalLight(0xffe6cb,3);sun.position.set(-7,14,9);sun.castShadow=true;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xb8ceff,1.2);fill.position.set(8,7,-8);scene.add(fill);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
+function block(x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=true;scene.add(o)}
+block(0,-.32,0,11,.65,11,mat('#b98d69'));block(0,.02,0,10.9,.12,10.9,mat('#9fbd91'));block(0,.09,0,6.1,.08,5.4,mat('#caa17c'));
+let current=[],running=true,started=performance.now();
+const catalog=await fetch('./scene-library.json').then(r=>r.json());
+function clear(){for(const root of current){scene.remove(root);root.traverse(n=>{if(n.isMesh){n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose()}})}current=[]}
+function renderAnalysis(){
+ clear();resultBox.innerHTML='';
+ const parsed=parseStoryboard3D(document.getElementById('input').value);
+ if(!parsed.length){status.textContent='Tidak menemukan blok ADEGAN. Periksa format storyboard.';renderer.render(scene,camera);return}
+ const resolved=resolveStoryboardAssets(parsed,catalog);
+ resolved.forEach(s=>{
+  const row=document.createElement('div');row.className='scene';
+  const heading=document.createElement('b');heading.textContent='Adegan '+s.sceneId+' · '+s.duration+' detik';row.appendChild(heading);
+  const desc=document.createElement('div');desc.textContent=s.visual||'Visual belum diisi';row.appendChild(desc);
+  s.resolvedObjects.forEach(o=>{
+   const line=document.createElement('div');line.className=o.status==='available'?'ok':'warn';
+   line.textContent=o.requestedId+' → '+o.status+(o.catalogId?' ('+o.catalogId+')':'')+' · aksi: '+o.action;row.appendChild(line);
+  });
+  resultBox.appendChild(row);
+ });
+ const first=resolved.find(s=>s.resolvedObjects.some(o=>o.status==='available'));
+ if(first){const loaded=instantiateStoryboardScene(first,catalog);for(const item of loaded){if(item.instance){current.push(item.instance);scene.add(item.instance)}}}
+ status.textContent='Berhasil membaca '+resolved.length+' adegan. Objek siap dimuat: '+resolved.reduce((n,s)=>n+s.resolvedObjects.filter(o=>o.status==='available').length,0)+'. Objek belum tersedia: '+resolved.reduce((n,s)=>n+s.resolvedObjects.filter(o=>o.status!=='available').length,0)+'. Preview menampilkan objek dari adegan pertama yang tersedia.';
+ renderer.render(scene,camera);
+}
+document.getElementById('analyze').addEventListener('click',renderAnalysis);
+function frame(now){if(running){const t=(now-started)/1000;current.forEach(o=>o.userData.update?.(t));renderer.render(scene,camera)}requestAnimationFrame(frame)}
+renderAnalysis();requestAnimationFrame(frame);
+</script></body></html>
