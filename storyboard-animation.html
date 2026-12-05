@@ -125,16 +125,66 @@ function renderObjectNeeds(missing){
   const absent=items.filter(x=>x.status!=='available'&&x.status!=='unsupported-action');
   $('objectNeeds').innerHTML='<b>'+items.length+' objek terdeteksi</b> · '+ready.length+' tersedia · '+absent.length+' perlu dibuat/ditinjau'+
     (ready.length?'<div>'+ready.map(x=>'<span class="object-chip ok">✓ '+x.name+'</span>').join('')+'</div>':'')+
-    (absent.length?'<div class="warn"><b>Belum tersedia:</b><br>'+absent.map(x=>'<span class="object-chip">'+x.name+' <button class="secondary useMissing" data-name="'+String(x.name).replace(/"/g,'&quot;')+'" data-id="'+String(x.id).replace(/"/g,'&quot;')+'">Buat objek ini</button></span>').join('')+'</div>':'<p class="ok">Semua objek sudah tersedia di library.</p>');
-  $('objectNeeds').querySelectorAll('.useMissing').forEach(btn=>btn.onclick=()=>{
-    $('customName').value=btn.dataset.name;
-    $('customId').value=slugify(btn.dataset.id||btn.dataset.name);
-    $('customDescription').value='Objek yang dibutuhkan storyboard: '+btn.dataset.name;
-    $('customName').scrollIntoView({behavior:'smooth',block:'center'});
-    $('customStatus').textContent='Rakit bentuk objek ini menggunakan bagian-bagian 3D di bawah.';
-  });
+    (absent.length?'<div class="warn"><b>Belum tersedia:</b><br>'+absent.map(x=>'<span class="object-chip">'+x.name+' <button class="secondary useMissing" data-name="'+String(x.name).replace(/"/g,'&quot;')+'" data-id="'+String(x.id).replace(/"/g,'&quot;')+'">Buat &amp; Tambahkan</button></span>').join('')+'</div>':'<p class="ok">Semua objek sudah tersedia di library.</p>');
+  $('objectNeeds').querySelectorAll('.useMissing').forEach(btn=>btn.onclick=()=>createMissingObject(btn.dataset.name,btn.dataset.id));
 }
 function slugify(value){return String(value||'objek-baru').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'objek-baru';}
+function makeAutomaticDefinition(name,id){
+  const n=String(name||'Objek baru').toLowerCase(),parts=[];
+  const add=(shape,width,height,depth,color,x=0,y=0,z=0)=>parts.push({shape,width,height,depth,color,x,y,z});
+  if(/mobil|motor|kendaraan|truck|truk|bus|car|vehicle/.test(n)){
+    add('box',1.55,.48,.78,'#e87550',0,.65,0);add('box',.78,.48,.68,'#f2c89b',-.12,1.08,0);
+    for(const x of [-.52,.52])for(const z of [-.43,.43])add('cylinder',.34,.16,.34,'#343943',x,.34,z);
+    add('box',.48,.28,.025,'#9bc6d8',-.12,1.12,.35);
+  }else if(/rumah|gedung|bangunan|house|building/.test(n)){
+    add('box',1.45,1.15,1.25,'#e8d9bd',0,.65,0);add('cone',1.9,.8,1.6,'#c96b5b',0,1.62,0);
+    add('box',.38,.72,.08,'#8a5a3b',0,.36,.66);for(const x of [-.43,.43])add('box',.3,.3,.07,'#79b7cf',x,.82,.66);
+  }else if(/pohon|tree|tanaman|plant/.test(n)){
+    add('cylinder',.28,1.25,.28,'#80583b',0,.63,0);add('sphere',1.35,1.25,1.25,'#6f9e67',0,1.65,0);add('sphere',.85,.8,.85,'#83b477',-.48,1.45,.12);
+  }else if(/manusia|orang|person|human|petani|anak|woman|man/.test(n)){
+    add('sphere',.48,.52,.42,'#d9a77f',0,1.78,0);add('box',.72,.85,.38,'#6d9fbd',0,1.05,0);
+    for(const x of [-.22,.22]){add('cylinder',.16,.68,.16,'#343943',x,.34,0);add('cylinder',.13,.62,.13,'#6d9fbd',x*2,1.12,0);}
+  }else if(/kursi|chair/.test(n)){
+    add('box',.9,.14,.8,'#b8875b',0,.7,0);add('box',.9,.95,.14,'#76513b',0,1.2,-.33);for(const x of [-.34,.34])for(const z of [-.28,.28])add('box',.12,.68,.12,'#8d6548',x,.34,z);
+  }else if(/meja|table|desk/.test(n)){
+    add('box',1.5,.15,.95,'#b8875b',0,.9,0);for(const x of [-.62,.62])for(const z of [-.36,.36])add('box',.13,.85,.13,'#76513b',x,.42,z);
+  }else if(/botol|bottle/.test(n)){
+    add('cylinder',.62,1.05,.62,'#78b8a0',0,.58,0);add('cylinder',.22,.32,.22,'#78b8a0',0,1.25,0);add('cylinder',.25,.12,.25,'#d6c39a',0,1.47,0);
+  }else if(/apel|apple|buah|fruit|bola|ball/.test(n)){
+    add('sphere',.95,.9,.9,/apel|apple|buah|fruit/.test(n)?'#d95e50':'#e7a84f',0,.55,0);add('cylinder',.1,.22,.1,'#79543a',0,1.05,0);add('sphere',.32,.12,.18,'#6f9e67',.16,1.12,0);
+  }else if(/piring|plate/.test(n)){
+    add('cylinder',1.25,.12,1.25,'#eee8dc',0,.12,0);add('cylinder',.88,.045,.88,'#c9d8d8',0,.2,0);
+  }else if(/mangkuk|bowl/.test(n)){
+    add('sphere',1.1,.48,1.1,'#d9b477',0,.3,0);add('cylinder',.92,.07,.92,'#e8d7b7',0,.49,0);
+  }else if(/awan|cloud/.test(n)){
+    add('sphere',.9,.65,.7,'#f4f4ed',-.35,.6,0);add('sphere',.95,.85,.8,'#ffffff',.15,.75,0);add('sphere',.7,.55,.65,'#f4f4ed',.58,.55,0);
+  }else if(/matahari|sun/.test(n)){
+    add('sphere',1.15,1.15,1.15,'#f4c65e',0,.7,0);
+  }else if(/buku|book/.test(n)){
+    add('box',.9,.16,1.15,'#c96c58',0,.18,0);add('box',.82,.04,1.08,'#f1e6ce',0,.28,0);
+  }else if(/ponsel|hp|phone|telepon/.test(n)){
+    add('box',.62,1.05,.1,'#343943',0,.55,0);add('box',.53,.86,.025,'#77b4c9',0,.58,.065);
+  }else if(/makanan|food|roti|bread|ayam|daging|nasi|rice/.test(n)){
+    add('sphere',1.05,.48,.85,'#d9a15d',0,.35,0);add('sphere',.25,.16,.22,'#7caa68',-.25,.63,.12);add('sphere',.22,.14,.2,'#c96b50',.2,.62,-.1);
+  }else{
+    add('box',1,.72,.8,'#d3a16e',0,.42,0);add('sphere',.68,.62,.68,'#e9c58e',0,1.08,0);add('cylinder',.16,.35,.16,'#8b7157',0,1.52,0);
+  }
+  return {id:slugify(id||name),name:String(name||'Objek baru'),description:'Model 3D otomatis awal untuk '+String(name||'objek baru')+'. Dapat disempurnakan melalui Object Creator.',aliases:[String(name||'').toLowerCase()],parts};
+}
+function createMissingObject(name,requestedId){
+  const id=slugify(requestedId||name);
+  const existing=customDefinitions.find(x=>x.id===id);
+  if(existing){buildGalleryList();showGalleryObject(galleryItems.findIndex(x=>x.id===id));$('customStatus').textContent='Objek sudah ada dan ditampilkan dari galeri.';return;}
+  if(catalog.objects.some(x=>x.id===id&&!x.customDefinition)){$('customStatus').textContent='Objek dengan ID tersebut sudah tersedia di katalog bawaan. Pilih dari galeri.';return;}
+  const definition=makeAutomaticDefinition(name,id);
+  customDefinitions.push(definition);localStorage.setItem(CUSTOM_OBJECTS_KEY,JSON.stringify(customDefinitions));
+  loadCustomDefinitions();buildGalleryList();renderSavedCustoms();showGalleryObject(galleryItems.findIndex(x=>x.id===definition.id));
+  $('customName').value=definition.name;$('customId').value=definition.id;$('customDescription').value=definition.description;
+  partDraft=definition.parts.map(p=>({...p}));renderParts();
+  $('customStatus').textContent='Berhasil dibuat dan langsung ditambahkan ke galeri: '+definition.name+'. Tersimpan di browser ini dan dapat digunakan kembali.';
+  $('objectNeeds').querySelectorAll('.useMissing').forEach(btn=>{if(slugify(btn.dataset.id||btn.dataset.name)===definition.id){btn.textContent='✓ Sudah dibuat';btn.disabled=true;}});
+}
+
 let partDraft=[];
 function renderParts(){
   $('customParts').innerHTML=partDraft.map((p,i)=>'<div class="part-row" data-index="'+i+'">'+
