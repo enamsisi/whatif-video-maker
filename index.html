@@ -34,6 +34,11 @@
     .step.active{border-color:var(--accent);color:#ffd0a3}
     .pill{display:inline-block;border:1px solid #465168;border-radius:99px;padding:4px 9px;color:#cbd3e2;font-size:.78rem;margin:0 5px 6px 0}
     .notice{border-left:3px solid var(--accent);padding:10px 12px;background:#ff9d4210;border-radius:0 10px 10px 0;color:#d7deeb;font-size:.88rem}
+    .scene-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:16px}
+    .scene-card{background:#101521;border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+    .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:9px;background:#20283a}
+    .scene-card strong{display:block;margin:8px 0 4px}
+    .scene-card a{color:#ffc18b;font-size:.9rem}
     footer{color:#7f899c;font-size:.8rem;text-align:center;margin:24px 0 8px}
     @media(max-width:540px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}}
   </style>
@@ -108,7 +113,16 @@
         <button id="approveStoryboard" type="button">Setujui storyboard</button>
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
-      <p class="hint">Persetujuan storyboard belum membuat gambar. Tahap generator visual 3D akan disambungkan berikutnya.</p>
+      <p class="hint">Setelah storyboard disetujui, kamu bisa membuat gambar ilustrasi untuk setiap adegan.</p>
+    </section>
+
+    <section class="panel">
+      <h2>05 — Gambar setiap adegan</h2>
+      <div class="notice">Buat gambar berdasarkan storyboard yang sudah kamu setujui. Hasilnya akan ditampilkan di sini agar bisa diperiksa dan diunduh satu per satu.</div>
+      <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
+      <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
+      <div id="sceneGallery" class="scene-gallery"></div>
+      <p class="hint">Gambar saat ini ditampilkan sementara di halaman ini. Penyimpanan permanen dan tahap video MP4 akan ditambahkan berikutnya.</p>
     </section>
 
     <section class="panel">
@@ -128,6 +142,7 @@
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj/sync';
+    const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1/sync';
     let scriptApproved = false;
     let storyboardApproved = false;
     const keys = ['idea','duration','format','resolution','voice','script','storyboard'];
@@ -331,6 +346,70 @@
       saveDraft();
       storyboardApproved = true;
       $('storyboardStatus').textContent = 'Storyboard disetujui. Tahap berikutnya adalah membuat visual 3D per adegan.';
+    });
+    $('generateImages').addEventListener('click', async () => {
+      const storyboard = $('storyboard').value.trim();
+      if(!storyboard){
+        $('imageStatus').textContent = 'Storyboard masih kosong.';
+        $('storyboard').focus();
+        return;
+      }
+      if(!storyboardApproved){
+        $('imageStatus').textContent = 'Setujui storyboard terlebih dahulu sebelum membuat gambar.';
+        $('approveStoryboard').focus();
+        return;
+      }
+      const button = $('generateImages');
+      button.disabled = true;
+      button.textContent = 'Sedang membuat gambar...';
+      $('imageStatus').textContent = 'Cloudflare AI sedang membuat gambar satu per satu. Ini bisa memerlukan beberapa menit. Jangan tutup halaman ini.';
+      $('sceneGallery').replaceChildren();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 180000);
+      try {
+        const response = await fetch(IMAGES_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            storyboard,
+            duration: Number($('duration').value),
+            format: $('format').value,
+            resolution: $('resolution').value
+          }),
+          signal: controller.signal
+        });
+        const result = await response.json();
+        if(!response.ok) throw new Error('Server gambar merespons dengan status ' + response.status + '.');
+        if(!result.success || !Array.isArray(result.images) || result.images.length === 0) {
+          throw new Error('Server belum mengirim hasil gambar yang bisa ditampilkan.');
+        }
+        result.images.forEach((scene, index) => {
+          const card = document.createElement('article');
+          card.className = 'scene-card';
+          const img = document.createElement('img');
+          img.src = scene.data_url;
+          img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
+          const title = document.createElement('strong');
+          title.textContent = 'Adegan ' + (scene.scene || index + 1);
+          const download = document.createElement('a');
+          download.href = scene.data_url;
+          download.download = 'whatif-adegan-' + (scene.scene || index + 1) + '.png';
+          download.textContent = 'Unduh gambar';
+          card.append(img, title, download);
+          $('sceneGallery').appendChild(card);
+        });
+        $('imageStatus').textContent = result.images.length + ' gambar berhasil dibuat. Periksa hasilnya dan unduh gambar yang kamu inginkan.';
+      } catch(error) {
+        $('imageStatus').textContent = error.name === 'AbortError'
+          ? 'Proses gambar melewati batas waktu tunggu halaman. Belum tentu semua gambar gagal dibuat; coba lagi dengan storyboard yang lebih pendek.'
+          : error instanceof TypeError
+            ? 'Tidak dapat terhubung ke server gambar. Periksa koneksi atau akses webhook.'
+            : (error.message || 'Terjadi kesalahan saat membuat gambar.');
+      } finally {
+        clearTimeout(timeout);
+        button.disabled = false;
+        button.textContent = 'Buat gambar semua adegan';
+      }
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
