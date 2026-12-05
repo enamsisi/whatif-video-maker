@@ -365,6 +365,8 @@
     $('script').addEventListener('input', () => {
       scriptApproved = false;
       storyboardApproved = false;
+      $('generateVoiceOver').disabled = true;
+      $('voiceStatus').textContent = 'Narasi berubah. Setujui kembali sebelum membuat voice-over.';
     });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
