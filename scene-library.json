@@ -136,9 +136,9 @@
         "transport"
       ],
       "category": "vehicle",
-      "status": "planned",
+      "status": "available",
       "asset": null,
-      "reusable": false,
+      "reusable": true,
       "description": "Mobil stylized 3D dengan roda dan bagian kemudi yang terpisah.",
       "requiredParts": [
         "body",
@@ -156,7 +156,10 @@
         "wheel-pivots",
         "front-steering",
         "suspension"
-      ]
+      ],
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Builder prosedural Three.js tersedia; telah ditambahkan ke uji perpustakaan objek."
     },
     {
       "id": "tree",
@@ -172,9 +175,9 @@
         "plant"
       ],
       "category": "nature",
-      "status": "planned",
+      "status": "available",
       "asset": null,
-      "reusable": false,
+      "reusable": true,
       "description": "Pohon stylized dengan batang, cabang, dan kelompok daun yang dapat bergoyang.",
       "requiredParts": [
         "trunk",
@@ -188,7 +191,10 @@
       "animationRequirements": [
         "branch-pivots",
         "foliage-motion"
-      ]
+      ],
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Builder prosedural Three.js tersedia; telah ditambahkan ke uji perpustakaan objek."
     },
     {
       "id": "planet",
@@ -204,9 +210,9 @@
         "planet"
       ],
       "category": "space",
-      "status": "planned",
+      "status": "available",
       "asset": null,
-      "reusable": false,
+      "reusable": true,
       "description": "Planet dengan permukaan, atmosfer, dan fitur geografis sesuai kebutuhan cerita.",
       "requiredParts": [
         "sphere",
@@ -220,7 +226,10 @@
       "animationRequirements": [
         "axial-rotation",
         "orbital-path"
-      ]
+      ],
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Builder prosedural Three.js tersedia; telah ditambahkan ke uji perpustakaan objek."
     }
   ]
 }
