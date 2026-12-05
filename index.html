@@ -706,11 +706,11 @@
     const assemblyState = { clips: [], running: false, lastUrl: null };
     function readStoryboardScenes(){
       const raw = $('storyboard').value || '';
-      const blocks = raw.split(/(?=^ADEGAN\\s+\\d+\\s*\\|)/m).filter(x => /^ADEGAN\\s+\\d+/m.test(x));
+      const blocks = raw.split(/(?=^ADEGAN\s+\d+\s*\|)/m).filter(x => /^ADEGAN\s+\d+/m.test(x));
       return blocks.map((block,index)=>{
-        const scene = Number((block.match(/^ADEGAN\\s+(\\d+)/m)||[])[1]||index+1);
-        const duration = Number(((block.match(/^ADEGAN\\s+\\d+\\s*\\|\\s*DURASI:\\s*(\\d+(?:[.,]\\d+)?)/mi)||[])[1]||'5').replace(',','.'));
-        const type = (block.match(/^TIPE_VISUAL:\\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
+        const scene = Number((block.match(/^ADEGAN\s+(\d+)/m)||[])[1]||index+1);
+        const duration = Number(((block.match(/^ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)/mi)||[])[1]||'5').replace(',','.'));
+        const type = (block.match(/^TIPE_VISUAL:\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
         return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type};
       });
     }
@@ -741,7 +741,7 @@
       let next=0;
       for(const file of selected){
         if(!file.type.startsWith('video/'))continue;
-        const match=file.name.match(/(?:adegan|scene|shot)[ _-]*(\\d+)/i);
+        const match=file.name.match(/(?:adegan|scene|shot)[ _-]*(\d+)/i);
         const scene=match?Number(match[1]):sceneNumbers[next++];
         if(!scene)continue;
         const url=URL.createObjectURL(file);
