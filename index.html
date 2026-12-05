@@ -425,9 +425,9 @@
       const button = $('generateStoryboard');
       button.disabled = true;
       button.textContent = 'Sedang membuat storyboard...';
-      $('storyboardStatus').textContent = 'AI sedang membagi narasi menjadi adegan. Mohon tunggu.';
+      $('storyboardStatus').textContent = 'AI sedang membagi narasi menjadi adegan. Proses dapat memerlukan sekitar 1 menit; mohon tunggu dan jangan tutup halaman.';
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 28000);
+      const timeout = setTimeout(() => controller.abort(), 120000);
       try {
         const response = await fetch(STORYBOARD_WEBHOOK_URL, {
           method: 'POST',
@@ -450,7 +450,7 @@
         $('storyboard').focus();
       } catch(error) {
         $('storyboardStatus').textContent = error.name === 'AbortError'
-          ? 'Waktu tunggu habis. Storyboard mungkin terlalu lama dibuat; coba lagi.'
+          ? 'Waktu tunggu habis setelah 2 menit. Periksa koneksi lalu coba lagi.'
           : error instanceof TypeError
             ? 'Tidak dapat terhubung ke server storyboard. Periksa koneksi atau akses webhook.'
             : (error.message || 'Terjadi kesalahan saat membuat storyboard.');
