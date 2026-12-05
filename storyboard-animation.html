@@ -10,6 +10,16 @@ canvas{width:100%;height:auto;aspect-ratio:9/16;display:block;border-radius:10px
 button{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:#2c2118;font-weight:800;cursor:pointer;margin:8px 5px 0 0}button.secondary{background:#35445a;color:white}button:disabled{opacity:.5;cursor:not-allowed}
 .status{white-space:pre-wrap;color:var(--muted);font-size:13px;margin-top:10px}.bar{height:7px;background:#0c121b;border-radius:9px;overflow:hidden;margin-top:10px}.bar>i{display:block;height:100%;width:0;background:var(--accent)}
 .scene{border-top:1px solid var(--line);padding:9px 0}.ok{color:var(--green)}.warn{color:#ffd18f}.small{font-size:12px;color:var(--muted)}
+.object-tools{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.editor-grid label{display:block;color:var(--muted);font-size:12px}
+.editor-grid input,.editor-grid select,.editor-grid textarea{width:100%;min-height:38px;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:7px;background:#101722;color:var(--ink)}
+.part-row{display:grid;grid-template-columns:1.1fr repeat(3,.7fr) 1fr auto;gap:5px;align-items:end;border-top:1px solid var(--line);padding:8px 0}
+.part-row input,.part-row select{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px;background:#101722;color:var(--ink)}
+.part-row label{font-size:10px;color:var(--muted)}
+.object-chip{display:inline-block;border:1px solid var(--line);border-radius:7px;padding:7px;margin:4px 4px 4px 0}
+@media(max-width:520px){.editor-grid{grid-template-columns:1fr}.part-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(max-width:760px){.layout{grid-template-columns:1fr}textarea{min-height:300px}}
 </style></head><body><main>
 <h1>Storyboard → Animasi 3D</h1>
@@ -40,6 +50,27 @@ OBJEK_3D: [{"id":"ayam","action":"scratch","position":[0,0,0],"scale":1}]</texta
 <select id="objectSelect" style="width:100%;padding:11px;border-radius:8px;background:#101722;color:var(--ink);border:1px solid var(--line)"></select>
 <div><button id="showObject">Buat &amp; Lihat Objek</button><button id="prevObject" class="secondary">‹ Sebelumnya</button><button id="nextObject" class="secondary">Berikutnya ›</button><button id="backStoryboard" class="secondary">Kembali ke Storyboard</button></div>
 <div class="status" id="objectCounter">Belum ada objek dipilih.</div>
+</div><div class="object-tools">
+<b>Object Manager · kebutuhan dari storyboard</b>
+<p class="small">Tekan “Muat storyboard” untuk memindai semua objek. Objek yang belum ada dapat dibuat sendiri di bawah ini.</p>
+<div id="objectNeeds" class="status">Belum ada hasil pemindaian storyboard.</div>
+</div>
+<div class="object-tools">
+<b>Object Creator · buat objek sendiri</b>
+<p class="small">Rakit model dari beberapa bentuk 3D dasar. Atur bentuk, ukuran, posisi, dan warna setiap bagian. Preview lalu simpan agar bisa dipakai lagi.</p>
+<div class="editor-grid">
+<label>Nama objek<input id="customName" placeholder="Contoh: Gerobak makanan"></label>
+<label>ID objek (otomatis jika kosong)<input id="customId" placeholder="gerobak-makanan"></label>
+<label style="grid-column:1/-1">Deskripsi<input id="customDescription" placeholder="Gerobak kecil dengan roda dan atap"></label>
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+<button id="addPart" class="secondary">+ Tambah bagian</button>
+<button id="previewCustom">Preview objek</button>
+<button id="saveCustom">Simpan ke Object Library</button>
+</div>
+<div id="customParts"></div>
+<div class="status" id="customStatus">Mulai dengan menambahkan bagian, misalnya badan berbentuk kotak.</div>
+<div id="customSaved" class="small"></div>
 </div></section>
 </div>
 <p class="small">Catatan: versi ini memakai objek prosedural reusable dari library, termasuk karakter manusia, rumah, furnitur, perangkat, makanan, dan elemen alam. Objek yang belum dikenali tetap ditandai, tidak diganti dengan model yang salah. Format hasil rekaman tahap awal adalah WebM; MP4 dan audio voice-over disambungkan setelah uji animasi ini berhasil.</p>
@@ -57,6 +88,17 @@ const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.96});
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,22),mat('#b98d69'));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
 const grass=new THREE.Mesh(new THREE.PlaneGeometry(12,12),mat('#9fbd91'));grass.rotation.x=-Math.PI/2;grass.position.y=-.045;grass.receiveShadow=true;scene.add(grass);
 const catalog=await fetch('./scene-library.json').then(r=>{if(!r.ok)throw Error('Katalog objek gagal dimuat');return r.json()});
+const CUSTOM_OBJECTS_KEY='whatif_custom_3d_objects';
+let customDefinitions=[];
+function loadCustomDefinitions(){
+  try{const saved=JSON.parse(localStorage.getItem(CUSTOM_OBJECTS_KEY)||'[]');customDefinitions=Array.isArray(saved)?saved:[];}catch{customDefinitions=[];}
+  for(const definition of customDefinitions){
+    if(!catalog.objects.some(item=>item.id===definition.id)){
+      catalog.objects.push({id:definition.id,name:definition.name,aliases:definition.aliases||[],category:'custom',status:'available',asset:null,reusable:true,description:definition.description||'Objek buatan pengguna.',actions:{idle:'Diam.',move:'Bergerak.',rotate:'Berputar.',sway:'Bergoyang.',walk:'Bergerak.',run:'Bergerak cepat.',jump:'Melompat.'},customDefinition:definition,implementation:'custom-procedural-threejs'});
+    }
+  }
+}
+loadCustomDefinitions();
 const transferredStoryboard=localStorage.getItem('whatif_storyboard_for_3d');
 if(transferredStoryboard){$('input').value=transferredStoryboard;localStorage.removeItem('whatif_storyboard_for_3d');}
 let scenes=[],active=[],sceneIndex=-1,sceneStart=0,elapsed=0,playing=false,recording=false,recordStart=0,recorder=null,chunks=[];
@@ -64,11 +106,92 @@ let galleryItems=[],galleryIndex=0,galleryMode=false,galleryStart=0;
 function clearActive(){for(const item of active){scene.remove(item);item.traverse(n=>{if(n.isMesh){n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose()}})}active=[]}
 function setScene(index){if(index===sceneIndex)return;clearActive();sceneIndex=index;const s=scenes[index];if(!s)return;const items=instantiateStoryboardScene(s,catalog);for(const item of items){if(item.instance){active.push(item.instance);scene.add(item.instance)}}$('sceneInfo').textContent='Adegan '+s.sceneId+' / '+scenes.length+' · '+s.duration+' detik\n'+(s.visual||'')+'\nObjek aktif: '+active.length;sceneStart=elapsed;}
 function cameraFor(s,t){const base=new THREE.Vector3(12,14,15);const code=(s.cameraMotion||'').toLowerCase();let x=0,y=0,z=0,zoom=1;if(code.includes('slideright'))x=Math.min(t*.18,1.0);else if(code.includes('slideleft'))x=-Math.min(t*.18,1.0);else if(code.includes('slideup'))y=Math.min(t*.12,.7);else if(code.includes('slidedown'))y=-Math.min(t*.12,.7);else if(code.includes('zoomin'))zoom=1+Math.min(t*.06,.22);else if(code.includes('zoomout'))zoom=1-Math.min(t*.04,.16);camera.position.set(base.x+x,base.y+y,base.z);camera.lookAt(x*.35,1.0,0);camera.zoom=zoom;camera.updateProjectionMatrix();}
-function loadStoryboard(){galleryMode=false;camera.zoom=1;camera.updateProjectionMatrix();const parsed=parseStoryboard3D($('input').value);if(!parsed.length)throw Error('Format ADEGAN tidak ditemukan.');scenes=resolveStoryboardAssets(parsed,catalog);const missing=buildMissingAssetQueue(scenes);let html='';scenes.forEach(s=>{html+='<div class="scene"><b>Adegan '+s.sceneId+' · '+s.duration+' detik</b><br>'+s.resolvedObjects.map(o=>'<span class="'+(o.status==='available'?'ok':'warn')+'">'+o.requestedId+' → '+o.status+' · '+o.action+'</span>').join('<br>')+'</div>'});if(missing.length)html+='<p class="warn">Objek belum tersedia: '+missing.map(x=>x.requestedId).join(', ')+'</p>';$('details').innerHTML=html;elapsed=0;sceneIndex=-1;setScene(0);playing=false;$('play').disabled=false;$('record').disabled=false;$('play').textContent='Putar animasi';$('status').textContent='Storyboard berhasil dibaca: '+scenes.length+' adegan. '+missing.length+' jenis objek belum tersedia.';}
+function loadStoryboard(){galleryMode=false;camera.zoom=1;camera.updateProjectionMatrix();const parsed=parseStoryboard3D($('input').value);if(!parsed.length)throw Error('Format ADEGAN tidak ditemukan.');scenes=resolveStoryboardAssets(parsed,catalog);const missing=buildMissingAssetQueue(scenes);let html='';scenes.forEach(s=>{html+='<div class="scene"><b>Adegan '+s.sceneId+' · '+s.duration+' detik</b><br>'+s.resolvedObjects.map(o=>'<span class="'+(o.status==='available'?'ok':'warn')+'">'+o.requestedId+' → '+o.status+' · '+o.action+'</span>').join('<br>')+'</div>'});if(missing.length)html+='<p class="warn">Objek belum tersedia: '+missing.map(x=>x.requestedId).join(', ')+'</p>';$('details').innerHTML=html;renderObjectNeeds(missing);elapsed=0;sceneIndex=-1;setScene(0);playing=false;$('play').disabled=false;$('record').disabled=false;$('play').textContent='Putar animasi';$('status').textContent='Storyboard berhasil dibaca: '+scenes.length+' adegan. '+missing.length+' jenis objek belum tersedia.';}
 function frame(now){requestAnimationFrame(frame);if(galleryMode){const t=(now-galleryStart)/1000;active.forEach(o=>o.userData.update?.(t));camera.position.set(12,14,15);camera.lookAt(0,1,0);camera.zoom=2.65;camera.updateProjectionMatrix();}else if(playing){elapsed=(now-recordStart)/1000;let cursor=0,index=scenes.length-1;for(let i=0;i<scenes.length;i++){if(elapsed<cursor+scenes[i].duration){index=i;break}cursor+=scenes[i].duration}if(elapsed>=scenes.reduce((a,s)=>a+s.duration,0)){playing=false;if(recording)stopRecording();$('status').textContent='Animasi selesai.';index=scenes.length-1;}setScene(index);const s=scenes[index];const local=elapsed-scenes.slice(0,index).reduce((a,x)=>a+x.duration,0);active.forEach(o=>o.userData.update?.(local));cameraFor(s,local);$('progress').style.width=Math.min(100,elapsed/scenes.reduce((a,x)=>a+x.duration,0)*100)+'%';}else if(sceneIndex>=0){const s=scenes[sceneIndex];active.forEach(o=>o.userData.update?.(0));cameraFor(s,0);}renderer.render(scene,camera);}
 function startPlayback(){if(!scenes.length)return;elapsed=0;sceneIndex=-1;setScene(0);recordStart=performance.now();playing=true;$('status').textContent='Animasi berjalan…';$('play').textContent='Jeda';}
 function resumePlayback(){recordStart=performance.now()-elapsed*1000;playing=true;$('status').textContent='Animasi dilanjutkan…';$('play').textContent='Jeda';}
 function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();recording=false;$('record').disabled=false;$('record').textContent='Rekam WebM';}
+function renderObjectNeeds(missing){
+  const available=new Map(catalog.objects.map(o=>[o.id,o]));
+  const requested=new Map();
+  for(const s of scenes)for(const o of s.resolvedObjects||[]){
+    const key=o.catalogId||o.requestedId;
+    if(!requested.has(key))requested.set(key,{id:key,name:available.get(key)?.name||o.requestedId,status:o.status,scenes:[]});
+    requested.get(key).scenes.push(s.sceneId);
+  }
+  const items=[...requested.values()];
+  const ready=items.filter(x=>x.status==='available'||x.status==='unsupported-action');
+  const absent=items.filter(x=>x.status!=='available'&&x.status!=='unsupported-action');
+  $('objectNeeds').innerHTML='<b>'+items.length+' objek terdeteksi</b> · '+ready.length+' tersedia · '+absent.length+' perlu dibuat/ditinjau'+
+    (ready.length?'<div>'+ready.map(x=>'<span class="object-chip ok">✓ '+x.name+'</span>').join('')+'</div>':'')+
+    (absent.length?'<div class="warn"><b>Belum tersedia:</b><br>'+absent.map(x=>'<span class="object-chip">'+x.name+' <button class="secondary useMissing" data-name="'+String(x.name).replace(/"/g,'&quot;')+'" data-id="'+String(x.id).replace(/"/g,'&quot;')+'">Buat objek ini</button></span>').join('')+'</div>':'<p class="ok">Semua objek sudah tersedia di library.</p>');
+  $('objectNeeds').querySelectorAll('.useMissing').forEach(btn=>btn.onclick=()=>{
+    $('customName').value=btn.dataset.name;
+    $('customId').value=slugify(btn.dataset.id||btn.dataset.name);
+    $('customDescription').value='Objek yang dibutuhkan storyboard: '+btn.dataset.name;
+    $('customName').scrollIntoView({behavior:'smooth',block:'center'});
+    $('customStatus').textContent='Rakit bentuk objek ini menggunakan bagian-bagian 3D di bawah.';
+  });
+}
+function slugify(value){return String(value||'objek-baru').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'objek-baru';}
+let partDraft=[];
+function renderParts(){
+  $('customParts').innerHTML=partDraft.map((p,i)=>'<div class="part-row" data-index="'+i+'">'+
+    '<label>Bentuk<select class="partShape"><option value="box">Kotak</option><option value="sphere">Bola</option><option value="cylinder">Silinder</option><option value="cone">Kerucut</option><option value="torus">Cincin</option></select></label>'+
+    '<label>Lebar<input class="partWidth" type="number" min=".03" step=".1" value="'+p.width+'"></label>'+
+    '<label>Tinggi<input class="partHeight" type="number" min=".03" step=".1" value="'+p.height+'"></label>'+
+    '<label>Kedalaman<input class="partDepth" type="number" min=".03" step=".1" value="'+p.depth+'"></label>'+
+    '<label>Warna<input class="partColor" type="color" value="'+p.color+'"></label>'+
+    '<button class="secondary removePart" type="button">Hapus</button>'+
+    '<label>Posisi X<input class="partX" type="number" step=".1" value="'+p.x+'"></label>'+
+    '<label>Posisi Y<input class="partY" type="number" step=".1" value="'+p.y+'"></label>'+
+    '<label>Posisi Z<input class="partZ" type="number" step=".1" value="'+p.z+'"></label></div>').join('');
+  [...$('customParts').querySelectorAll('.part-row')].forEach((row,i)=>{
+    row.querySelector('.partShape').value=partDraft[i].shape;
+    row.querySelectorAll('input,select').forEach(el=>el.onchange=()=>{
+      const key={partShape:'shape',partWidth:'width',partHeight:'height',partDepth:'depth',partColor:'color',partX:'x',partY:'y',partZ:'z'}[el.className];
+      partDraft[i][key]=el.type==='number'?Number(el.value):el.value;
+    });
+    row.querySelector('.removePart').onclick=()=>{partDraft.splice(i,1);renderParts();};
+  });
+}
+function currentDefinition(){
+  const name=$('customName').value.trim();
+  const id=slugify($('customId').value.trim()||name);
+  return {id,name:name||id,description:$('customDescription').value.trim(),aliases:[],parts:partDraft.map(p=>({...p}))};
+}
+function previewCustomObject(){
+  if(!partDraft.length){$('customStatus').textContent='Tambahkan minimal satu bagian objek terlebih dahulu.';return;}
+  const definition=currentDefinition();
+  const result=createLibraryObject(definition.id,{position:[0,0,0],scale:1},{objects:[{...definition,status:'available',customDefinition:definition}]});
+  if(!result.ok){$('customStatus').textContent='Preview gagal: '+result.reason;return;}
+  galleryMode=true;playing=false;clearActive();sceneIndex=-1;active=[result.object];scene.add(result.object);galleryStart=performance.now();
+  camera.position.set(12,14,15);camera.lookAt(0,.8,0);camera.zoom=2.3;camera.updateProjectionMatrix();
+  $('sceneInfo').textContent='Preview objek buatan sendiri · '+definition.name;
+  $('customStatus').textContent='Preview tampil di kanvas 3D. Ubah bagian lalu tekan Preview lagi.';
+}
+function saveCustomObject(){
+  if(!partDraft.length){$('customStatus').textContent='Tambahkan minimal satu bagian objek.';return;}
+  const definition=currentDefinition();
+  if(!definition.name){$('customStatus').textContent='Isi nama objek terlebih dahulu.';return;}
+  if(catalog.objects.some(item=>item.id===definition.id&&!item.customDefinition)){ $('customStatus').textContent='ID "'+definition.id+'" sudah dipakai objek bawaan. Pilih ID lain.';return;}
+  const existing=customDefinitions.findIndex(x=>x.id===definition.id);
+  if(existing>=0)customDefinitions[existing]=definition;else customDefinitions.push(definition);
+  localStorage.setItem(CUSTOM_OBJECTS_KEY,JSON.stringify(customDefinitions));
+  loadCustomDefinitions();buildGalleryList();
+renderParts();showGalleryObject(galleryItems.findIndex(x=>x.id===definition.id));
+  $('customStatus').textContent='Tersimpan di Object Library browser ini. Objek dapat dipanggil dari storyboard dengan ID: '+definition.id;
+  renderSavedCustoms();
+}
+function renderSavedCustoms(){
+  $('customSaved').textContent=customDefinitions.length?'Objek buatan tersimpan: '+customDefinitions.map(x=>x.name+' ['+x.id+']').join(' · '):'Belum ada objek buatan sendiri.';
+}
+$('addPart').onclick=()=>{partDraft.push({shape:'box',width:.8,height:.5,depth:.6,color:'#d7a66f',x:0,y:0,z:0});renderParts();};
+$('previewCustom').onclick=previewCustomObject;
+$('saveCustom').onclick=saveCustomObject;
+$('customId').onchange=()=>{$('customId').value=slugify($('customId').value);};
+renderSavedCustoms();
+
 function buildGalleryList(){
   galleryItems=catalog.objects.filter(entry=>entry.status==='available');
   const select=$('objectSelect');select.innerHTML='';
