@@ -612,7 +612,7 @@
       $('videoPlayer').style.display = 'none';
       $('videoDownload').style.display = 'none';
       try {
-        const sceneDurations = [...$('storyboard').value.matchAll(/ADEGAN\\s+\\d+\\s*\\|\\s*DURASI:\\s*(\\d+(?:[.,]\\d+)?)\\s*detik/gi)]
+        const sceneDurations = [...$('storyboard').value.matchAll(/ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)\s*detik/gi)]
           .map(match => Number(match[1].replace(',', '.')));
         const submitResponse = await fetch(RENDER_WEBHOOK_URL, {
           method: 'POST',
