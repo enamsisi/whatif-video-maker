@@ -93,9 +93,10 @@ let customDefinitions=[];
 function loadCustomDefinitions(){
   try{const saved=JSON.parse(localStorage.getItem(CUSTOM_OBJECTS_KEY)||'[]');customDefinitions=Array.isArray(saved)?saved:[];}catch{customDefinitions=[];}
   for(const definition of customDefinitions){
-    if(!catalog.objects.some(item=>item.id===definition.id)){
-      catalog.objects.push({id:definition.id,name:definition.name,aliases:definition.aliases||[],category:'custom',status:'available',asset:null,reusable:true,description:definition.description||'Objek buatan pengguna.',actions:{idle:'Diam.',move:'Bergerak.',rotate:'Berputar.',sway:'Bergoyang.',walk:'Bergerak.',run:'Bergerak cepat.',jump:'Melompat.'},customDefinition:definition,implementation:'custom-procedural-threejs'});
-    }
+    const entry={id:definition.id,name:definition.name,aliases:definition.aliases||[],category:'custom',status:'available',asset:null,reusable:true,description:definition.description||'Objek buatan pengguna.',actions:{idle:'Diam.',move:'Bergerak.',rotate:'Berputar.',sway:'Bergoyang.',walk:'Bergerak.',run:'Bergerak cepat.',jump:'Melompat.'},customDefinition:definition,implementation:'custom-procedural-threejs'};
+    const existing=catalog.objects.find(item=>item.id===definition.id);
+    if(!existing)catalog.objects.push(entry);
+    else if(existing.customDefinition)Object.assign(existing,entry);
   }
 }
 loadCustomDefinitions();
