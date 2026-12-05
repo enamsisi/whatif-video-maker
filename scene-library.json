@@ -31,10 +31,10 @@
         "poultry"
       ],
       "category": "animal",
-      "status": "prototype-procedural",
+      "status": "available",
       "asset": null,
       "sourcePage": "animation-test.html",
-      "reusable": false,
+      "reusable": true,
       "description": "Ayam dengan badan, leher, kepala, jengger, paruh, pial, mata, sayap berlapis, ekor, dan dua kaki berjari.",
       "requiredParts": [
         "body",
@@ -74,7 +74,10 @@
         "titik engsel pada leher, sayap, kaki, dan jari",
         "material dan warna tiap bagian konsisten",
         "animasi tidak menembus bagian tubuh lain"
-      ]
+      ],
+      "sourceModule": "scene-object-library.js",
+      "implementation": "procedural-threejs",
+      "note": "Model prosedural yang telah diuji pada animation-test.html dan dipisahkan menjadi modul reusable."
     },
     {
       "id": "human",
