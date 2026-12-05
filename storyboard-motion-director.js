@@ -1,3 +1,5 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
 /**
  * Converts storyboard language into deterministic Three.js action and camera cues.
  * No external AI API or paid rendering service is required.
