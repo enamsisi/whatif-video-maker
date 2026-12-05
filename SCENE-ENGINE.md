@@ -46,3 +46,11 @@ Fondasi pemuatan model dan animasi sudah dibuat, tetapi belum dihubungkan ke pro
 - Objek lain tetap `planned`; resolver menolak objek yang belum tersedia dan tidak menggantinya secara keliru.
 - Uji: buka `https://enamsisi.github.io/whatif-video-maker/asset-library-test.html`, pilih objek, lalu tekan **Muat objek dari library**. Ayam harus muncul; manusia/mobil/pohon/planet harus menampilkan status belum tersedia.
 - Ini baru resolver dan satu builder prosedural. Pembuatan model 3D baru secara otomatis dari deskripsi storyboard belum diimplementasikan dan belum terhubung ke workflow produksi.
+
+
+## Pembaruan library objek prosedural
+- `scene-object-library.js`: builder reusable tersedia untuk chicken, tree, car, dan planet. Objek dibangun sebagai geometri Three.js, bukan file GLB eksternal.
+- `storyboard-scene-adapter.js`: membaca field `OBJEK_3D`, mencocokkan ID/alias ke katalog, mengirim aksi ke builder, dan mengumpulkan objek yang belum tersedia ke antrean unik.
+- `storyboard-3d-test.html`: halaman uji menampilkan beberapa objek yang tersedia dan daftar kebutuhan objek yang belum tersedia.
+- Manusia tetap `planned`; belum dibuat karena perlu model anatomi dan rig gerak yang layak. Objek lain yang tidak dikenal hanya masuk antrean, tidak diganti dengan model yang keliru.
+- Belum ada AI text-to-3D atau penyimpanan GLB otomatis ke Cloudflare R2. Model yang ada sekarang dibuat secara prosedural dan dibangun ulang dari kode saat halaman dijalankan.
