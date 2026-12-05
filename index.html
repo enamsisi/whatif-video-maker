@@ -101,7 +101,17 @@
     </section>
 
     <section class="panel">
-      <h2>04 — Storyboard per adegan</h2>
+      <h2>04 — Voice-over narasi</h2>
+      <div class="notice">Setelah narasi disetujui, buat suara berbahasa Indonesia. Audio akan disimpan di Cloudflare R2 dan bisa diputar di sini.</div>
+      <div class="actions">
+        <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
+      </div>
+      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
+      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
+    </section>
+
+    <section class="panel">
+      <h2>05 — Storyboard per adegan</h2>
       <div class="notice">Setujui narasi terlebih dahulu. AI akan membaginya menjadi adegan lengkap dengan deskripsi visual, kamera, transisi, dan perkiraan durasi. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
       <div class="actions">
         <button id="generateStoryboard" type="button">Buat storyboard dengan AI</button>
@@ -117,7 +127,7 @@
     </section>
 
     <section class="panel">
-      <h2>05 — Gambar setiap adegan</h2>
+      <h2>06 — Gambar setiap adegan</h2>
       <div class="notice">Buat gambar berdasarkan storyboard yang sudah kamu setujui. Hasilnya akan ditampilkan di sini agar bisa diperiksa dan diunduh satu per satu.</div>
       <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
@@ -144,6 +154,7 @@
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj/sync';
     const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1';
     const IMAGE_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
+    const VOICEOVER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/yOdlVAKml8tbBecqIysxr/sync';
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
     const RECOVERABLE_IMAGES = Array.from({length:8}, (_, index) => ({
       scene: index + 1,
@@ -514,8 +525,63 @@
       saveDraft();
       scriptApproved = true;
       storyboardApproved = false;
-      $('status').textContent = 'Narasi disetujui. Sekarang kamu bisa membuat storyboard.';
+      $('generateVoiceOver').disabled = false;
+      $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
+      $('status').textContent = 'Narasi disetujui. Sekarang kamu bisa membuat storyboard atau voice-over.';
     });
+
+    $('generateVoiceOver').addEventListener('click', async () => {
+      const narration = $('script').value.trim();
+      if(!narration){
+        $('voiceStatus').textContent = 'Narasi masih kosong.';
+        return;
+      }
+      if(!scriptApproved){
+        $('voiceStatus').textContent = 'Setujui narasi terlebih dahulu.';
+        $('approveScript').focus();
+        return;
+      }
+      const button = $('generateVoiceOver');
+      button.disabled = true;
+      button.textContent = 'Sedang membuat suara...';
+      $('voiceStatus').textContent = 'Mengirim narasi ke Gemini. Proses ini dapat memerlukan beberapa saat.';
+      $('voicePlayer').style.display = 'none';
+      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('voice-' + Date.now()));
+      try {
+        const response = await fetch(VOICEOVER_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({narration, job_id: jobId})
+        });
+        const responseText = await response.text();
+        if(!response.ok) throw new Error('Server voice-over merespons dengan status ' + response.status + '.');
+        let result;
+        try { result = JSON.parse(responseText); }
+        catch { throw new Error('Server voice-over belum mengembalikan data audio. Respons: ' + responseText.slice(0, 180)); }
+        const payload = result?.body ?? result?.data ?? result;
+        const audioUrl = payload?.audio_url ?? payload?.result?.audio_url;
+        if(!audioUrl) throw new Error(payload?.message || 'URL audio tidak ditemukan pada respons server.');
+        $('voicePlayer').src = audioUrl;
+        $('voicePlayer').style.display = 'block';
+        $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
+        localStorage.setItem('whatif_last_voice_url', audioUrl);
+        localStorage.setItem('whatif_last_voice_job', jobId);
+      } catch(error) {
+        $('voiceStatus').textContent = error instanceof TypeError
+          ? 'Tidak dapat terhubung ke server voice-over. Periksa koneksi atau akses webhook.'
+          : (error.message || 'Terjadi kesalahan saat membuat voice-over.');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Buat voice-over';
+      }
+    });
+
+    const savedVoiceUrl = localStorage.getItem('whatif_last_voice_url');
+    if(savedVoiceUrl) {
+      $('voicePlayer').src = savedVoiceUrl;
+      $('voicePlayer').style.display = 'block';
+      $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
+    }
   </script>
 </body>
 </html>
