@@ -440,11 +440,11 @@
         $('motionStatus').textContent = 'Buat dan setujui storyboard terlebih dahulu.';
         return;
       }
-      const blocks = raw.split(/(?=^ADEGAN\\s+\\d+\\s*\\|)/m).filter(x => /^ADEGAN\\s+\\d+/m.test(x));
+      const blocks = raw.split(/(?=^ADEGAN\s+\d+\s*\|)/m).filter(x => /^ADEGAN\s+\d+/m.test(x));
       const candidates = blocks.map(block => {
-        const scene = (block.match(/^ADEGAN\\s+(\\d+)/m) || [])[1] || '?';
-        const type = (block.match(/^TIPE_VISUAL:\\s*(VIDEO_AI|STILL)/mi) || [])[1] || 'STILL';
-        const match = block.match(/^PROMPT_VIDEO_AI:\\s*([\\s\\S]*?)(?=\\n[A-Z_]+:|$)/mi);
+        const scene = (block.match(/^ADEGAN\s+(\d+)/m) || [])[1] || '?';
+        const type = (block.match(/^TIPE_VISUAL:\s*(VIDEO_AI|STILL)/mi) || [])[1] || 'STILL';
+        const match = block.match(/^PROMPT_VIDEO_AI:\s*([\s\S]*?)(?=\n[A-Z_]+:|$)/mi);
         return {scene,type,prompt:match ? match[1].trim() : ''};
       }).filter(x => x.type === 'VIDEO_AI' && x.prompt);
       const selected = candidates.slice(0,4);
