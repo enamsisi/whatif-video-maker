@@ -91,40 +91,94 @@ for(let i=0;i<10;i++){
  ball(base,x,.18,z,.16,.11,.14,i%2?palette.flower:palette.green2);
 }
 
-// Chicken built as articulated 3D geometry
+// Chicken: fuller hen silhouette with layered feathers and articulated parts
 const chicken=new THREE.Group();chicken.position.set(.1,.2,.8);base.add(chicken);
 const body=new THREE.Group();body.position.y=.9;chicken.add(body);
-ball(body,0,0,0,.92,.7,.7,palette.feather);
-ball(body,.12,-.17,.4,.63,.48,.4,palette.cream);
-// tail feathers, fanned behind
-for(let i=0;i<4;i++){const t=ball(body,-.55+(i-1.5)*.15,.34,-.58,.17,.4,.16,palette.featherShade);t.rotation.z=-.35+(i*.2)}
-// head on a pivot, facing toward the front edge of the soil patch
-const neck=new THREE.Group();neck.position.set(.16,.35,.48);body.add(neck);
-ball(neck,0,.3,.08,.37,.4,.36,palette.feather);
-ball(neck,0,.62,.03,.11,.18,.11,palette.comb);
-ball(neck,-.13,.58,.02,.1,.15,.1,palette.comb);ball(neck,.13,.58,.02,.1,.15,.1,palette.comb);
-const beak=add(neck,new THREE.ConeGeometry(.14,.32,5),palette.beak,0,.18,.48);beak.rotation.x=Math.PI/2;
-for(const s of [-1,1]){ball(neck,s*.27,.36,.23,.055,.065,.045,palette.eye);ball(neck,s*.285,.385,.27,.018,.02,.012,palette.white)}
+
+// Rounded, slightly elongated body and breast
+const torso=ball(body,0,0,-.02,.82,.61,.94,palette.feather);
+torso.rotation.x=-.08;
+const breast=ball(body,0,-.12,.48,.62,.48,.52,palette.cream);
+breast.rotation.x=-.12;
+
+// Raised tail: separate tapered feather shapes fanning backward
+for(let i=0;i<5;i++){
+ const angle=(i-2)*.19;
+ const feather=add(body,new THREE.CapsuleGeometry(.105,.43,5,12),i%2?palette.featherShade:palette.feather,
+   Math.sin(angle)*.29,.34,-.78-Math.abs(i-2)*.025);
+ feather.rotation.x=-.72;
+ feather.rotation.z=-angle-.18;
+}
+ball(body,0,.19,-.68,.32,.28,.28,palette.featherShade);
+
+// Neck rises naturally from the breast
+const neck=new THREE.Group();neck.position.set(0,.22,.57);body.add(neck);
+const neckStem=add(neck,new THREE.CapsuleGeometry(.205,.42,6,16),palette.feather,0,.25,.02);
+neckStem.rotation.x=-.16;
+ball(neck,0,.49,.10,.285,.30,.30,palette.feather);
+ball(neck,0,.39,.27,.19,.25,.12,palette.cream);
+
+// Distinct hen comb with three rounded lobes
+const combGroup=new THREE.Group();combGroup.position.set(0,.72,.08);neck.add(combGroup);
+ball(combGroup,0,.055,0,.115,.12,.12,palette.comb);
+ball(combGroup,-.105,.12,0,.105,.16,.115,palette.comb);
+ball(combGroup,0,.17,0,.105,.18,.12,palette.comb);
+ball(combGroup,.105,.12,0,.105,.16,.115,palette.comb);
+
+// Beak: compact golden wedge pointing forward
+const beak=add(neck,new THREE.ConeGeometry(.13,.28,5),palette.beak,0,.43,.43);
+beak.rotation.x=Math.PI/2;
+const lowerBeak=add(neck,new THREE.ConeGeometry(.075,.17,5),palette.leg,0,.34,.405);
+lowerBeak.rotation.x=-Math.PI/2;
+
+// Red wattles below the beak
+for(const side of [-1,1]){
+ const wattle=ball(neck,side*.075,.22,.30,.065,.12,.055,palette.comb);
+ wattle.rotation.z=side*.18;
+}
+// Eyes on both sides, with tiny highlights
+for(const side of [-1,1]){
+ ball(neck,side*.255,.52,.285,.047,.055,.035,palette.eye);
+ ball(neck,side*.274,.54,.312,.014,.017,.012,palette.white);
+}
+
+// Layered wings: large coverts plus three visible feather tips per side
 const wings=[];
-for(const s of [-1,1]){
- const pivot=new THREE.Group();pivot.position.set(s*.68,.04,0);body.add(pivot);
- const w=ball(pivot,s*.05,-.02,.02,.28,.39,.18,palette.wing);w.rotation.z=s*.18;
- wings.push({pivot,side:s});
+for(const side of [-1,1]){
+ const pivot=new THREE.Group();pivot.position.set(side*.59,-.015,-.02);body.add(pivot);
+ const cover=ball(pivot,side*.07,.015,.02,.245,.36,.56,palette.wing);
+ cover.rotation.x=-.12;cover.rotation.z=side*.12;
+ for(let j=0;j<3;j++){
+  const f=add(pivot,new THREE.CapsuleGeometry(.075,.28,4,10),j===1?palette.featherShade:palette.feather,
+   side*(.12+j*.055),-.16+j*.10,.28-j*.19);
+  f.rotation.x=-.92;f.rotation.z=side*(.18+j*.12);
+ }
+ wings.push({pivot,side});
 }
-// articulated legs, knees and toes
+
+// Two orange legs with visible shanks and three forward toes
 const legs=[];
-for(const s of [-1,1]){
- const upper=new THREE.Group();upper.position.set(s*.34,-.48,.08);body.add(upper);
- capsule(upper,0,-.16,0,.065,.23,palette.leg);
- const foot=new THREE.Group();foot.position.set(0,-.34,.03);upper.add(foot);
- cylinder(foot,0,-.04,.03,.045,.055,.15,palette.leg,10);
- for(let k=-1;k<=1;k++){const toe=capsule(foot,k*.09,-.12,.19,.035,.14,palette.leg);toe.rotation.x=Math.PI/2}
- legs.push({upper,foot,side:s});
+for(const side of [-1,1]){
+ const upper=new THREE.Group();upper.position.set(side*.31,-.43,.16);body.add(upper);
+ const shank=add(upper,new THREE.CapsuleGeometry(.052,.31,5,10),palette.leg,0,-.23,.02);
+ shank.rotation.x=-.06;
+ const ankle=ball(upper,0,-.40,.045,.075,.075,.085,palette.leg);
+ const foot=new THREE.Group();foot.position.set(0,-.43,.055);upper.add(foot);
+ const palm=ball(foot,0,-.015,.12,.09,.045,.16,palette.leg);
+ for(let k=-1;k<=1;k++){
+  const toe=add(foot,new THREE.CapsuleGeometry(.027,.18,4,8),palette.leg,k*.075,-.045,.27);
+  toe.rotation.x=Math.PI/2;toe.rotation.z=-k*.22;
+  ball(foot,k*.075,-.045,.37,.035,.03,.045,palette.leg);
+ }
+ const rear=add(foot,new THREE.CapsuleGeometry(.025,.12,4,8),palette.leg,0,-.04,-.08);
+ rear.rotation.x=-Math.PI/2;
+ legs.push({upper,foot,side});
 }
-// soil crumbs for visible scratching
+
+// Small soil crumbs in front of the beak and scratching foot
 const crumbs=[];
 for(let i=0;i<14;i++){
- const c=ball(chicken,(Math.random()-.5)*1.8,.18,.65+(Math.random()-.5)*1.3,.07,.045,.07,i%2?palette.soil:palette.soil2);
+ const c=ball(chicken,(Math.random()-.5)*1.8,.18,.95+(Math.random()-.5)*1.0,.07,.045,.07,i%2?palette.soil:palette.soil2);
  crumbs.push({obj:c,phase:i*.63});
 }
 
