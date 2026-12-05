@@ -40,7 +40,7 @@ OBJEK_3D: [{"id":"ayam","action":"scratch","position":[0,0.2,0.8],"scale":1}]</t
 </main>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { parseStoryboard3D, resolveStoryboardAssets, instantiateStoryboardScene } from './storyboard-scene-adapter.js';
+import { parseStoryboard3D, resolveStoryboardAssets, instantiateStoryboardScene, buildMissingAssetQueue } from './storyboard-scene-adapter.js';
 const canvas=document.getElementById('view'),status=document.getElementById('status'),resultBox=document.getElementById('result');
 const scene=new THREE.Scene();scene.background=new THREE.Color('#c9d9e9');scene.fog=new THREE.Fog('#c9d9e9',24,48);
 const camera=new THREE.OrthographicCamera(-4.36,4.36,7.75,-7.75,.1,100);camera.position.set(13,15,16);camera.lookAt(0,1.4,0);
@@ -68,9 +68,18 @@ function renderAnalysis(){
   });
   resultBox.appendChild(row);
  });
+ const missing=buildMissingAssetQueue(resolved);
+ if(missing.length){
+  const queueTitle=document.createElement('h3');queueTitle.textContent='Antrean objek yang perlu dibuat';resultBox.appendChild(queueTitle);
+  missing.forEach(item=>{
+   const row=document.createElement('div');row.className='scene warn';
+   row.textContent=item.requestedId+' · '+item.status+' · adegan: '+item.occurrences.map(x=>x.sceneId).join(', ')+' · aksi: '+item.requestedActions.join(', ');
+   resultBox.appendChild(row);
+  });
+ }
  const first=resolved.find(s=>s.resolvedObjects.some(o=>o.status==='available'));
  if(first){const loaded=instantiateStoryboardScene(first,catalog);for(const item of loaded){if(item.instance){current.push(item.instance);scene.add(item.instance)}}}
- status.textContent='Berhasil membaca '+resolved.length+' adegan. Objek siap dimuat: '+resolved.reduce((n,s)=>n+s.resolvedObjects.filter(o=>o.status==='available').length,0)+'. Objek belum tersedia: '+resolved.reduce((n,s)=>n+s.resolvedObjects.filter(o=>o.status!=='available').length,0)+'. Preview menampilkan objek dari adegan pertama yang tersedia.';
+ status.textContent='Berhasil membaca '+resolved.length+' adegan. Objek siap dimuat: '+resolved.reduce((n,s)=>n+s.resolvedObjects.filter(o=>o.status==='available').length,0)+'. Objek belum tersedia: '+missing.length+' jenis unik (masuk antrean pembuatan). Preview menampilkan objek dari adegan pertama yang tersedia.';
  renderer.render(scene,camera);
 }
 document.getElementById('analyze').addEventListener('click',renderAnalysis);
