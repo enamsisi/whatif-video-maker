@@ -72,8 +72,7 @@ sphere(chickenBody,0,0,0,1.02,.78,.72,feather);
 sphere(chickenBody,.12,-.18,.42,.68,.53,.43,mat('#fff8e9'));
 // Tail feathers at the rear
 for(let i=0;i<3;i++){
- const tail=sphere(chickenBody,-.2+(i-1)*.22,.38,-.68,.2,.48,.19,featherShade);
- tail.rotation.x=-.35;tail.rotation.z=(i-1)*.24;
+ sphere(chickenBody,-.2+(i-1)*.22,.38,-.68,.2,.48,.19,featherShade);
 }
 // Head pivot allows a clear pecking motion
 const headPivot=new THREE.Group();
@@ -96,8 +95,7 @@ for(const side of [-1,1]){
  const wingPivot=new THREE.Group();
  wingPivot.position.set(side*.72,.06,.02);
  chickenBody.add(wingPivot);
- const wing=sphere(wingPivot,side*.04,0,.02,.34,.48,.2,wingMat);
- wing.rotation.z=side*-.22;
+ sphere(wingPivot,side*.04,0,.02,.34,.48,.2,wingMat);
  wings.push({pivot:wingPivot,side});
 }
 // Two articulated legs and three toes on each foot
