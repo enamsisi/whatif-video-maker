@@ -28,7 +28,7 @@
     button.secondary{background:#30394a;color:#f5f6fa;border:1px solid #465168}
     .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .status{margin-top:12px;min-height:22px;color:#ffd0a3;font-size:.9rem}
-    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:18px}
+    .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:18px}
     .step{border:1px solid var(--line);border-radius:11px;padding:10px 6px;text-align:center;color:var(--muted);font-size:.82rem}
     .step b{display:block;color:#fff;margin-bottom:3px}
     .step.active{border-color:var(--accent);color:#ffd0a3}
@@ -96,12 +96,29 @@
     </section>
 
     <section class="panel">
+      <h2>04 — Storyboard per adegan</h2>
+      <div class="notice">Setujui narasi terlebih dahulu. AI akan membaginya menjadi adegan lengkap dengan deskripsi visual, kamera, transisi, dan perkiraan durasi. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
+      <div class="actions">
+        <button id="generateStoryboard" type="button">Buat storyboard dengan AI</button>
+      </div>
+      <label for="storyboard" style="margin-top:16px">Storyboard (bisa diedit)</label>
+      <textarea id="storyboard" style="min-height:300px" placeholder="Storyboard hasil AI akan muncul di sini, satu per satu adegan."></textarea>
+      <div class="actions">
+        <button class="secondary" id="saveStoryboard" type="button">Simpan edit storyboard</button>
+        <button id="approveStoryboard" type="button">Setujui storyboard</button>
+      </div>
+      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
+      <p class="hint">Persetujuan storyboard belum membuat gambar. Tahap generator visual 3D akan disambungkan berikutnya.</p>
+    </section>
+
+    <section class="panel">
       <h2>Alur produksi</h2>
       <div class="steps" aria-label="Tahapan pembuatan video">
         <div class="step active"><b>01</b>Narasi</div>
-        <div class="step"><b>02</b>Storyboard & visual</div>
-        <div class="step"><b>03</b>Voice-over</div>
-        <div class="step"><b>04</b>Video MP4</div>
+        <div class="step"><b>02</b>Storyboard</div>
+        <div class="step"><b>03</b>Visual 3D</div>
+        <div class="step"><b>04</b>Voice-over</div>
+        <div class="step"><b>05</b>Video MP4</div>
       </div>
     </section>
     <footer>WHAT IF? Video Maker • Prototipe antarmuka. Draf disimpan di browser perangkat ini.</footer>
@@ -110,7 +127,10 @@
     const $ = (id) => document.getElementById(id);
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
-    const keys = ['idea','duration','format','resolution','voice','script'];
+    const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj/sync';
+    let scriptApproved = false;
+    let storyboardApproved = false;
+    const keys = ['idea','duration','format','resolution','voice','script','storyboard'];
     function loadDraft(){
       for(const key of keys){
         const saved = localStorage.getItem('whatif_'+key);
@@ -229,9 +249,85 @@
         button.textContent = 'Buat narasi dengan AI';
       }
     });
+    $('script').addEventListener('input', () => {
+      scriptApproved = false;
+      storyboardApproved = false;
+    });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
       $('status').textContent = 'Edit narasi tersimpan di browser ini.';
+    });
+    $('generateStoryboard').addEventListener('click', async () => {
+      const script = $('script').value.trim();
+      if(!script){
+        $('storyboardStatus').textContent = 'Narasi masih kosong.';
+        $('script').focus();
+        return;
+      }
+      if(!scriptApproved){
+        $('storyboardStatus').textContent = 'Setujui narasi terlebih dahulu sebelum membuat storyboard.';
+        $('status').textContent = 'Narasi belum disetujui.';
+        $('approveScript').focus();
+        return;
+      }
+      const button = $('generateStoryboard');
+      button.disabled = true;
+      button.textContent = 'Sedang membuat storyboard...';
+      $('storyboardStatus').textContent = 'AI sedang membagi narasi menjadi adegan. Mohon tunggu.';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 28000);
+      try {
+        const response = await fetch(STORYBOARD_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            script,
+            duration: Number($('duration').value),
+            format: $('format').value,
+            resolution: $('resolution').value
+          }),
+          signal: controller.signal
+        });
+        const storyboard = await response.text();
+        if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
+        if(!storyboard.trim()) throw new Error('AI mengirim storyboard kosong. Coba lagi.');
+        $('storyboard').value = storyboard.trim();
+        storyboardApproved = false;
+        saveDraft();
+        $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+        $('storyboard').focus();
+      } catch(error) {
+        $('storyboardStatus').textContent = error.name === 'AbortError'
+          ? 'Waktu tunggu habis. Storyboard mungkin terlalu lama dibuat; coba lagi.'
+          : error instanceof TypeError
+            ? 'Tidak dapat terhubung ke server storyboard. Periksa koneksi atau akses webhook.'
+            : (error.message || 'Terjadi kesalahan saat membuat storyboard.');
+      } finally {
+        clearTimeout(timeout);
+        button.disabled = false;
+        button.textContent = 'Buat storyboard dengan AI';
+      }
+    });
+    $('storyboard').addEventListener('input', () => {
+      storyboardApproved = false;
+    });
+    $('saveStoryboard').addEventListener('click', () => {
+      saveDraft();
+      $('storyboardStatus').textContent = 'Edit storyboard tersimpan di browser ini.';
+    });
+    $('approveStoryboard').addEventListener('click', () => {
+      if(!$('storyboard').value.trim()){
+        $('storyboardStatus').textContent = 'Storyboard masih kosong. Buat storyboard terlebih dahulu.';
+        $('storyboard').focus();
+        return;
+      }
+      if(!scriptApproved){
+        $('storyboardStatus').textContent = 'Setujui narasi terlebih dahulu.';
+        return;
+      }
+      saveDraft();
+      storyboardApproved = true;
+      $('storyboardStatus').textContent = 'Storyboard disetujui. Tahap berikutnya adalah membuat visual 3D per adegan.';
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
@@ -240,7 +336,9 @@
         return;
       }
       saveDraft();
-      $('status').textContent = 'Narasi ditandai disetujui di prototipe ini. Produksi belum berjalan karena mesin AI belum dihubungkan.';
+      scriptApproved = true;
+      storyboardApproved = false;
+      $('status').textContent = 'Narasi disetujui. Sekarang kamu bisa membuat storyboard.';
     });
   </script>
 </body>
