@@ -232,6 +232,9 @@
         if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
         if(!narrative.trim()) throw new Error('AI mengirim narasi kosong. Coba lagi.');
         $('script').value = narrative.trim();
+        scriptApproved = false;
+        storyboardApproved = false;
+        $('storyboard').value = '';
         saveDraft();
         $('status').textContent = 'Narasi berhasil dibuat. Silakan periksa dan edit sebelum menyetujuinya.';
         $('script').focus();
