@@ -185,12 +185,10 @@
         "foliage"
       ],
       "actions": {
-        "sway": "Batang dan cabang bergoyang tertiup angin.",
-        "grow": "Pertumbuhan bertahap dari tunas menjadi pohon."
+        "sway": "Batang dan tajuk bergoyang tertiup angin."
       },
       "animationRequirements": [
-        "branch-pivots",
-        "foliage-motion"
+        "crown-pivot"
       ],
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -220,8 +218,8 @@
         "atmosphere"
       ],
       "actions": {
-        "rotate": "Rotasi pada sumbu planet.",
-        "orbit": "Bergerak mengelilingi objek pusat."
+        "rotate": "Permukaan planet berputar pada sumbunya.",
+        "orbit": "Planet bergerak melingkar pada lintasan orbit."
       },
       "animationRequirements": [
         "axial-rotation",
