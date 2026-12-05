@@ -309,6 +309,46 @@
       }
     }
     loadDraft();
+    async function resumeStoryboardJob(jobId) {
+      const button = $('generateStoryboard');
+      button.disabled = true;
+      button.textContent = 'Memeriksa storyboard...';
+      $('storyboardStatus').textContent = 'Melanjutkan pemeriksaan storyboard yang masih diproses di server.';
+      const deadline = Date.now() + 6 * 60 * 1000;
+      try {
+        while(Date.now() < deadline) {
+          const statusResponse = await fetch(STORYBOARD_STATUS_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({job_id: jobId})
+          });
+          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal (HTTP ' + statusResponse.status + ').');
+          const statusResult = await statusResponse.json();
+          if(statusResult.status === 'completed' && statusResult.storyboard) {
+            $('storyboard').value = String(statusResult.storyboard).trim();
+            storyboardApproved = false;
+            localStorage.removeItem('whatif_active_storyboard_job');
+            saveDraft();
+            $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+            return;
+          }
+          if(statusResult.status === 'failed' || statusResult.status === 'error') {
+            localStorage.removeItem('whatif_active_storyboard_job');
+            throw new Error(statusResult.message || 'Proses pembuatan storyboard gagal.');
+          }
+          $('storyboardStatus').textContent = 'Storyboard masih diproses di server. Status: ' + (statusResult.status || 'menunggu') + '.';
+          await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+        $('storyboardStatus').textContent = 'Server masih memproses storyboard. Muat ulang halaman nanti untuk memeriksa hasilnya kembali.';
+      } catch(error) {
+        $('storyboardStatus').textContent = error.message || 'Gagal memeriksa storyboard.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Buat storyboard dengan AI';
+      }
+    }
+    const activeStoryboardJob = localStorage.getItem('whatif_active_storyboard_job');
+    if(activeStoryboardJob) resumeStoryboardJob(activeStoryboardJob);
     for(const key of keys) $(key).addEventListener('input', saveDraft);
     const resumeJobId = new URLSearchParams(window.location.search).get('job_id')
       || localStorage.getItem('whatif_active_image_job')
