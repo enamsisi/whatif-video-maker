@@ -22,7 +22,7 @@ VISUAL: Ayam betina berbulu krem berada di halaman tanah dengan rumput dan pepoh
 KAMERA: Medium shot, sudut isometrik.
 GERAKAN: slideRight mengikuti ayam.
 LINGKUNGAN_3D: Halaman rumah pedesaan, tanah cokelat, rumput hijau, pepohonan miniatur.
-OBJEK_3D: [{"id":"chicken","action":"peck","position":[0,0.2,0.8],"scale":1}]
+OBJEK_3D: [{"id":"chicken","action":"peck","position":[-1.8,0.2,0.8],"scale":0.65},{"id":"tree","action":"sway","position":[2,0.1,-0.2],"scale":0.9},{"id":"car","action":"drive","position":[0,0.15,-2.1],"scale":0.55},{"id":"planet","action":"rotate","position":[0,0.1,2.2],"scale":0.55}]
 
 ADEGAN 2 | DURASI: 5 detik
 NARASI: Ayam mengais tanah menggunakan kakinya.
@@ -34,7 +34,7 @@ OBJEK_3D: [{"id":"ayam","action":"scratch","position":[0,0.2,0.8],"scale":1}]</t
 <button id="analyze">Analisis storyboard & muat aset</button>
 <div class="status" id="status">Siap membaca storyboard.</div><div class="result" id="result"></div>
 </section>
-<section class="panel"><b>Preview objek 3D</b><canvas id="view" width="720" height="1280"></canvas><div class="status">Model ayam dipakai ulang dari scene-object-library.js. Adegan kedua menggunakan instance baru dari builder yang sama, bukan model berbeda.</div></section>
+<section class="panel"><b>Preview objek 3D</b><canvas id="view" width="720" height="1280"></canvas><div class="status">Model ayam, pohon, mobil, dan planet dimuat dari builder reusable. Setiap objek menerima aksi yang diminta storyboard.</div></section>
 </div>
 <p><a href="./asset-library-test.html">← Perpustakaan aset</a> · <a href="./">Halaman utama</a></p>
 </main>
