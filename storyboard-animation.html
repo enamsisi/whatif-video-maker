@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Storyboard Animation Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#111722;--panel:#1d2736;--line:#39485d;--ink:#f7f4ed;--muted:#b5c0ce;--accent:#ffad68;--green:#8cddb0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#2b3b50,#111722 65%);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{width:min(1120px,calc(100% - 28px));margin:22px auto 48px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,.8fr);gap:14px}.panel{background:#1d2736ee;border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}
+textarea{width:100%;min-height:440px;resize:vertical;background:#101722;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,monospace}
+canvas{width:100%;height:auto;aspect-ratio:9/16;display:block;border-radius:10px;background:#c9d9e9}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:#2c2118;font-weight:800;cursor:pointer;margin:8px 5px 0 0}button.secondary{background:#35445a;color:white}button:disabled{opacity:.5;cursor:not-allowed}
+.status{white-space:pre-wrap;color:var(--muted);font-size:13px;margin-top:10px}.bar{height:7px;background:#0c121b;border-radius:9px;overflow:hidden;margin-top:10px}.bar>i{display:block;height:100%;width:0;background:var(--accent)}
+.scene{border-top:1px solid var(--line);padding:9px 0}.ok{color:var(--green)}.warn{color:#ffd18f}.small{font-size:12px;color:var(--muted)}
+@media(max-width:760px){.layout{grid-template-columns:1fr}textarea{min-height:300px}}
+</style></head><body><main>
+<h1>Storyboard → Animasi 3D</h1>
+<p>Masukkan storyboard. Sistem akan membaca setiap adegan, memanggil objek 3D yang tersedia, menjalankan aksi, mengganti adegan sesuai durasi, lalu merekam hasilnya menjadi video WebM langsung di browser. Tidak memakai layanan render berbayar.</p>
+<div class="layout">
+<section class="panel"><b>Storyboard</b>
+<textarea id="input">ADEGAN 1 | DURASI: 6 detik
+NARASI: Seekor ayam mencari makanan di tanah.
+VISUAL: Ayam betina berbulu krem berada di halaman tanah.
+KAMERA: Medium shot, sudut isometrik.
+GERAKAN: slideRight
+LINGKUNGAN_3D: Halaman rumah pedesaan, tanah cokelat, rumput hijau dan pepohonan.
+OBJEK_3D: [{"id":"chicken","action":"peck","position":[0,0,0],"scale":0.9},{"id":"tree","action":"sway","position":[2.4,0,-1.5],"scale":0.8}]
+
+ADEGAN 2 | DURASI: 5 detik
+NARASI: Ayam mengais tanah menggunakan kakinya.
+VISUAL: Ayam menggaruk permukaan tanah.
+KAMERA: Medium close-up isometrik.
+GERAKAN: zoomIn
+LINGKUNGAN_3D: Tanah halaman dengan rerumputan.
+OBJEK_3D: [{"id":"ayam","action":"scratch","position":[0,0,0],"scale":1}]</textarea>
+<button id="load">Muat storyboard</button><button id="play" class="secondary" disabled>Putar animasi</button><button id="record" disabled>Rekam WebM</button>
+<div class="status" id="status">Memuat mesin 3D…</div><div class="bar"><i id="progress"></i></div><div class="status" id="details"></div>
+</section>
+<section class="panel"><b>Preview animasi 3D · vertikal 9:16</b><canvas id="view" width="720" height="1280"></canvas><div class="status" id="sceneInfo">Preview akan tampil setelah storyboard dimuat.</div><video id="result" controls playsinline style="display:none;width:100%;margin-top:12px;border-radius:10px"></video><a id="download" style="display:none;color:#ffd0a3" download="what-if-animation.webm">Unduh video WebM</a></section>
+</div>
+<p class="small">Catatan: versi ini menjalankan aksi prosedural untuk objek yang sudah ada di library (ayam, pohon, mobil, planet). Objek yang belum tersedia akan ditandai, tidak diganti dengan model yang salah. Format hasil rekaman tahap awal adalah WebM; MP4 dan audio voice-over disambungkan setelah uji animasi ini berhasil.</p>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {parseStoryboard3D,resolveStoryboardAssets,instantiateStoryboardScene,buildMissingAssetQueue} from './storyboard-scene-adapter.js';
+const $=id=>document.getElementById(id),canvas=$('view');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#c9d9e9');scene.fog=new THREE.Fog('#c9d9e9',18,38);
+const camera=new THREE.OrthographicCamera(-4.1,4.1,7.29,-7.29,.1,100);camera.position.set(12,14,15);camera.lookAt(0,1.1,0);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+scene.add(new THREE.HemisphereLight(0xe8edff,0x8d7890,2));const sun=new THREE.DirectionalLight(0xffe6cb,3);sun.position.set(-7,14,9);sun.castShadow=true;scene.add(sun);const fill=new THREE.DirectionalLight(0xb8ceff,1);fill.position.set(8,7,-8);scene.add(fill);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.96});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,22),mat('#b98d69'));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(12,12),mat('#9fbd91'));grass.rotation.x=-Math.PI/2;grass.position.y=-.045;grass.receiveShadow=true;scene.add(grass);
+const catalog=await fetch('./scene-library.json').then(r=>{if(!r.ok)throw Error('Katalog objek gagal dimuat');return r.json()});
+let scenes=[],active=[],sceneIndex=-1,sceneStart=0,elapsed=0,playing=false,recording=false,recordStart=0,recorder=null,chunks=[];
+function clearActive(){for(const item of active){scene.remove(item);item.traverse(n=>{if(n.isMesh){n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose()}})}active=[]}
+function setScene(index){if(index===sceneIndex)return;clearActive();sceneIndex=index;const s=scenes[index];if(!s)return;const items=instantiateStoryboardScene(s,catalog);for(const item of items){if(item.instance){active.push(item.instance);scene.add(item.instance)}}$('sceneInfo').textContent='Adegan '+s.sceneId+' / '+scenes.length+' · '+s.duration+' detik\n'+(s.visual||'')+'\nObjek aktif: '+active.length;sceneStart=elapsed;}
+function cameraFor(s,t){const base=new THREE.Vector3(12,14,15);const code=(s.cameraMotion||'').toLowerCase();let x=0,y=0,z=0,zoom=1;if(code.includes('slideright'))x=Math.min(t*.18,1.0);else if(code.includes('slideleft'))x=-Math.min(t*.18,1.0);else if(code.includes('slideup'))y=Math.min(t*.12,.7);else if(code.includes('slidedown'))y=-Math.min(t*.12,.7);else if(code.includes('zoomin'))zoom=1+Math.min(t*.06,.22);else if(code.includes('zoomout'))zoom=1-Math.min(t*.04,.16);camera.position.set(base.x+x,base.y+y,base.z);camera.lookAt(x*.35,1.0,0);camera.zoom=zoom;camera.updateProjectionMatrix();}
+function loadStoryboard(){const parsed=parseStoryboard3D($('input').value);if(!parsed.length)throw Error('Format ADEGAN tidak ditemukan.');scenes=resolveStoryboardAssets(parsed,catalog);const missing=buildMissingAssetQueue(scenes);let html='';scenes.forEach(s=>{html+='<div class="scene"><b>Adegan '+s.sceneId+' · '+s.duration+' detik</b><br>'+s.resolvedObjects.map(o=>'<span class="'+(o.status==='available'?'ok':'warn')+'">'+o.requestedId+' → '+o.status+' · '+o.action+'</span>').join('<br>')+'</div>'});if(missing.length)html+='<p class="warn">Objek belum tersedia: '+missing.map(x=>x.requestedId).join(', ')+'</p>';$('details').innerHTML=html;elapsed=0;sceneIndex=-1;setScene(0);playing=false;$('play').disabled=false;$('record').disabled=false;$('play').textContent='Putar animasi';$('status').textContent='Storyboard berhasil dibaca: '+scenes.length+' adegan. '+missing.length+' jenis objek belum tersedia.';}
+function frame(now){requestAnimationFrame(frame);if(playing){elapsed=(now-recordStart)/1000;let cursor=0,index=scenes.length-1;for(let i=0;i<scenes.length;i++){if(elapsed<cursor+scenes[i].duration){index=i;break}cursor+=scenes[i].duration}if(elapsed>=scenes.reduce((a,s)=>a+s.duration,0)){playing=false;if(recording)stopRecording();$('status').textContent='Animasi selesai.';index=scenes.length-1;}setScene(index);const s=scenes[index];const local=elapsed-scenes.slice(0,index).reduce((a,x)=>a+x.duration,0);active.forEach(o=>o.userData.update?.(local));cameraFor(s,local);$('progress').style.width=Math.min(100,elapsed/scenes.reduce((a,x)=>a+x.duration,0)*100)+'%';}else if(sceneIndex>=0){const s=scenes[sceneIndex];active.forEach(o=>o.userData.update?.(0));cameraFor(s,0);}renderer.render(scene,camera);}
+function startPlayback(){if(!scenes.length)return;elapsed=0;sceneIndex=-1;setScene(0);recordStart=performance.now();playing=true;$('status').textContent='Animasi berjalan…';$('play').textContent='Memutar…';}
+function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();recording=false;$('record').disabled=false;$('record').textContent='Rekam WebM';}
+$('load').onclick=()=>{try{loadStoryboard()}catch(e){$('status').textContent=e.message}};
+$('play').onclick=()=>{if(playing){playing=false;$('play').textContent='Lanjutkan';return}startPlayback();$('play').textContent='Memutar…'};
+$('record').onclick=()=>{if(!scenes.length)return;const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';try{chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);$('result').src=url;$('result').style.display='block';$('download').href=url;$('download').style.display='inline-block';$('status').textContent='Rekaman selesai. Video WebM siap diputar dan diunduh.'};recorder.start();recording=true;$('record').disabled=true;$('record').textContent='Merekam…';startPlayback();}catch(e){$('status').textContent='Browser tidak mendukung perekaman: '+e.message}};
+loadStoryboard();requestAnimationFrame(frame);
+</script></body></html>
