@@ -58,45 +58,101 @@ box(scene,-1.8,1.6,1.4,3.2,3.2,2.8,mat('#f5dfbd'));box(scene,-1.8,3.35,1.4,3.3,.
 // Stylized trees
 function tree(x,z,s=1){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cyl(g,0,1.05,0,.23,.32,2.1,mats.trunk);sphere(g,0,2.55,0,1.05,1.25,1,mats.leaf);sphere(g,-.65,2.35,.1,.7,.75,.7,mat('#83bd83'));sphere(g,.62,2.85,-.1,.72,.82,.72,mat('#4f986f'));g.scale.setScalar(s)}
 tree(-9,4,1.1);tree(9,4,1.15);tree(5,-2,.85);
-// Articulated 3D character, facing camera direction
-const person=new THREE.Group();person.position.set(2.2,0,4.4);scene.add(person);
-const torso=new THREE.Group();torso.position.y=3.25;person.add(torso);
-sphere(torso,0,.05,0,.72,.95,.42,mats.shirt);
-sphere(torso,0,.66,0,.68,.38,.4,mat('#ff9971'));
-const neck=cyl(torso,0,1.08,0,.19,.22,.43,mats.skin); 
-sphere(torso,0,1.75,0,.58,.67,.53,mats.skinLight);
-sphere(torso,0,2.12,-.02,.59,.32,.55,mats.hair);
-sphere(torso,-.4,1.98,.08,.2,.33,.3,mats.hair);
-sphere(torso,.4,1.98,.08,.2,.33,.3,mats.hair);
-// face details on forward side (+z)
-sphere(torso,-.2,1.78,.49,.045,.065,.025,mat('#28344c'));sphere(torso,.2,1.78,.49,.045,.065,.025,mat('#28344c'));
-const smile=mesh(new THREE.TorusGeometry(.13,.018,8,24,Math.PI),mat('#a65f53'),torso,0,1.55,.51);smile.rotation.z=Math.PI;
-// limb helpers create upper/lower segment pivots
-function makeLimb(parent,x,y,z,upperLen,lowerLen,material,foot=false){
- const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);
- const upper=mesh(new THREE.CapsuleGeometry(.17,Math.max(.1,upperLen-.34),5,12),material,pivot,0,-upperLen/2,0);upper.rotation.z=0;
- const knee=new THREE.Group();knee.position.y=-upperLen; pivot.add(knee);
- mesh(new THREE.CapsuleGeometry(.145,Math.max(.1,lowerLen-.29),5,12),material,knee,0,-lowerLen/2,0);
- if(foot){sphere(knee,0,-lowerLen-.02,.19,.22,.13,.42,mats.shoe)}
- return {pivot,knee};
+// 3D chicken: pecking and scratching the soil
+const chicken=new THREE.Group();
+chicken.position.set(2.2,0,4.4);
+scene.add(chicken);
+const chickenBody=new THREE.Group();
+chickenBody.position.y=0.95;
+chicken.add(chickenBody);
+const feather=mat('#f4eee0'), featherShade=mat('#d8d1c4'), wingMat=mat('#e7dfd1');
+const beakMat=mat('#f2a52f'), legMat=mat('#e5a02c'), combMat=mat('#d94d45'), eyeMat=mat('#202938');
+// Rounded body and breast
+sphere(chickenBody,0,0,0,1.02,.78,.72,feather);
+sphere(chickenBody,.12,-.18,.42,.68,.53,.43,mat('#fff8e9'));
+// Tail feathers at the rear
+for(let i=0;i<3;i++){
+ const tail=sphere(chickenBody,-.2+(i-1)*.22,.38,-.68,.2,.48,.19,featherShade);
+ tail.rotation.x=-.35;tail.rotation.z=(i-1)*.24;
 }
-const legs=[];
-for(const side of [-1,1]){const hip=new THREE.Group();hip.position.set(side*.34,-.55,0);person.add(hip);const l=makeLimb(hip,0,0,0,.82,.78,mats.pants,true);legs.push(l)}
-const arms=[];
-for(const side of [-1,1]){const shoulder=new THREE.Group();shoulder.position.set(side*.7,3.82,0);person.add(shoulder);const arm=makeLimb(shoulder,0,0,0,.72,.66,mats.skinLight,false);sphere(arm.knee,0,-.7,0,.17,.18,.17,mats.skinLight);arms.push({shoulder,...arm})}
-// Backpack
-sphere(person,-.72,3.15,-.12,.25,.65,.42,mat('#e8a64f'));
+// Head pivot allows a clear pecking motion
+const headPivot=new THREE.Group();
+headPivot.position.set(.12,.48,.48);
+chickenBody.add(headPivot);
+sphere(headPivot,0,.22,.12,.43,.43,.42,feather);
+sphere(headPivot,0,.55,.08,.12,.2,.12,combMat);
+sphere(headPivot,-.15,.5,.04,.12,.18,.12,combMat);
+sphere(headPivot,.15,.5,.04,.12,.18,.12,combMat);
+// Beak points forward toward the ground
+const beak=mesh(new THREE.ConeGeometry(.18,.38,5),beakMat,headPivot,0,.02,.56);
+beak.rotation.x=Math.PI/2;
+for(const side of [-1,1]){
+ sphere(headPivot,side*.31,.27,.2,.075,.085,.055,eyeMat);
+ sphere(headPivot,side*.33,.3,.245,.022,.024,.018,mat('#fffdf1'));
+}
+// Wings on both sides, with a subtle flap while scratching
+const wings=[];
+for(const side of [-1,1]){
+ const wingPivot=new THREE.Group();
+ wingPivot.position.set(side*.72,.06,.02);
+ chickenBody.add(wingPivot);
+ const wing=sphere(wingPivot,side*.04,0,.02,.34,.48,.2,wingMat);
+ wing.rotation.z=side*-.22;
+ wings.push({pivot:wingPivot,side});
+}
+// Two articulated legs and three toes on each foot
+const feet=[];
+for(const side of [-1,1]){
+ const leg=new THREE.Group();
+ leg.position.set(side*.38,-.55,.05);
+ chickenBody.add(leg);
+ cyl(leg,0,-.19,0,.075,.09,.4,legMat);
+ const ankle=new THREE.Group();
+ ankle.position.set(0,-.39,.02);
+ leg.add(ankle);
+ cyl(ankle,0,-.06,.02,.055,.06,.18,legMat);
+ for(let toe=-1;toe<=1;toe++){
+  const t=mesh(new THREE.CapsuleGeometry(.045,.22,4,8),legMat,ankle,toe*.105,-.16,.17);
+  t.rotation.x=Math.PI/2-.12;
+ }
+ feet.push({leg,ankle,side});
+}
+// A few loose soil clumps around the beak and feet
+const soilBits=[];
+for(let i=0;i<9;i++){
+ const bit=mesh(new THREE.SphereGeometry(.055,8,6),mat(i%2?'#9a795c':'#b38a65'),chicken,
+  (Math.random()-.5)*1.5,.035,(Math.random()-.5)*1.1);
+ bit.scale.set(1,.55,1);soilBits.push(bit);
+}
 // moving car 3D
 const car=new THREE.Group();scene.add(car);car.position.set(-10,.1,7.1);
 box(car,0,.65,0,2.8,.75,1.45,mat('#e96765'));box(car,.12,1.12,-.02,1.5,.65,1.25,mat('#f5c98d'));
 box(car,.12,1.13,.63,.65,.42,.04,mats.glass);box(car,.12,1.13,-.65,.65,.42,.04,mats.glass);
 for(const x of [-.9,.95])for(const z of [-.7,.7]){let w=mesh(new THREE.CylinderGeometry(.32,.32,.18,24),mat('#273348'),car,x,.35,z);w.rotation.x=Math.PI/2}
 function animate(t){
- const phase=t*.006;person.position.x=2.2+Math.sin(t*.0007)*.3;person.position.y=.05+Math.abs(Math.sin(phase*2))*.06;torso.rotation.z=Math.sin(phase)*.035;
- legs.forEach((l,i)=>{const a=phase+(i*Math.PI);l.pivot.rotation.x=Math.sin(a)*.58;l.knee.rotation.x=Math.max(0,Math.cos(a))*.78});
- arms.forEach((a,i)=>{a.shoulder.rotation.x=Math.sin(phase+(i?0:Math.PI))*.48;a.shoulder.rotation.z=(i?1:-1)*-.12});
+ const phase=t*.006;
+ const peck=Math.max(0,Math.sin(t*.0042));
+ const scratch=Math.max(0,Math.sin(t*.0024+1.1));
+ chicken.position.x=2.2+Math.sin(t*.00045)*.16;
+ chicken.position.z=4.4+Math.sin(t*.0008)*.08;
+ chickenBody.position.y=.95+Math.abs(Math.sin(phase*1.5))*.035;
+ chickenBody.rotation.z=Math.sin(phase)*.025;
+ headPivot.rotation.x=.08+peck*.62;
+ headPivot.rotation.z=Math.sin(phase*.7)*.035;
+ wings.forEach((w)=>{w.pivot.rotation.z=w.side*(.05+scratch*.12);});
+ feet.forEach((f,i)=>{
+  const active=(i===0)?scratch:Math.max(0,Math.sin(t*.0024+4.2));
+  f.leg.rotation.x=-active*.72;
+  f.leg.position.z=.05-active*.16;
+  f.ankle.rotation.x=active*.2;
+ });
+ soilBits.forEach((b,i)=>{
+  const burst=Math.max(0,Math.sin(t*.0024+1.1+i*.7));
+  b.position.y=.035+burst*.16;
+  b.position.x=((i%3)-1)*.48+Math.sin(t*.003+i)*.04;
+ });
  car.position.x=-10+((t*.003)%21);car.position.z=7.1;car.rotation.y=0;
- camera.position.x=8+Math.sin(t*.00025)*.3;camera.lookAt(0,3.3,1.2);
+ camera.position.x=8+Math.sin(t*.00025)*.3;camera.lookAt(0,1.5,1.2);
  renderer.render(scene,camera);
 }
 let running=true,last=0,elapsed=0,raf=0;
