@@ -71,3 +71,25 @@ export function instantiateStoryboardScene(scene, catalog) {
     if (result.ok) result.object.userData.setAction?.(spec.action);\n    return { ...spec, instance: result.ok ? result.object : null, status: result.ok ? 'loaded' : result.reason };
   });
 }
+
+
+/** Collects unresolved objects once, retaining every scene/action requirement for future generation. */
+export function buildMissingAssetQueue(resolvedScenes) {
+  const queue = new Map();
+  for (const scene of resolvedScenes) {
+    for (const object of scene.resolvedObjects || []) {
+      if (object.status === 'available') continue;
+      const key = String(object.requestedId || 'unnamed').toLowerCase();
+      if (!queue.has(key)) queue.set(key, {
+        requestedId: object.requestedId || 'unnamed',
+        status: object.status,
+        occurrences: [],
+        requestedActions: []
+      });
+      const item = queue.get(key);
+      item.occurrences.push({ sceneId: scene.sceneId, action: object.action, visual: scene.visual });
+      if (!item.requestedActions.includes(object.action)) item.requestedActions.push(object.action);
+    }
+  }
+  return [...queue.values()];
+}
