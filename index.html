@@ -123,6 +123,7 @@
       <div class="actions">
         <button class="secondary" id="saveStoryboard" type="button">Simpan edit storyboard</button>
         <button id="approveStoryboard" type="button">Setujui storyboard</button>
+        <button class="secondary" id="open3DStudio" type="button">Buka animasi 3D dari storyboard</button>
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <p class="hint">Setelah storyboard disetujui, kamu bisa membuat gambar ilustrasi untuk setiap adegan.</p>
@@ -458,6 +459,13 @@
         button.disabled = false;
         button.textContent = 'Buat storyboard dengan AI';
       }
+    });
+    $('open3DStudio').addEventListener('click', () => {
+      const storyboard = $('storyboard').value.trim();
+      if(!storyboard){ $('storyboardStatus').textContent = 'Buat storyboard terlebih dahulu.'; return; }
+      if(!storyboardApproved){ $('storyboardStatus').textContent = 'Setujui storyboard terlebih dahulu sebelum menjalankan animasi.'; return; }
+      localStorage.setItem('whatif_storyboard_for_3d', storyboard);
+      window.open('./storyboard-animation.html', '_blank', 'noopener');
     });
     $('storyboard').addEventListener('input', () => {
       storyboardApproved = false;
