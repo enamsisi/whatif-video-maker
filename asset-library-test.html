@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Uji Perpustakaan Objek 3D</title>
+<style>
+:root{color-scheme:dark;--panel:#20283a;--ink:#fff8ed;--muted:#c3c9d5;--orange:#f6ad67;--line:#3c4860}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#34415a,#121722 68%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(980px,100% - 28px);margin:26px auto 52px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted);margin:0 0 17px}
+.stage{background:#141c2b;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}.controls{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border-top:1px solid var(--line)}
+button,select{border:0;border-radius:10px;padding:11px 16px;font-weight:800;background:var(--orange);color:#2c2118;cursor:pointer}
+select{background:#354159;color:var(--ink)}.status{padding:0 15px 14px;background:var(--panel);color:var(--muted);font-size:13px;min-height:36px}
+.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#1b2434;color:var(--muted)}.note strong{color:var(--ink)}a{color:#ffc28b}
+</style></head><body><main>
+<h1>Uji Perpustakaan Objek 3D</h1>
+<p>Halaman terpisah untuk menguji pencarian objek, pemakaian ulang aset, dan animasi. Tidak mengubah halaman produksi.</p>
+<section class="stage"><canvas id="view" width="720" height="1280"></canvas>
+<div class="controls">
+<select id="object"><option value="chicken">Ayam (tersedia)</option><option value="human">Manusia (belum tersedia)</option><option value="car">Mobil (belum tersedia)</option><option value="tree">Pohon (belum tersedia)</option><option value="planet">Planet (belum tersedia)</option></select>
+<button id="load">Muat objek dari library</button>
+<button id="toggle">Jeda</button>
+</div><div class="status" id="status">Membaca katalog aset…</div></section>
+<div class="note"><strong>Aturan resolver:</strong> sistem hanya memakai aset yang benar-benar terdaftar dan tersedia. Jika objek belum ada, sistem melaporkan statusnya; tidak diam-diam menggantinya dengan bentuk yang tidak sesuai. Model ayam yang sudah diuji dipanggil dari modul terpisah.</div>
+<p style="margin-top:18px"><a href="./animation-test.html">← Kembali ke demo ayam</a> · <a href="./">Halaman utama</a></p>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { createLibraryObject } from './scene-object-library.js';
+const canvas=document.getElementById('view'),status=document.getElementById('status');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#c9d9e9');scene.fog=new THREE.Fog('#c9d9e9',24,48);
+const camera=new THREE.OrthographicCamera(-4.36,4.36,7.75,-7.75,.1,100);camera.position.set(13,15,16);camera.lookAt(0,1.4,0);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(720,1280,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+scene.add(new THREE.HemisphereLight(0xe8edff,0x8d7890,2.3));
+const sun=new THREE.DirectionalLight(0xffe6cb,3);sun.position.set(-7,14,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+scene.add(new THREE.DirectionalLight(0xb8ceff,1.25).position.set(8,7,-8));
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
+function block(x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=true;scene.add(o);return o}
+block(0,-.32,0,11,.65,11,mat('#b98d69'));block(0,.02,0,10.9,.12,10.9,mat('#9fbd91'));block(0,.09,0,6.1,.08,5.4,mat('#caa17c'));
+let current=null,running=true,start=performance.now();
+const catalog=await fetch('./scene-library.json').then(r=>{if(!r.ok)throw new Error('Katalog tidak dapat dibaca');return r.json()});
+function clearCurrent(){if(current){scene.remove(current);current.traverse(n=>{if(n.isMesh){n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose()}});current=null}}
+function loadObject(id){
+ clearCurrent();
+ const result=createLibraryObject(id,{position:[0,.2,.8]},catalog);
+ if(!result.ok){status.textContent='Objek "'+id+'" belum siap ('+result.reason+'). Sistem tidak menggantinya dengan objek lain.';renderer.render(scene,camera);return}
+ current=result.object;scene.add(current);status.textContent='Objek '+result.objectId+' berhasil dimuat ulang dari library. Animasi tersedia: '+current.userData.animations.join(', ')+'.';renderer.render(scene,camera);
+}
+document.getElementById('load').addEventListener('click',()=>loadObject(document.getElementById('object').value));
+document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Jeda':'Lanjutkan';if(running)start=performance.now()-elapsed});
+let elapsed=0;
+function frame(now){if(running){elapsed=(now-start)/1000;if(current?.userData.update)current.userData.update(elapsed);renderer.render(scene,camera)}requestAnimationFrame(frame)}
+window.addEventListener('error',e=>status.textContent='Kesalahan: '+e.message);
+window.addEventListener('unhandledrejection',e=>status.textContent='Gagal: '+(e.reason?.message||e.reason));
+loadObject('chicken');requestAnimationFrame(frame);
+</script></body></html>
