@@ -165,15 +165,19 @@
     </section>
 
     <section class="panel">
-      <h2>08 — Susun video akhir</h2>
-      <div class="notice">Tahap perakitan akhir akan menggunakan klip gerak AI, gambar pendukung, dan voice-over. Render Shotstack yang lama masih merupakan jalur terpisah dan dapat memerlukan layanan berbayar; jangan jalankan jika tidak ingin memakai layanan tersebut.</div>
-      <div class="actions">
-        <button id="renderVideo" type="button" disabled>Render Shotstack lama (dinonaktifkan)</button>
-        <a href="./free-video-editor.html" target="_blank" rel="noopener" style="align-self:center;color:#ffc18b">Buka Perakit Video Gratis ↗</a>
-      </div>
-      <div class="status" id="renderStatus" role="status" aria-live="polite">Unduh klip dari Google Flow, gambar pendukung dari galeri, dan voice-over. Buka Perakit Video Gratis, masukkan semua file tersebut, atur urutannya, lalu rakit. Proses berlangsung di browser dan menghasilkan WebM. Render Shotstack lama dinonaktifkan agar tidak memicu layanan berbayar.</div>
-      <video id="videoPlayer" class="video-result" controls playsinline style="display:none"></video>
-      <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Buka / unduh video MP4</a>
+      <h2>08 — Video akhir</h2>
+      <div class="notice">Gambar dan voice-over diambil otomatis dari hasil tahap sebelumnya. Satu-satunya input tambahan adalah klip bergerak yang kamu buat di Google Flow. Setelah klip dimasukkan, sistem menyusun adegan mengikuti storyboard dan voice-over.</div>
+      <div class="status" id="assemblyReadiness">Memeriksa gambar dan voice-over...</div>
+      <label for="motionClipFiles">Klip gerak dari Google Flow (opsional)</label>
+      <input id="motionClipFiles" type="file" accept="video/*" multiple>
+      <p class="hint">Nama file sebaiknya mencantumkan nomor adegan, misalnya adegan-3.mp4. Klip tanpa nomor dipasangkan sesuai urutan adegan VIDEO_AI.</p>
+      <div id="motionClipList" class="status">Belum ada klip gerak tambahan.</div>
+      <div class="actions"><button id="assembleVideo" type="button" disabled>Rakit video otomatis</button></div>
+      <div class="status" id="renderStatus" role="status" aria-live="polite">Gambar dan voice-over akan terhubung otomatis setelah selesai dibuat.</div>
+      <div style="height:8px;background:#202b3a;border-radius:8px;overflow:hidden;margin-top:10px"><div id="assemblyProgress" style="height:100%;width:0;background:#ffb477"></div></div>
+      <video id="videoPlayer" class="video-result" controls playsinline style="display:none;width:100%;margin-top:12px"></video>
+      <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Unduh video hasil rakitan</a>
+      <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
     <section class="panel">
@@ -238,6 +242,7 @@
     }
     function renderSceneImages(images){
       localStorage.setItem('whatif_last_images', JSON.stringify(images));
+      refreshAssemblerStatus();
       const gallery = $('sceneGallery');
       gallery.replaceChildren();
       images.forEach((scene, index) => {
@@ -687,6 +692,7 @@
         $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
         localStorage.setItem('whatif_last_voice_url', audioUrl);
         localStorage.setItem('whatif_last_voice_job', jobId);
+        refreshAssemblerStatus();
       } catch(error) {
         $('voiceStatus').textContent = error instanceof TypeError
           ? 'Tidak dapat terhubung ke server voice-over. Periksa koneksi atau akses webhook.'
@@ -697,93 +703,135 @@
       }
     });
 
-    $('renderVideo').addEventListener('click', async () => {
-      const images = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
-      const audioUrl = localStorage.getItem('whatif_last_voice_url');
-      if(!images.length) {
-        $('renderStatus').textContent = 'Gambar adegan belum tersedia. Selesaikan pembuatan gambar terlebih dahulu.';
-        return;
+    const assemblyState = { clips: [], running: false, lastUrl: null };
+    function readStoryboardScenes(){
+      const raw = $('storyboard').value || '';
+      const blocks = raw.split(/(?=^ADEGAN\\s+\\d+\\s*\\|)/m).filter(x => /^ADEGAN\\s+\\d+/m.test(x));
+      return blocks.map((block,index)=>{
+        const scene = Number((block.match(/^ADEGAN\\s+(\\d+)/m)||[])[1]||index+1);
+        const duration = Number(((block.match(/^ADEGAN\\s+\\d+\\s*\\|\\s*DURASI:\\s*(\\d+(?:[.,]\\d+)?)/mi)||[])[1]||'5').replace(',','.'));
+        const type = (block.match(/^TIPE_VISUAL:\\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
+        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type};
+      });
+    }
+    function refreshAssemblerStatus(){
+      const images=JSON.parse(localStorage.getItem('whatif_last_images')||'[]');
+      const voice=localStorage.getItem('whatif_last_voice_url');
+      const scenes=readStoryboardScenes();
+      const missing=scenes.filter(scene=>!images.some(img=>Number(img.scene)===scene.scene&&img.public_url));
+      const ready=!!voice&&scenes.length>0&&images.length>0&&missing.length===0;
+      const node=$('assemblyReadiness');if(!node)return;
+      node.textContent=ready?'Siap: '+images.length+' gambar dan voice-over tersedia otomatis. '+scenes.filter(x=>x.type==='VIDEO_AI').length+' adegan direncanakan untuk klip bergerak.':'Menunggu hasil otomatis. Gambar: '+images.length+' · Voice-over: '+(voice?'tersedia':'belum tersedia')+' · Adegan tanpa gambar: '+missing.map(x=>x.scene).join(', ');
+      $('assembleVideo').disabled=!ready||assemblyState.running;
+    }
+    function renderMotionClipList(){
+      const node=$('motionClipList');node.replaceChildren();
+      if(!assemblyState.clips.length){node.textContent='Belum ada klip gerak tambahan.';return;}
+      assemblyState.clips.forEach((clip,index)=>{
+        const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #3b4a60';
+        const label=document.createElement('span');label.textContent=clip.file.name+' → Adegan '+clip.scene;
+        const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Hapus';
+        remove.addEventListener('click',()=>{URL.revokeObjectURL(clip.url);assemblyState.clips.splice(index,1);renderMotionClipList();});
+        row.append(label,remove);node.append(row);
+      });
+    }
+    $('motionClipFiles').addEventListener('change',async event=>{
+      const selected=Array.from(event.target.files||[]);
+      const sceneNumbers=readStoryboardScenes().filter(x=>x.type==='VIDEO_AI').map(x=>x.scene);
+      let next=0;
+      for(const file of selected){
+        if(!file.type.startsWith('video/'))continue;
+        const match=file.name.match(/(?:adegan|scene|shot)[ _-]*(\\d+)/i);
+        const scene=match?Number(match[1]):sceneNumbers[next++];
+        if(!scene)continue;
+        const url=URL.createObjectURL(file);
+        const probe=document.createElement('video');probe.preload='metadata';probe.src=url;
+        const duration=await new Promise(resolve=>{probe.onloadedmetadata=()=>resolve(probe.duration);probe.onerror=()=>resolve(0);});
+        assemblyState.clips=assemblyState.clips.filter(x=>x.scene!==scene);
+        assemblyState.clips.push({file,url,scene,duration});
       }
-      if(!audioUrl) {
-        $('renderStatus').textContent = 'Voice-over belum tersedia. Buat voice-over terlebih dahulu.';
-        return;
-      }
-      const button = $('renderVideo');
-      button.disabled = true;
-      button.textContent = 'Mengirim ke Shotstack...';
-      $('renderStatus').textContent = 'Menyusun timeline dan mengirim gambar serta audio ke Shotstack.';
-      $('videoPlayer').style.display = 'none';
-      $('videoDownload').style.display = 'none';
-      try {
-        const sceneDurations = [...$('storyboard').value.matchAll(/ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)\s*detik/gi)]
-          .map(match => Number(match[1].replace(',', '.')));
-        $('renderStatus').textContent = 'Memeriksa durasi voice-over agar tidak terpotong...';
-        const audioDuration = await getAudioDuration(audioUrl);
-        const sceneMotions = [...$('storyboard').value.matchAll(/GERAKAN:\s*(zoomIn|zoomOut|slideLeft|slideRight|slideUp|slideDown|none)\b/gi)]
-          .map(match => match[1]);
-        const submitResponse = await fetch(RENDER_WEBHOOK_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({
-            images,
-            audio_url: audioUrl,
-            scene_durations: sceneDurations,
-            scene_motions: sceneMotions,
-            audio_duration: audioDuration,
-            duration: Number($('duration').value),
-            format: $('format').value,
-            resolution: $('resolution').value
-          })
-        });
-        const submitText = await submitResponse.text();
-        if(!submitResponse.ok) throw new Error('Shotstack merespons dengan status ' + submitResponse.status + '. ' + submitText.slice(0,180));
-        let submitted;
-        try { submitted = JSON.parse(submitText); }
-        catch { throw new Error('Respons Shotstack tidak dapat dibaca.'); }
-        const renderId = submitted?.response?.id || submitted?.body?.response?.id || submitted?.id;
-        if(!renderId) throw new Error(submitted?.message || 'ID proses render tidak ditemukan.');
-        localStorage.setItem('whatif_last_render_id', renderId);
-        $('renderStatus').textContent = 'Video sedang dirender. Jangan tutup halaman ini; status akan diperiksa otomatis.';
-        button.textContent = 'Sedang merender...';
-        const deadline = Date.now() + 10 * 60 * 1000;
-        let finished = false;
-        while(Date.now() < deadline) {
-          await new Promise(resolve => setTimeout(resolve, 5000));
-          const statusResponse = await fetch(RENDER_STATUS_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({render_id: renderId})
-          });
-          if(!statusResponse.ok) throw new Error('Pemeriksaan render gagal dengan kode ' + statusResponse.status + '.');
-          const statusText = await statusResponse.text();
-          let statusResult;
-          try { statusResult = JSON.parse(statusText); }
-          catch { throw new Error('Respons status render tidak dapat dibaca.'); }
-          const render = statusResult?.response || statusResult?.body?.response || statusResult?.body || statusResult;
-          const state = render?.status || statusResult?.status;
-          if(state === 'done') {
-            const videoUrl = render?.url;
-            if(!videoUrl) throw new Error('Render selesai, tetapi URL video tidak ditemukan.');
-            $('videoPlayer').src = videoUrl;
-            $('videoPlayer').style.display = 'block';
-            $('videoDownload').href = videoUrl;
-            $('videoDownload').style.display = 'inline-block';
-            localStorage.setItem('whatif_last_video_url', videoUrl);
-            $('renderStatus').textContent = 'Video MP4 berhasil dibuat. Kamu bisa memutarnya atau membuka tautan untuk mengunduh.';
-            finished = true;
-            break;
-          }
-          if(state === 'failed') throw new Error(render?.error || 'Shotstack gagal merender video.');
-          $('renderStatus').textContent = 'Video sedang diproses Shotstack. Status: ' + (state || 'menunggu') + '.';
-        }
-        if(!finished) $('renderStatus').textContent = 'Proses masih berjalan di Shotstack. Tekan tombol Buat video MP4 lagi hanya jika proses sebelumnya sudah gagal; ID render tersimpan di browser.';
-      } catch(error) {
-        $('renderStatus').textContent = error.message || 'Terjadi kesalahan saat menyusun video.';
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Buat video MP4';
-      }
+      assemblyState.clips.sort((a,b)=>a.scene-b.scene);renderMotionClipList();event.target.value='';
     });
+    function canvasDraw(source,progress){
+      const canvas=$('assemblyCanvas'),ctx=canvas.getContext('2d'),ratio=$('format').value;
+      const w=ratio==='16:9'?1280:ratio==='1:1'?900:720,h=ratio==='16:9'?720:ratio==='1:1'?900:1280;
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      const sw=source.videoWidth||source.naturalWidth,sh=source.videoHeight||source.naturalHeight;if(!sw||!sh)return;
+      const scale=Math.max(w/sw,h/sh),zoom=1+Math.max(0,Math.min(1,progress))*.055,dw=sw*scale*zoom,dh=sh*scale*zoom,drift=(progress-.5)*Math.min(w,h)*.025;
+      ctx.fillStyle='#101722';ctx.fillRect(0,0,w,h);ctx.drawImage(source,(w-dw)/2+drift,(h-dh)/2,dw,dh);
+    }
+    async function fetchMediaBlob(url,label){
+      const response=await fetch(url,{mode:'cors'});
+      if(!response.ok)throw new Error(label+' tidak bisa diambil (HTTP '+response.status+').');
+      return URL.createObjectURL(await response.blob());
+    }
+    function mediaReady(element,eventName){
+      return new Promise((resolve,reject)=>{
+        const ready=eventName==='loadeddata'?element.readyState>=2:element.readyState>=1;
+        if(ready)return resolve();
+        const done=()=>{cleanup();resolve()},fail=()=>{cleanup();reject(new Error('Media tidak dapat dibaca browser.'))};
+        const cleanup=()=>{element.removeEventListener(eventName,done);element.removeEventListener('error',fail)};
+        element.addEventListener(eventName,done,{once:true});element.addEventListener('error',fail,{once:true});
+      });
+    }
+    async function playAssemblyScene(item,seconds,cursor,total){
+      if(item.kind==='video'){
+        const video=document.createElement('video');video.src=item.source;video.muted=true;video.playsInline=true;video.preload='auto';
+        await mediaReady(video,'loadeddata');video.currentTime=0;
+        video.playbackRate=(video.duration||seconds)/seconds;await video.play();
+        const start=performance.now();
+        await new Promise(resolve=>{
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);if(video.readyState>=2)canvasDraw(video,p);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){video.pause();resolve();return;}requestAnimationFrame(draw)};
+          requestAnimationFrame(draw);
+        });
+        video.pause();video.removeAttribute('src');video.load();
+      }else{
+        const img=new Image();img.src=item.source;await mediaReady(img,'load');
+        const start=performance.now();
+        await new Promise(resolve=>{
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);canvasDraw(img,p);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){resolve();return;}requestAnimationFrame(draw)};
+          requestAnimationFrame(draw);
+        });
+      }
+    }
+    $('assembleVideo').addEventListener('click',async()=>{
+      if(assemblyState.running)return;
+      const images=JSON.parse(localStorage.getItem('whatif_last_images')||'[]'),voiceUrl=localStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
+      if(!images.length||!voiceUrl||!scenes.length){refreshAssemblerStatus();return;}
+      const imageMap=new Map(images.map(x=>[Number(x.scene),x.public_url])),clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
+      const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration}));
+      if(timeline.some(x=>!x.source)){$('renderStatus').textContent='Ada adegan yang belum memiliki gambar atau klip. Selesaikan pembuatan gambar dahulu.';return;}
+      assemblyState.running=true;refreshAssemblerStatus();$('renderStatus').textContent='Mengambil voice-over dan gambar secara otomatis...';$('videoPlayer').style.display='none';$('videoDownload').style.display='none';
+      const temporary=[];
+      try{
+        const audioBlobUrl=await fetchMediaBlob(voiceUrl,'Voice-over');temporary.push(audioBlobUrl);
+        const audioElement=new Audio(audioBlobUrl);audioElement.preload='auto';await mediaReady(audioElement,'loadedmetadata');
+        const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
+        const base=timeline.reduce((sum,x)=>sum+x.duration,0);timeline.forEach(x=>x.duration=x.duration/base*audioDuration);
+        const canvas=$('assemblyCanvas'),stream=canvas.captureStream(24),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
+        if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
+        audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
+        const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+        if(!mime)throw new Error('Browser tidak mendukung perekaman WebM.');
+        const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+        const stopped=new Promise(resolve=>recorder.onstop=resolve);recorder.start(1000);await audioElement.play();
+        let cursor=0;
+        for(let i=0;i<timeline.length;i++){
+          const item=timeline[i];$('renderStatus').textContent='Merakit adegan '+item.scene+' dari '+timeline.length+'...';
+          if(item.kind==='image'){const url=await fetchMediaBlob(item.source,'Gambar adegan '+item.scene);temporary.push(url);item.source=url;}
+          await playAssemblyScene(item,item.duration,cursor,audioDuration);cursor+=item.duration;
+        }
+        audioElement.pause();recorder.stop();await stopped;
+        const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
+        if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
+        $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download='what-if-video.webm';$('videoDownload').style.display='inline-block';
+        $('renderStatus').textContent='Video selesai dirakit. Tekan Unduh video hasil rakitan.';$('assemblyProgress').style.width='100%';
+      }catch(error){
+        $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
+      }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
+    });
+    refreshAssemblerStatus();
 
     const savedVoiceUrl = localStorage.getItem('whatif_last_voice_url');
     if(savedVoiceUrl) {
@@ -792,6 +840,7 @@
       $('voiceDownload').href = savedVoiceUrl;
       $('voiceDownload').style.display = 'inline-block';
       $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
+      refreshAssemblerStatus();
     }
     const savedVideoUrl = localStorage.getItem('whatif_last_video_url');
     if(savedVideoUrl) {
