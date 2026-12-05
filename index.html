@@ -636,6 +636,8 @@
           .map(match => Number(match[1].replace(',', '.')));
         $('renderStatus').textContent = 'Memeriksa durasi voice-over agar tidak terpotong...';
         const audioDuration = await getAudioDuration(audioUrl);
+        const sceneMotions = [...$('storyboard').value.matchAll(/GERAKAN:\s*(zoomIn|zoomOut|slideLeft|slideRight|slideUp|slideDown|none)\b/gi)]
+          .map(match => match[1]);
         const submitResponse = await fetch(RENDER_WEBHOOK_URL, {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
@@ -643,6 +645,7 @@
             images,
             audio_url: audioUrl,
             scene_durations: sceneDurations,
+            scene_motions: sceneMotions,
             audio_duration: audioDuration,
             duration: Number($('duration').value),
             format: $('format').value,
