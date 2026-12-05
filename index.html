@@ -89,17 +89,12 @@
         <div class="field">
           <label for="style">Gaya visual</label>
           <select id="style">
-            <option value="minimalist_3d" selected>Minimalist 3D Illustration</option>
-            <option value="colorful_3d">Colorful Stylized 3D</option>
-            <option value="2d_cartoon">Bold Colorful 2D Cartoon</option>
-            <option value="clay">Clay Animation</option>
-            <option value="anime">Anime Cinematic</option>
-            <option value="cinematic_realistic">Cinematic Realistic</option>
+            <option value="2d_illustration" selected>Ilustrasi 2D · outline jelas</option>
           </select>
-          <p class="hint">Gaya yang sama dipakai pada storyboard, gambar, dan prompt klip video.</p>
+          <p class="hint">Gaya tetap WHAT IF: ilustrasi 2D, garis tepi tegas, bentuk mudah dikenali, dan warna konsisten.</p>
         </div>
       </div>
-      <div style="margin-top:14px"><span class="pill">Bahasa Indonesia</span><span class="pill">Style mengikuti pilihan di atas</span><span class="pill">Narator hanya voice-over</span></div>
+      <div style="margin-top:14px"><span class="pill">Bahasa Indonesia</span><span class="pill">Ilustrasi 2D outline konsisten</span><span class="pill">Narator hanya voice-over</span></div>
     </section>
 
     <section class="panel">
@@ -126,7 +121,7 @@
       <div class="actions">
         <button class="secondary" id="saveStoryboard" type="button">Simpan edit storyboard</button>
         <button id="approveStoryboard" type="button">Setujui storyboard</button>
-        <button class="secondary" id="open3DStudio" type="button">Buka animasi 3D dari storyboard</button>
+        
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <p class="hint">Setelah storyboard disetujui, tahap berikutnya adalah membuat beberapa klip gerak AI untuk adegan terpenting dan gambar diam untuk adegan lainnya.</p>
@@ -214,8 +209,11 @@
     function loadDraft(){
       for(const key of keys){
         const saved = localStorage.getItem('whatif_'+key);
-        if(saved !== null) $(key).value = saved;
+        if(saved !== null && key !== 'style') $(key).value = saved;
       }
+      // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
+      $('style').value = '2d_illustration';
+      localStorage.setItem('whatif_style', '2d_illustration');
     }
     function saveDraft(){
       for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
@@ -537,13 +535,6 @@
         button.textContent = 'Buat storyboard dengan AI';
       }
     });
-    $('open3DStudio').addEventListener('click', () => {
-      const storyboard = $('storyboard').value.trim();
-      if(!storyboard){ $('storyboardStatus').textContent = 'Buat storyboard terlebih dahulu.'; return; }
-      if(!storyboardApproved){ $('storyboardStatus').textContent = 'Setujui storyboard terlebih dahulu sebelum menjalankan animasi.'; return; }
-      localStorage.setItem('whatif_storyboard_for_3d', storyboard);
-      window.open('./storyboard-animation.html', '_blank', 'noopener');
-    });
     $('storyboard').addEventListener('input', () => {
       storyboardApproved = false;
     });
@@ -563,7 +554,7 @@
       }
       saveDraft();
       storyboardApproved = true;
-      $('storyboardStatus').textContent = 'Storyboard disetujui. Tahap berikutnya adalah membuat ilustrasi kartun 2D berwarna dengan garis tegas per adegan.';
+      $('storyboardStatus').textContent = 'Storyboard disetujui. Tahap berikutnya adalah membuat ilustrasi 2D WHAT IF dengan outline tegas dan warna konsisten untuk setiap adegan.';
     });
     $('generateImages').addEventListener('click', async () => {
       const storyboard = $('storyboard').value.trim();
