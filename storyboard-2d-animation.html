@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF — Animasi Ilustrasi 2D</title>
+<style>
+:root{color-scheme:dark;--bg:#111722;--panel:#1d2736;--line:#39485d;--ink:#f7f4ed;--muted:#b5c0ce;--accent:#ffad68;--green:#8cddb0}
+*{box-sizing:border-box}body{margin:0;background:#111722;color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{width:min(1100px,calc(100% - 24px));margin:20px auto 40px}h1{margin:0 0 6px;font-size:clamp(24px,5vw,36px)}p{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,.8fr);gap:14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;background:#202a37;border-radius:10px}
+button{border:0;border-radius:8px;padding:10px 13px;background:var(--accent);color:#302015;font-weight:750;margin:7px 5px 0 0;cursor:pointer}button.secondary{background:#35445a;color:white}button:disabled{opacity:.45}
+.status{white-space:pre-wrap;color:var(--muted);font-size:13px;margin-top:10px}.bar{height:7px;background:#0b1119;border-radius:9px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.scene{border-top:1px solid var(--line);padding:9px 0}.ok{color:var(--green)}.warn{color:#ffd18f}video{width:100%;margin-top:12px;border-radius:8px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>Animasi Ilustrasi 2D WHAT IF</h1>
+<p>Studio uji untuk menumpuk ilustrasi latar dan subjek dari R2, menghilangkan latar hijau pada sprite, lalu menggerakkan subjek mengikuti aksi storyboard. Tidak memakai Three.js atau layanan video berbayar.</p>
+<div class="layout">
+<section class="panel">
+<b>Scene dari hasil generator</b>
+<div id="sceneList" class="status">Membaca hasil gambar dari browser…</div>
+<button id="reload">Muat ulang gambar</button><button id="play" disabled>Putar preview</button><button id="record" disabled>Rekam semua scene</button>
+<div class="bar"><i id="progress"></i></div><div id="status" class="status">Menunggu gambar latar dan sprite subjek.</div>
+<p class="small">Catatan: versi awal menggerakkan subjek sebagai satu sprite (berjalan/bergeser, mengangguk, melompat, atau bergoyang). Kepala, sayap, tangan, dan kaki belum dipisah menjadi rig sendi.</p>
+</section>
+<section class="panel">
+<b>Preview 2D · portrait 9:16</b>
+<canvas id="view" width="720" height="1280"></canvas>
+<div id="sceneInfo" class="status">Preview akan tampil setelah data tersedia.</div>
+<video id="result" controls playsinline style="display:none"></video>
+<a id="download" style="display:none;color:#ffd0a3" download="what-if-2d-animation.webm">Unduh video WebM</a>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+let scenes=[],images=[],playing=false,recording=false,started=0,activeIndex=0,raf=0,recorder=null;
+const total=()=>scenes.reduce((s,x)=>s+x.duration,0);
+function loadImage(url){return new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Gagal memuat gambar: '+url));img.src=url;});}
+function parseAction(s){const t=String(s.action_motion||'').toLowerCase();if(/mengais|menggaruk|scratch|kick/.test(t))return'scratch';if(/mematuk|menunduk|peck|angguk/.test(t))return'peck';if(/berlari|lari|run/.test(t))return'run';if(/berjalan|melangkah|walk|mendekati/.test(t))return'walk';if(/melompat|jump/.test(t))return'jump';if(/berputar|rotate|spin/.test(t))return'rotate';if(/bergoyang|sway/.test(t))return'sway';return'move';}
+function fitCover(img){const scale=Math.max(canvas.width/img.width,canvas.height/img.height);const w=img.width*scale,h=img.height*scale;return{x:(canvas.width-w)/2,y:(canvas.height-h)/2,w,h};}
+function makeKeyedSprite(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];const green=g>95&&g>r*1.28&&g>b*1.22&&g-r>35;if(green){p[i+3]=0;}else if(g>r*1.12&&g>b*1.08&&g-r>18){const strength=Math.max(0,Math.min(1,(g-Math.max(r,b)-12)/65));p[i+3]=Math.round(p[i+3]*(1-strength*.72));}}x.putImageData(d,0,0);return c;}
+function drawScene(index,local=0){const s=scenes[index];if(!s)return;const bg=s.bg,sp=s.sprite;ctx.clearRect(0,0,canvas.width,canvas.height);const b=fitCover(bg);ctx.drawImage(bg,b.x,b.y,b.w,b.h);
+const scale=Math.min(canvas.width*.72/sp.width,canvas.height*.68/sp.height);const w=sp.width*scale,h=sp.height*scale;const action=s.action;const t=local;let dx=0,dy=0,rot=0;
+if(action==='walk'){dx=Math.sin(t*2.4)*canvas.width*.055;dy=Math.abs(Math.sin(t*7))*18;}
+if(action==='run'){dx=Math.sin(t*5)*canvas.width*.12;dy=Math.abs(Math.sin(t*12))*34;}
+if(action==='scratch'){dy=Math.abs(Math.sin(t*8))*22;rot=Math.sin(t*8)*.055;}
+if(action==='peck'){dy=Math.max(0,Math.sin(t*3.4))*28;rot=Math.max(0,Math.sin(t*3.4))*.10;}
+if(action==='jump'){dy=-Math.abs(Math.sin(t*2.2))*95;}
+if(action==='rotate'){rot=Math.sin(t*2)*.35;}
+if(action==='sway'||action==='move'){dy=Math.sin(t*2)*8;rot=Math.sin(t*1.8)*.035;}
+const x=canvas.width/2+dx,y=canvas.height*.78+dy;
+ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.drawImage(sp,-w/2,-h,w,h);ctx.restore();
+$('sceneInfo').textContent='Adegan '+s.scene+' · '+s.subject_name+' · aksi: '+action+' · '+s.duration.toFixed(1)+' detik';
+}
+function frame(now){if(!playing)return;const elapsed=(now-started)/1000;let cursor=0,index=scenes.length-1,local=0;for(let i=0;i<scenes.length;i++){if(elapsed<cursor+scenes[i].duration){index=i;local=elapsed-cursor;break;}cursor+=scenes[i].duration;}activeIndex=index;drawScene(index,local);$('progress').style.width=Math.min(100,elapsed/total()*100)+'%';if(elapsed>=total()){playing=false;if(recording&&recorder&&recorder.state!=='inactive')recorder.stop();$('status').textContent='Semua scene selesai.';$('play').disabled=false;return;}raf=requestAnimationFrame(frame);}
+function start(){if(!scenes.length)return;cancelAnimationFrame(raf);playing=true;started=performance.now();$('status').textContent='Animasi 2D berjalan…';raf=requestAnimationFrame(frame);}
+async function load(){try{$('status').textContent='Memuat gambar latar dan sprite subjek…';const data=JSON.parse(localStorage.getItem('whatif_last_images')||'[]');if(!data.length)throw new Error('Belum ada hasil gambar. Buat gambar scene dari halaman utama terlebih dahulu.');const missing=data.filter(x=>!(x.background_url||x.public_url)||!x.subject_url);if(missing.length){$('sceneList').innerHTML='<span class="warn">Data gambar lama belum memiliki sprite subjek terpisah. Jalankan generator gambar setelah workflow lapisan 2D terbaru aktif.</span>';throw new Error('Dibutuhkan background_url dan subject_url untuk setiap scene. Gambar lama hanya satu lapisan.');}
+const loaded=[];for(const item of data.sort((a,b)=>a.scene-b.scene)){const [bg,subject]=await Promise.all([loadImage(item.background_url||item.public_url),loadImage(item.subject_url)]);loaded.push({...item,bg,sprite:makeKeyedSprite(subject),action:parseAction(item),duration:Math.max(.5,Number(item.duration_seconds)||5),subject_name:item.subject_name||'Subjek'});}
+scenes=loaded;$('sceneList').innerHTML=scenes.map(s=>'<div class="scene"><b>Adegan '+s.scene+'</b> · '+s.subject_name+'<br><span class="ok">Latar + sprite siap</span><br><span>'+s.action_motion+'</span></div>').join('');$('play').disabled=false;$('record').disabled=false;drawScene(0,0);$('status').textContent=scenes.length+' scene siap dianimasikan.';}catch(e){$('status').textContent=e.message;}}
+$('reload').onclick=load;$('play').onclick=()=>{if(playing){playing=false;cancelAnimationFrame(raf);$('status').textContent='Preview dijeda.';}else start();};
+$('record').onclick=async()=>{if(!scenes.length)return;try{const stream=canvas.captureStream(30),voiceUrl=localStorage.getItem('whatif_last_voice_url');let audio=null,audioUrl=null;if(voiceUrl){audioUrl=URL.createObjectURL(await (await fetch(voiceUrl)).blob());audio=new Audio(audioUrl);audio.crossOrigin='anonymous';audio.preload='auto';await new Promise((res,rej)=>{audio.onloadedmetadata=res;audio.onerror=rej;});const as=audio.captureStream?.();if(as)as.getAudioTracks().forEach(t=>stream.addTrack(t));}
+const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw new Error('Browser ini tidak mendukung rekaman WebM.');const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);$('result').src=url;$('result').style.display='block';$('download').href=url;$('download').style.display='inline-block';$('status').textContent='Rekaman selesai. '+(audio?'Voice-over ikut direkam.':'Tidak ada voice-over tersimpan.');recording=false;stream.getTracks().forEach(t=>t.stop());if(audioUrl)URL.revokeObjectURL(audioUrl);};recorder.start(500);recording=true;if(audio){await audio.play();const duration=audio.duration,base=total();scenes.forEach(s=>s.duration=s.duration/base*duration);}start();}catch(e){$('status').textContent='Gagal merekam: '+e.message;recording=false;}};
+load();
+</script></body></html>
