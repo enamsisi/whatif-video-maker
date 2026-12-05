@@ -118,7 +118,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "animationRequirements": [
         "humanoid-armature",
@@ -258,7 +261,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -284,7 +290,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -309,7 +318,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -335,7 +347,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -364,7 +379,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -392,7 +410,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -418,7 +439,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -447,7 +471,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -473,7 +500,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -498,7 +528,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -523,7 +556,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -548,7 +584,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -574,7 +613,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -601,7 +643,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -626,7 +671,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -651,7 +699,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -676,7 +727,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -701,7 +755,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -727,7 +784,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -753,7 +813,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
@@ -780,7 +843,10 @@
         "idle": "Diam pada posisi adegan.",
         "move": "Bergerak maju-mundur secara sederhana.",
         "rotate": "Berputar pada sumbu vertikal.",
-        "sway": "Bergoyang perlahan."
+        "sway": "Bergoyang perlahan.",
+        "walk": "Bergerak dengan siklus langkah sederhana.",
+        "run": "Bergerak lebih cepat dengan gerakan berulang.",
+        "jump": "Bergerak naik dan turun seperti melompat."
       },
       "sourceModule": "scene-object-library.js",
       "implementation": "procedural-threejs",
