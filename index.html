@@ -187,6 +187,26 @@
     function saveDraft(){
       for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
     }
+    function getAudioDuration(url){
+      return new Promise(resolve => {
+        const audio = document.createElement('audio');
+        audio.preload = 'metadata';
+        let settled = false;
+        const finish = value => {
+          if(settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          audio.removeAttribute('src');
+          audio.load();
+          resolve(Number.isFinite(value) && value > 0 ? value : null);
+        };
+        const timeout = setTimeout(() => finish(null), 15000);
+        audio.addEventListener('loadedmetadata', () => finish(audio.duration), {once:true});
+        audio.addEventListener('error', () => finish(null), {once:true});
+        audio.src = url;
+        audio.load();
+      });
+    }
     function renderSceneImages(images){
       localStorage.setItem('whatif_last_images', JSON.stringify(images));
       const gallery = $('sceneGallery');
@@ -614,6 +634,8 @@
       try {
         const sceneDurations = [...$('storyboard').value.matchAll(/ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)\s*detik/gi)]
           .map(match => Number(match[1].replace(',', '.')));
+        $('renderStatus').textContent = 'Memeriksa durasi voice-over agar tidak terpotong...';
+        const audioDuration = await getAudioDuration(audioUrl);
         const submitResponse = await fetch(RENDER_WEBHOOK_URL, {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
@@ -621,6 +643,7 @@
             images,
             audio_url: audioUrl,
             scene_durations: sceneDurations,
+            audio_duration: audioDuration,
             duration: Number($('duration').value),
             format: $('format').value,
             resolution: $('resolution').value
