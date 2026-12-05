@@ -1,96 +1,103 @@
 <!doctype html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHAT IF? — Uji Animasi 2D</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHAT IF? — Uji Animasi Cartoon 2D</title>
 <style>
-:root{color-scheme:dark;--bg:#10131d;--panel:#1a2030;--ink:#f7f3e8;--muted:#aeb8ca;--orange:#ff8b32;--line:#343e52}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#25324a 0,#10131d 55%);color:var(--ink);font:15px/1.5 system-ui, sans-serif}
-main{width:min(980px,100% - 28px);margin:30px auto 60px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 6px}p{color:var(--muted);margin:0 0 18px}
-.stage{background:#111827;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0007}
-canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;background:#8bd5e8}
+:root{color-scheme:dark;--bg:#10131d;--panel:#1a2030;--ink:#fff8e8;--muted:#b9c2d2;--orange:#ff9b38;--line:#39445b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#29344b,#10131d 62%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(980px,100% - 28px);margin:28px auto 56px}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}p{color:var(--muted);margin:0 0 17px}
+.stage{background:#101827;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}
 .controls{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border-top:1px solid var(--line)}
-button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;background:var(--orange);color:#20150d;cursor:pointer}
-button.secondary{background:#303b50;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:800;background:var(--orange);color:#24180e;cursor:pointer}button.secondary{background:#303b50;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
 .status{padding:0 15px 14px;background:var(--panel);color:var(--muted);font-size:13px}
-.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#171e2c;color:var(--muted)}
-.note strong{color:var(--ink)}a{color:#ffb36f}
-</style>
-</head>
-<body>
-<main>
+.note{margin-top:18px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#171e2c;color:var(--muted)}.note strong{color:var(--ink)}a{color:#ffb36f}
+</style></head>
+<body><main>
 <h1>Uji Gerakan Objek — WHAT IF?</h1>
-<p>Demo awal mesin animasi JavaScript: karakter benar-benar berjalan, latar bergerak, dan bukan sekadar gambar yang di-zoom.</p>
+<p>Versi visual baru: kartun 2D pop dengan outline tebal, warna berani, latar ilustratif, dan gerakan karakter yang nyata.</p>
 <section class="stage">
-<canvas id="scene" width="720" height="1280" aria-label="Animasi ilustrasi seseorang berjalan di kota"></canvas>
-<div class="controls">
-<button id="play">Jeda</button>
-<button id="record">Rekam 8 detik</button>
-<button id="restart" class="secondary">Ulangi</button>
-</div>
-<div class="status" id="status">Animasi berjalan. Rekaman akan diunduh sebagai WebM jika browser mendukung MediaRecorder.</div>
+<canvas id="scene" width="720" height="1280" aria-label="Ilustrasi kartun 2D berwarna tentang seseorang berjalan di kota"></canvas>
+<div class="controls"><button id="play">Jeda</button><button id="record">Rekam 8 detik</button><button id="restart" class="secondary">Ulangi</button></div>
+<div class="status" id="status">Animasi berjalan. Rekaman diunduh sebagai WebM jika browser mendukung MediaRecorder.</div>
 </section>
-<div class="note"><strong>Yang sedang diuji:</strong> siklus langkah kaki, ayunan tangan, gerakan badan, awan, kendaraan, dan parallax latar. Ini animasi karakter 2D yang digambar dengan JavaScript, belum menghidupkan gambar AI secara otomatis. Tahap berikutnya adalah menghubungkan gerakan berdasarkan instruksi storyboard.</div>
+<div class="note"><strong>Catatan:</strong> ini uji gaya visual dan animasi JavaScript, belum hasil akhir video WHAT IF?. Karakter, kendaraan, awan, dan elemen latar bergerak sendiri; bukan hanya gambar yang diperbesar. Gerakan storyboard nantinya perlu diterjemahkan menjadi aksi per objek.</div>
 <p style="margin-top:18px"><a href="./">← Kembali ke WHAT IF? Video Maker</a></p>
 </main>
 <script>
-(()=>{
+(()=> {
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
 const playBtn=document.getElementById('play'),recordBtn=document.getElementById('record'),restartBtn=document.getElementById('restart'),status=document.getElementById('status');
-let running=true, start=performance.now(), pausedAt=0, raf=0;
-const W=720,H=1280;
-function rr(x,y,w,h,r,fill,stroke='#172033',lw=8){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
-function line(x1,y1,x2,y2,color='#172033',width=18){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
-function circle(x,y,r,fill,stroke='#172033',lw=7){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
-function cloud(x,y,s){ctx.fillStyle='#fff4dc';ctx.strokeStyle='#172033';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,34*s,Math.PI,0);ctx.arc(x+42*s,y-20*s,43*s,Math.PI,0);ctx.arc(x+88*s,y,32*s,Math.PI,0);ctx.lineTo(x+120*s,y+24*s);ctx.lineTo(x-30*s,y+24*s);ctx.closePath();ctx.fill();ctx.stroke()}
-function building(x,y,w,h,color,offset){let xx=((x-offset)%900+900)%900-100;rr(xx,y,w,h,8,color);for(let wy=y+35;wy<y+h-25;wy+=65)for(let wx=xx+24;wx<xx+w-15;wx+=55)rr(wx,wy,27,34,4,'#ffe5a6',null)}
+const W=720,H=1280,ink='#18223b';
+let running=true,start=performance.now(),pausedAt=0,raf=0;
+function path(points,fill,stroke=ink,lw=9){ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.lineJoin='round';ctx.strokeStyle=stroke;ctx.stroke()}}
+function line(x1,y1,x2,y2,color=ink,width=12){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function circ(x,y,r,fill,stroke=ink,lw=7){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function rect(x,y,w,h,fill,stroke=ink,lw=8,r=0){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function dots(x,y,cols,rows,step,color,alpha=.18){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){ctx.beginPath();ctx.arc(x+i*step,y+j*step,2.7,0,Math.PI*2);ctx.fill()}ctx.restore()}
+function cloud(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);path([[-58,12],[-58,0],[-47,-14],[-29,-16],[-22,-37],[-3,-49],[21,-43],[35,-21],[54,-19],[69,-4],[68,12]],'#fff3d4',ink,7);ctx.restore()}
+function building(x,y,w,h,color,shift,windows=true){let xx=((x-shift)%900+900)%900-90;rect(xx,y,w,h,color,ink,9,5);if(windows){for(let wy=y+35;wy<y+h-25;wy+=67)for(let wx=xx+23;wx<xx+w-18;wx+=54)rect(wx,wy,29,37,'#ffe49b',ink,4,3)}}
 function draw(t){
 ctx.clearRect(0,0,W,H);
-let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#62c9e5');sky.addColorStop(.62,'#b5e9e4');sky.addColorStop(1,'#f6cf83');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-circle(570,155,66,'#ffcf58',null);
-cloud(100+(t*.018)%800,210,.9);cloud(470-(t*.012)%700,330,.65);
-building(10,430,190,390,'#f58a54',t*.025);building(250,350,210,470,'#7e91c8',t*.025);building(510,410,180,410,'#e9a64f',t*.025);
-ctx.fillStyle='#e9c17d';ctx.fillRect(0,850,W,430);
-ctx.fillStyle='#4c5966';ctx.fillRect(0,925,W,180);
-ctx.fillStyle='#f8df9c';for(let x=-100+(t*.22)%260;x<W;x+=260)ctx.fillRect(x,1008,130,13);
-ctx.fillStyle='#d5a46a';ctx.fillRect(0,850,W,76);
-for(let x=-200+(t*.09)%280;x<W+200;x+=280){let carX=x;rr(carX,785,160,75,20,'#e85f4f');rr(carX+35,747,85,55,15,'#ffcf58');circle(carX+40,865,19,'#243044');circle(carX+125,865,19,'#243044')}
-let phase=t*.009, stride=Math.sin(phase), lift=Math.max(0,Math.cos(phase));
-let cx=355+Math.sin(t*.0012)*18, hipY=750+Math.abs(stride)*7;
+let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#35bfe0');sky.addColorStop(.56,'#a6e5d2');sky.addColorStop(1,'#ffd17a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+dots(35,145,13,13,22,'#fff',.24);dots(440,365,10,10,23,'#fff',.2);
+circ(580,155,76,'#ffca45',ink,9);circ(580,155,57,'#ffe47d',null);
+cloud(110+(t*.025)%820,245,1);cloud(500-(t*.017)%800,350,.72);
+building(0,445,205,400,'#f36f61',t*.035);building(240,370,220,475,'#796bd1',t*.035);building(500,425,205,420,'#ffad42',t*.035);
+rect(0,835,720,115,'#f7bd68',null); // sidewalk
+rect(0,930,720,350,'#33415d',null);
+for(let x=-100+(t*.3)%240;x<850;x+=240){path([[x,1080],[x+90,1080],[x+165,1280],[x+70,1280]],'#f9d66e',null)}
+// shopfront, sign and awning
+rect(25,630,190,205,'#fff0c9',ink,9,5);rect(25,630,190,55,'#f04e62',ink,8,4);
+for(let x=35;x<210;x+=43)path([[x,633],[x+22,633],[x+22,680],[x,680]],'#ffd45b',ink,3);
+rect(48,705,68,130,'#68c9c1',ink,7,3);rect(130,705,65,130,'#ff9e49',ink,7,3);
+rect(275,690,160,145,'#fff0c9',ink,9,5);rect(288,710,135,50,'#17233c',null);ctx.fillStyle='#fff4d9';ctx.font='900 24px system-ui';ctx.fillText('KOTA',318,743);
+// street moving scooter and car
+let carX=((t*.19)%980)-180;ctx.save();ctx.translate(carX,850);rect(0,-45,170,68,'#f04f5c',ink,8,15);path([[28,-45],[55,-90],[122,-90],[148,-45]],'#ffcb59',ink,8);rect(65,-79,49,30,'#75d4df',ink,5,4);circ(38,28,19,'#202a40',ink,5);circ(135,28,19,'#202a40',ink,5);ctx.restore();
+let scooterX=720-((t*.27)%900);ctx.save();ctx.translate(scooterX,920);circ(0,0,18,'#202a40');circ(95,0,18,'#202a40');line(0,0,45,-50,'#ff9b38',12);line(45,-50,95,0,'#ff9b38',12);line(45,-50,60,-78,ink,8);circ(57,-96,15,'#ffbd7a');ctx.restore();
+// foreground planters
+rect(12,790,65,68,'#ed5b5e',ink,7,8);path([[25,790],[35,744],[48,790]],'#48a76f',ink,5);path([[48,790],[66,750],[62,790]],'#65c77b',ink,5);
+rect(640,785,65,72,'#ed5b5e',ink,7,8);path([[652,786],[667,735],[680,786]],'#48a76f',ink,5);path([[670,786],[696,750],[687,786]],'#65c77b',ink,5);
+// walker, independently animated limbs
+const phase=t*.008, swing=Math.sin(phase), lift=Math.max(0,Math.cos(phase));
+const cx=365+Math.sin(t*.001)*12, hip=770+Math.abs(swing)*5;
 ctx.save();ctx.translate(cx,0);
-line(-8,hipY-15,-17+stride*42,hipY+115-lift*18,'#263d72',32);
-line(-17+stride*42,hipY+115-lift*18,-34+stride*60,hipY+205-lift*10,'#263d72',29);
-line(-34+stride*60,hipY+205-lift*10,-3+stride*60,hipY+211-lift*10,'#f05b43',22);
-line(12,hipY-15,15-stride*42,hipY+115-(1-lift)*18,'#263d72',32);
-line(15-stride*42,hipY+115-(1-lift)*18,30-stride*60,hipY+205-(1-lift)*10,'#263d72',29);
-line(30-stride*60,hipY+205-(1-lift)*10,62-stride*60,hipY+211-(1-lift)*10,'#f05b43',22);
-rr(-48,hipY-185,96,190,25,'#ff8b32');
-let armA=stride*38;
-line(-42,hipY-155,-72-armA,hipY-65,'#f4b27d',24);
-circle(-72-armA,hipY-58,14,'#f4b27d');
-line(42,hipY-155,75+armA,hipY-70,'#f4b27d',24);
-circle(75+armA,hipY-62,14,'#f4b27d');
-circle(0,hipY-245+Math.abs(stride)*5,62,'#f4b27d');
-ctx.beginPath();ctx.arc(0,hipY-265,64,Math.PI,Math.PI*2);ctx.lineTo(64,hipY-244);ctx.lineTo(-64,hipY-244);ctx.closePath();ctx.fillStyle='#273c70';ctx.fill();ctx.lineWidth=8;ctx.strokeStyle='#172033';ctx.stroke();
-circle(-22,hipY-247,5,'#172033',null);circle(22,hipY-247,5,'#172033',null);
-ctx.beginPath();ctx.arc(0,hipY-222,17,.15,Math.PI-.15);ctx.strokeStyle='#a84639';ctx.lineWidth=6;ctx.stroke();
+// rear leg
+line(-15,hip-8,-25+swing*39,hip+105-lift*16,'#273b78',35);line(-25+swing*39,hip+105-lift*16,-48+swing*56,hip+194-lift*12,'#273b78',31);line(-48+swing*56,hip+194-lift*12,-8+swing*56,hip+202-lift*12,'#f45c4e',22);
+// front leg
+line(14,hip-8,20-swing*39,hip+105-(1-lift)*16,'#273b78',35);line(20-swing*39,hip+105-(1-lift)*16,42-swing*56,hip+194-(1-lift)*12,'#273b78',31);line(42-swing*56,hip+194-(1-lift)*12,80-swing*56,hip+202-(1-lift)*12,'#f45c4e',22);
+// body and backpack
+path([[-48,hip-190],[-36,hip-235],[38,hip-235],[55,hip-185],[48,hip-20],[-44,hip-20]],'#f36a4f',ink,10);
+rect(-65,hip-188,27,116,'#f5c94f',ink,7,12);rect(-59,hip-176,17,47,'#ffdf78',null);
+// arms with swing
+line(-42,hip-177,-73-swing*35,hip-93,'#c77c52',25);circ(-76-swing*35,hip-83,15,'#c77c52');
+line(45,hip-177,78+swing*35,hip-92,'#c77c52',25);circ(81+swing*35,hip-82,15,'#c77c52');
+// neck and head
+rect(-15,hip-270,30,48,'#c77c52',ink,6,8);circ(0,hip-306,61,'#d99468',ink,9);
+// hair silhouette
+path([[-60,hip-314],[-57,hip-349],[-30,hip-366],[12,hip-367],[51,hip-345],[62,hip-309],[42,hip-326],[23,hip-337],[-4,hip-329],[-29,hip-337],[-47,hip-318]],'#24345e',ink,8);
+// face
+circ(-21,hip-305,5,ink,null);circ(22,hip-305,5,ink,null);line(-10,hip-280,11,hip-280,'#8e453e',5);
+// shirt details
+line(-23,hip-202,22,hip-202,'#ffd45b',7);circ(0,hip-164,7,'#ffd45b',null);
 ctx.restore();
-rr(28,45,310,66,18,'#fff4dc');ctx.fillStyle='#172033';ctx.font='bold 30px system-ui';ctx.fillText('KOTA YANG BERGERAK',48,88);
+// comic burst accents
+path([[555,500],[570,462],[584,500],[620,486],[596,518],[622,544],[582,534],[568,570],[557,532],[522,542],[544,515]],'#ffdf57',ink,6);
+rect(25,40,390,86,'#fff3d5',ink,8,10);ctx.fillStyle=ink;ctx.font='900 35px system-ui';ctx.fillText('KOTA YANG',48,78);ctx.fillStyle='#f04e62';ctx.fillText('TAK PERNAH DIAM!',48,113);
 }
 function tick(now){if(running){draw(now-start-pausedAt);raf=requestAnimationFrame(tick)}}
 function setRunning(v){running=v;if(v){start=performance.now();raf=requestAnimationFrame(tick);playBtn.textContent='Jeda'}else{cancelAnimationFrame(raf);playBtn.textContent='Lanjutkan'}}
 playBtn.addEventListener('click',()=>{if(running){pausedAt+=performance.now()-start;setRunning(false)}else setRunning(true)});
 restartBtn.addEventListener('click',()=>{pausedAt=0;start=performance.now();draw(0);if(!running)setRunning(true)});
-recordBtn.addEventListener('click',async()=>{
-if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas. Coba Chrome atau Edge versi terbaru.';return}
+recordBtn.addEventListener('click',()=>{
+if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Browser ini belum mendukung rekaman canvas. Coba Chrome atau Edge terbaru.';return}
 const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';
 let rec;try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){status.textContent='Perekam tidak dapat dijalankan di browser ini.';return}
 const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='whatif-uji-animasi-2d.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Selesai. File WebM berhasil dibuat. Ini masih file uji, belum MP4 final.'};
-recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Sedang merekam animasi selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(x=>x.stop())},8000)
+rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whatif-cartoon-2d-test.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);recordBtn.disabled=false;recordBtn.textContent='Rekam 8 detik';status.textContent='Selesai. File WebM berhasil dibuat; ini masih file uji, belum MP4 final.'};
+recordBtn.disabled=true;recordBtn.textContent='Merekam…';status.textContent='Sedang merekam animasi selama 8 detik…';rec.start();setTimeout(()=>{if(rec.state==='recording')rec.stop();stream.getTracks().forEach(x=>x.stop())},8000);
 });
 draw(0);raf=requestAnimationFrame(tick);
 })();
-</script>
-</body></html>
+</script></body></html>
