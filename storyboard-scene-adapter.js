@@ -1,4 +1,5 @@
 import { resolveObjectId, createLibraryObject } from './scene-object-library.js';
+import { inferObjectAction } from './storyboard-motion-director.js';
 
 const KNOWN_ACTIONS = new Set(['idle','peck','scratch','walk','run','jump','drive','turn','brake','sway','grow','rotate','orbit']);
 
@@ -16,7 +17,7 @@ export function parseStoryboard3D(storyboardText) {
     const get=key=>{const m=chunk.match(new RegExp('^'+key+':\\s*(.*)$','mi'));return m?m[1].trim():''};
     const header=chunk.match(/^ADEGAN\s+(\d+)\s*\|\s*DURASI:\s*([\d.]+)/mi);
     const objects=parseJsonArray(get('OBJEK_3D')).map((item,objectIndex)=>{
-      const requestedAction=String(item.action||'idle').toLowerCase();
+      const requestedAction=String(inferObjectAction({visual:get('VISUAL'),narration:get('NARASI'),actionMotion:get('ACTION_MOTION')||get('AKSI')},{...item,action:item.action||'idle'})).toLowerCase();
       const action=KNOWN_ACTIONS.has(requestedAction)?requestedAction:'idle';
       const pos=Array.isArray(item.position)&&item.position.length===3?item.position.map(Number):[0,0,0];
       const scale=Number(item.scale);
@@ -34,7 +35,8 @@ export function parseStoryboard3D(storyboardText) {
       sceneId:header?Number(header[1]):index+1,
       duration:header?Math.max(.5,Number(header[2])):5,
       narration:get('NARASI'),visual:get('VISUAL'),camera:get('KAMERA'),
-      cameraMotion:get('GERAKAN'),environment:get('LINGKUNGAN_3D'),objects
+      cameraMotion:get('CAMERA_MOTION')||get('GERAKAN_KAMERA')||get('GERAKAN'),
+      actionMotion:get('ACTION_MOTION')||get('AKSI'),environment:get('LINGKUNGAN_3D'),objects
     };
   });
 }
