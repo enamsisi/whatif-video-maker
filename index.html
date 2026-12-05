@@ -142,7 +142,8 @@
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj/sync';
-    const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1/sync';
+    const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1';
+    const IMAGE_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/hmU2wq70qOUvm8hPYXESK/sync';
     let scriptApproved = false;
     let storyboardApproved = false;
     const keys = ['idea','duration','format','resolution','voice','script','storyboard'];
@@ -360,53 +361,74 @@
         return;
       }
       const button = $('generateImages');
+      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
       button.disabled = true;
-      button.textContent = 'Sedang membuat gambar...';
-      $('imageStatus').textContent = 'Cloudflare AI sedang membuat gambar satu per satu. Ini bisa memerlukan beberapa menit. Jangan tutup halaman ini.';
+      button.textContent = 'Mengirim permintaan...';
+      $('imageStatus').textContent = 'Permintaan diterima. Gambar akan dibuat di latar belakang dan disimpan ke R2.';
       $('sceneGallery').replaceChildren();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 180000);
       try {
-        const response = await fetch(IMAGES_WEBHOOK_URL, {
+        const startResponse = await fetch(IMAGES_WEBHOOK_URL, {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
           body: JSON.stringify({
+            job_id: jobId,
             storyboard,
             duration: Number($('duration').value),
             format: $('format').value,
             resolution: $('resolution').value
-          }),
-          signal: controller.signal
+          })
         });
-        const result = await response.json();
-        if(!response.ok) throw new Error('Server gambar merespons dengan status ' + response.status + '.');
-        if(!result.success || !Array.isArray(result.images) || result.images.length === 0) {
-          throw new Error('Server belum mengirim hasil gambar yang bisa ditampilkan.');
+        if(!startResponse.ok) {
+          throw new Error('Server gambar merespons dengan status ' + startResponse.status + '.');
         }
-        result.images.forEach((scene, index) => {
-          const card = document.createElement('article');
-          card.className = 'scene-card';
-          const img = document.createElement('img');
-          img.src = scene.data_url;
-          img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
-          const title = document.createElement('strong');
-          title.textContent = 'Adegan ' + (scene.scene || index + 1);
-          const download = document.createElement('a');
-          download.href = scene.data_url;
-          download.download = 'whatif-adegan-' + (scene.scene || index + 1) + '.png';
-          download.textContent = 'Unduh gambar';
-          card.append(img, title, download);
-          $('sceneGallery').appendChild(card);
-        });
-        $('imageStatus').textContent = result.images.length + ' gambar berhasil dibuat. Periksa hasilnya dan unduh gambar yang kamu inginkan.';
+        $('imageStatus').textContent = 'Proses gambar berjalan. Halaman ini akan memeriksa hasil secara otomatis.';
+        const deadline = Date.now() + 10 * 60 * 1000;
+        let completed = false;
+        while(Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 4000));
+          const statusResponse = await fetch(IMAGE_STATUS_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({job_id: jobId})
+          });
+          if(!statusResponse.ok) {
+            throw new Error('Pemeriksaan status gagal dengan kode ' + statusResponse.status + '.');
+          }
+          const statusResult = await statusResponse.json();
+          if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
+            statusResult.images.forEach((scene, index) => {
+              const card = document.createElement('article');
+              card.className = 'scene-card';
+              const img = document.createElement('img');
+              img.src = scene.public_url;
+              img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
+              const title = document.createElement('strong');
+              title.textContent = 'Adegan ' + (scene.scene || index + 1);
+              const download = document.createElement('a');
+              download.href = scene.public_url;
+              download.target = '_blank';
+              download.rel = 'noopener';
+              download.textContent = 'Buka / unduh gambar';
+              card.append(img, title, download);
+              $('sceneGallery').appendChild(card);
+            });
+            $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
+            completed = true;
+            break;
+          }
+          if(statusResult.status === 'error' || statusResult.status === 'failed') {
+            throw new Error(statusResult.message || 'Proses pembuatan gambar gagal.');
+          }
+          $('imageStatus').textContent = 'Masih membuat gambar... Status: ' + (statusResult.status || 'menunggu') + '.';
+        }
+        if(!completed) {
+          $('imageStatus').textContent = 'Proses belum selesai dalam 10 menit. Gambar mungkin masih diproses; kamu bisa memeriksa kembali nanti.';
+        }
       } catch(error) {
-        $('imageStatus').textContent = error.name === 'AbortError'
-          ? 'Proses gambar melewati batas waktu tunggu halaman. Belum tentu semua gambar gagal dibuat; coba lagi dengan storyboard yang lebih pendek.'
-          : error instanceof TypeError
-            ? 'Tidak dapat terhubung ke server gambar. Periksa koneksi atau akses webhook.'
-            : (error.message || 'Terjadi kesalahan saat membuat gambar.');
+        $('imageStatus').textContent = error instanceof TypeError
+          ? 'Tidak dapat terhubung ke server gambar atau status. Periksa koneksi dan akses webhook.'
+          : (error.message || 'Terjadi kesalahan saat membuat gambar.');
       } finally {
-        clearTimeout(timeout);
         button.disabled = false;
         button.textContent = 'Buat gambar semua adegan';
       }
