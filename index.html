@@ -68,6 +68,7 @@
         <button class="secondary" id="generateIdeas" type="button">Generate Ide</button>
         <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
       </div>
+      <div class="status" id="status" role="status" aria-live="polite">Narasi terakhir tetap tersimpan. Tekan tombol untuk membuat narasi baru.</div>
       <div id="ideasResult" class="notice" style="display:none;margin-top:14px"></div>
       <p class="hint">Target produksi: satu video selesai per hari. Tidak perlu membuat banyak video atau mengejar durasi tertentu.</p>
       <p class="hint">Klik Generate Ide untuk meminta 5 ide baru. Pilih salah satu untuk mengisi kolom ide, lalu buat narasinya.</p>
@@ -114,7 +115,6 @@
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
-      <div class="status" id="status" role="status" aria-live="polite"></div>
       <p class="hint">Persetujuan hanya menandai narasi siap. Tahap storyboard, visual, suara, dan video akan dihubungkan setelahnya.</p>
     </section>
 
@@ -340,7 +340,7 @@
       result.style.display = 'block';
       result.textContent = 'AI sedang menyiapkan 5 ide WHAT IF?. Mohon tunggu.';
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 28000);
+      const timeout = setTimeout(() => controller.abort(), 60000);
       try {
         const response = await fetch(IDEAS_WEBHOOK_URL, {
           method: 'POST',
@@ -401,7 +401,7 @@
       const button = $('generateNarrative');
       button.disabled = true;
       button.textContent = 'Sedang membuat narasi...';
-      $('status').textContent = 'Mengirim ide ke AI. Mohon tunggu dan jangan tutup halaman ini.';
+      $('status').textContent = 'Permintaan terkirim ke Activepieces. AI sedang menyusun narasi. Narasi lama tetap ditampilkan sampai hasil baru berhasil diterima.';
       $('status').classList.add('busy');
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 28000);
@@ -427,11 +427,11 @@
         storyboardApproved = false;
         $('storyboard').value = '';
         saveDraft();
-        $('status').textContent = 'Narasi berhasil dibuat. Silakan periksa dan edit sebelum menyetujuinya.';
+        $('status').textContent = 'Berhasil. Narasi baru sudah diterima dari workflow Activepieces dan ditampilkan di bawah.';
         $('script').focus();
       } catch(error) {
         if(error.name === 'AbortError') {
-          $('status').textContent = 'Waktu tunggu habis. Proses AI mungkin terlalu lama; coba lagi.';
+          $('status').textContent = 'Waktu tunggu habis setelah 60 detik. Narasi lama tetap dipertahankan. Periksa riwayat run workflow Generate Narrative di Activepieces untuk melihat langkah yang tertahan atau gagal.';
         } else if(error instanceof TypeError) {
           $('status').textContent = 'Tidak dapat terhubung ke server AI. Periksa koneksi atau pengaturan akses webhook.';
         } else {
