@@ -876,15 +876,15 @@ function uploadBytesToR2_(payload, objectKey, contentType) {
     const now = new Date();
     const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
     const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
-    const canonicalHeaders = "host:" + host + "\\n" +
-      "x-amz-content-sha256:" + payloadHash + "\\n" +
-      "x-amz-date:" + amzDate + "\\n";
+    const canonicalHeaders = "host:" + host + "\n" +
+      "x-amz-content-sha256:" + payloadHash + "\n" +
+      "x-amz-date:" + amzDate + "\n";
     const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
-    const canonicalRequest = "PUT\\n" + canonicalUri + "\\n\\n" +
-      canonicalHeaders + "\\n" + signedHeaders + "\\n" + payloadHash;
+    const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
+      canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
     const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
-    const stringToSign = "AWS4-HMAC-SHA256\\n" + amzDate + "\\n" +
-      credentialScope + "\\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+    const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
+      credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
     const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
     const kRegion = hmacSha256_(region, kDate);
     const kService = hmacSha256_("s3", kRegion);
