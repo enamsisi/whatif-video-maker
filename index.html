@@ -635,30 +635,23 @@
         $('script').focus();
         return;
       }
-      // Restore a saved storyboard before saveDraft can overwrite storage with an empty field.
-      const visibleStoryboard = $('storyboard').value.trim();
-      const savedStoryboard = (safeStorage.getItem('whatif_storyboard') || '').trim();
-      if (!visibleStoryboard && savedStoryboard) {
-        $('storyboard').value = savedStoryboard;
+      // Every narration approval requests a fresh storyboard, regardless of old storyboard content.
+      if (safeStorage.getItem('whatif_active_storyboard_job')) {
+        scriptApproved = true;
+        $('generateVoiceOver').disabled = false;
+        $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
+        $('status').textContent = 'Narasi disetujui.';
+        setStoryboardStatus( 'Storyboard sebelumnya masih diproses. Tunggu proses itu selesai sebelum meminta storyboard baru.');
+        return;
       }
-      const existingStoryboard = $('storyboard').value.trim() || savedStoryboard;
-      saveDraft();
       scriptApproved = true;
       storyboardApproved = false;
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
       $('status').textContent = 'Narasi disetujui.';
-      // Existing storyboard content always takes precedence over generating a new one.
-      if (existingStoryboard) {
-        $('storyboardStatus').classList.remove('busy');
-        setStoryboardStatus( 'Storyboard sudah tersedia. Isinya dipertahankan. Periksa dan setujui storyboard tersebut.');
-        return;
-      }
-      if (safeStorage.getItem('whatif_active_storyboard_job')) {
-        setStoryboardStatus( 'Storyboard masih diproses. Statusnya akan diperbarui di sini.');
-        return;
-      }
-      setStoryboardStatus( 'Narasi disetujui. Storyboard mulai dibuat otomatis.');
+      $('storyboard').value = '';
+      saveDraft();
+      setStoryboardStatus( 'Narasi disetujui. Storyboard baru mulai dibuat otomatis.');
       startStoryboard();
     });
 
