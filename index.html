@@ -272,6 +272,16 @@
     }
     // Image jobs are never resumed or polled automatically.
     loadDraft();
+    const savedStoryboardStatus = safeStorage.getItem('whatif_storyboard_status');
+    if (savedStoryboardStatus !== null) $('storyboardStatus').textContent = savedStoryboardStatus;
+    const storyboardStatusObserver = new MutationObserver(() => {
+      safeStorage.setItem('whatif_storyboard_status', $('storyboardStatus').textContent || '');
+    });
+    storyboardStatusObserver.observe($('storyboardStatus'), {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
     async function resumeStoryboardJob(jobId) {
       $('storyboardStatus').textContent = 'Melanjutkan pemeriksaan storyboard yang masih diproses di server.';
       const deadline = Date.now() + 6 * 60 * 1000;
