@@ -115,7 +115,6 @@
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
-      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <div class="actions">
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
       </div>
@@ -127,14 +126,14 @@
 
     <section class="panel">
       <h2>04 — Storyboard per adegan</h2>
-      <div class="notice">Storyboard dibuat otomatis setelah narasi disetujui. Status proses ditampilkan di bagian pemeriksaan narasi. Setelah selesai, kamu bisa mengedit storyboard lalu menyetujuinya.</div>
+      <div class="notice">Storyboard dibuat otomatis setelah narasi disetujui. Setelah selesai, kamu bisa mengedit storyboard lalu menyetujuinya. Status proses storyboard ditampilkan tepat di bawah tombol persetujuan di bagian ini.</div>
       <label for="storyboard" style="margin-top:16px">Storyboard (bisa diedit)</label>
       <textarea id="storyboard" style="min-height:300px" placeholder="Storyboard hasil AI akan muncul di sini, satu per satu adegan."></textarea>
       <div class="actions">
         <button class="secondary" id="saveStoryboard" type="button">Simpan edit storyboard</button>
         <button id="approveStoryboard" type="button">Setujui storyboard</button>
-        
       </div>
+      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <p class="hint">Setelah storyboard disetujui, sistem membuat satu gambar utuh untuk setiap adegan. Gambar tersebut menjadi sumber animasi.</p>
     </section>
 
