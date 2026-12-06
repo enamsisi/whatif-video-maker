@@ -115,12 +115,13 @@
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
-      <p class="hint">Persetujuan hanya menandai narasi siap. Tahap storyboard, visual, suara, dan video akan dihubungkan setelahnya.</p>
+      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
+      <p class="hint">Saat narasi disetujui, storyboard langsung dibuat otomatis. Voice-over tetap bisa dibuat setelah narasi disetujui.</p>
     </section>
 
     <section class="panel">
       <h2>04 — Storyboard per adegan</h2>
-      <div class="notice">Setujui narasi terlebih dahulu. AI akan membaginya menjadi adegan lengkap dengan deskripsi visual, kamera, transisi, dan perkiraan durasi. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
+      <div class="notice">Storyboard dibuat otomatis saat narasi disetujui. Jika perlu membuat ulang, gunakan tombol di bawah. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
       <div class="actions">
         <button id="generateStoryboard" type="button">Buat storyboard dengan AI</button>
       </div>
@@ -131,7 +132,6 @@
         <button id="approveStoryboard" type="button">Setujui storyboard</button>
         
       </div>
-      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
       <p class="hint">Setelah storyboard disetujui, sistem membuat satu gambar utuh untuk setiap adegan. Gambar tersebut menjadi sumber animasi.</p>
     </section>
 
@@ -640,7 +640,8 @@
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
-        $('status').textContent = 'Narasi masih kosong. Tunggu narasi AI terhubung atau masukkan naskah terlebih dahulu.';
+        $('storyboardStatus').classList.remove('busy');
+        $('storyboardStatus').textContent = 'Narasi masih kosong. Tunggu narasi AI terhubung atau masukkan naskah terlebih dahulu.';
         $('script').focus();
         return;
       }
@@ -649,7 +650,13 @@
       storyboardApproved = false;
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-      $('status').textContent = 'Narasi disetujui. Sekarang kamu bisa membuat storyboard atau voice-over.';
+      $('status').textContent = 'Narasi disetujui. Storyboard langsung mulai dibuat.';
+      // Reuse the existing storyboard workflow and status polling; do not create a second workflow path.
+      if ($('generateStoryboard').disabled) {
+        $('storyboardStatus').textContent = 'Storyboard sedang diproses. Status akan diperbarui di sini.';
+        return;
+      }
+      $('generateStoryboard').click();
     });
 
     $('generateVoiceOver').addEventListener('click', async () => {
