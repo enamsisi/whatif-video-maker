@@ -68,7 +68,7 @@
         <button class="secondary" id="generateIdeas" type="button">Generate Ide</button>
         <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
       </div>
-      <div class="status" id="status" role="status" aria-live="polite">Narasi terakhir tetap tersimpan. Tekan tombol untuk membuat narasi baru.</div>
+      <div class="status" id="narrativeStatus" role="status" aria-live="polite">Narasi terakhir tetap tersimpan. Tekan tombol untuk membuat narasi baru.</div>
       <div id="ideasResult" class="notice" style="display:none;margin-top:14px"></div>
       <p class="hint">Target produksi: satu video selesai per hari. Tidak perlu membuat banyak video atau mengejar durasi tertentu.</p>
       <p class="hint">Klik Generate Ide untuk meminta 5 ide baru. Pilih salah satu untuk mengisi kolom ide, lalu buat narasinya.</p>
@@ -114,6 +114,7 @@
       <div class="actions">
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
         <button id="approveScript" type="button">Setujui narasi</button>
+        <div class="status" id="scriptApprovalStatus" role="status" aria-live="polite">Setujui narasi untuk memulai pembuatan storyboard.</div>
       </div>
       
       <div class="actions">
@@ -401,12 +402,12 @@
       const idea = $('idea').value.trim();
       const duration = Number($('duration').value);
       if(!idea){
-        $('status').textContent = 'Tulis ide video terlebih dahulu.';
+        $('narrativeStatus').textContent = 'Tulis ide video terlebih dahulu.';
         $('idea').focus();
         return;
       }
       if(!Number.isFinite(duration) || duration < 15 || duration > 600){
-        $('status').textContent = 'Durasi harus antara 15 sampai 600 detik.';
+        $('narrativeStatus').textContent = 'Durasi harus antara 15 sampai 600 detik.';
         $('duration').focus();
         return;
       }
@@ -414,8 +415,8 @@
       const button = $('generateNarrative');
       button.disabled = true;
       button.textContent = 'Sedang membuat narasi...';
-      $('status').textContent = 'Permintaan terkirim ke Activepieces. AI sedang menyusun narasi. Narasi lama tetap ditampilkan sampai hasil baru berhasil diterima.';
-      $('status').classList.add('busy');
+      $('narrativeStatus').textContent = 'Permintaan terkirim ke Activepieces. AI sedang menyusun narasi. Narasi lama tetap ditampilkan sampai hasil baru berhasil diterima.';
+      $('narrativeStatus').classList.add('busy');
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 28000);
 
@@ -441,19 +442,19 @@
         storyboardApproved = false;
         $('storyboard').value = '';
         saveDraft();
-        $('status').textContent = 'Berhasil. Narasi baru sudah diterima dari workflow Activepieces dan ditampilkan di bawah.';
+        $('narrativeStatus').textContent = 'Berhasil. Narasi baru sudah diterima dari workflow Activepieces dan ditampilkan di bawah.';
         $('script').focus();
       } catch(error) {
         if(error.name === 'AbortError') {
-          $('status').textContent = 'Waktu tunggu habis setelah 60 detik. Narasi lama tetap dipertahankan. Periksa riwayat run workflow Generate Narrative di Activepieces untuk melihat langkah yang tertahan atau gagal.';
+          $('narrativeStatus').textContent = 'Waktu tunggu habis setelah 60 detik. Narasi lama tetap dipertahankan. Periksa riwayat run workflow Generate Narrative di Activepieces untuk melihat langkah yang tertahan atau gagal.';
         } else if(error instanceof TypeError) {
-          $('status').textContent = 'Tidak dapat terhubung ke server AI. Periksa koneksi atau pengaturan akses webhook.';
+          $('narrativeStatus').textContent = 'Tidak dapat terhubung ke server AI. Periksa koneksi atau pengaturan akses webhook.';
         } else {
-          $('status').textContent = error.message || 'Terjadi kesalahan saat membuat narasi.';
+          $('narrativeStatus').textContent = error.message || 'Terjadi kesalahan saat membuat narasi.';
         }
       } finally {
         clearTimeout(timeout);
-        $('status').classList.remove('busy');
+        $('narrativeStatus').classList.remove('busy');
         button.disabled = false;
         button.textContent = 'Buat narasi dengan AI';
       }
@@ -470,7 +471,7 @@
     });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
-      $('status').textContent = 'Edit narasi tersimpan di browser ini.';
+      $('narrativeStatus').textContent = 'Edit narasi tersimpan di browser ini.';
     });
     async function startStoryboard(){
       const script = $('script').value.trim();
@@ -481,7 +482,7 @@
       }
       if(!scriptApproved){
         setStoryboardStatus( 'Setujui narasi terlebih dahulu sebelum membuat storyboard.');
-        $('status').textContent = 'Narasi belum disetujui.';
+        $('scriptApprovalStatus').textContent = 'Narasi belum disetujui. Setujui narasi terlebih dahulu.';
         $('approveScript').focus();
         return;
       }
@@ -683,7 +684,7 @@
         safeStorage.setItem('whatif_script_approved', 'true');
         $('generateVoiceOver').disabled = false;
         $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-        $('status').textContent = 'Narasi disetujui.';
+        $('scriptApprovalStatus').textContent = 'Narasi disetujui. Storyboard mulai diproses.';
         setStoryboardStatus( 'Storyboard sebelumnya masih diproses. Tunggu proses itu selesai sebelum meminta storyboard baru.');
         return;
       }
@@ -692,7 +693,7 @@
       storyboardApproved = false;
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-      $('status').textContent = 'Narasi disetujui.';
+      $('scriptApprovalStatus').textContent = 'Narasi disetujui. Storyboard mulai diproses.';
       $('storyboard').value = '';
       saveDraft();
       setStoryboardStatus( 'Narasi disetujui. Storyboard baru mulai dibuat otomatis.');
@@ -894,20 +895,26 @@
     // Independent safety handler: sends narrative requests to the Google Apps Script backend.
     (() => {
       const button = document.getElementById('generateNarrative');
-      const status = document.getElementById('status');
+      const status = document.getElementById('narrativeStatus');
       const byId = (id) => document.getElementById(id);
       const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
       if (!button || !status) return;
 
-      try {
-        const savedStatus = window.localStorage.getItem('whatif_narrative_status');
-        if (savedStatus) status.textContent = savedStatus;
-      } catch (error) { console.warn('Narrative status storage unavailable:', error); }
-      const statusObserver = new MutationObserver(() => {
-        try { window.localStorage.setItem('whatif_narrative_status', status.textContent || ''); }
-        catch (error) { console.warn('Narrative status storage unavailable:', error); }
+      // Restore and persist each workflow status independently across page reloads.
+      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','animationStatus','renderStatus'];
+      persistentStatusIds.forEach((id) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        try {
+          const saved = window.localStorage.getItem('whatif_status_' + id);
+          if (saved !== null) element.textContent = saved;
+        } catch (error) { console.warn('Status restore unavailable for ' + id, error); }
+        const observer = new MutationObserver(() => {
+          try { window.localStorage.setItem('whatif_status_' + id, element.textContent || ''); }
+          catch (error) { console.warn('Status save unavailable for ' + id, error); }
+        });
+        observer.observe(element, {childList:true, characterData:true, subtree:true});
       });
-      statusObserver.observe(status, {childList:true, characterData:true, subtree:true});
 
       window.addEventListener('error', (event) => {
         status.classList.remove('busy');
