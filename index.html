@@ -118,10 +118,10 @@
       <div class="actions">
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
       </div>
-      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
+      <div class="status" id="voiceStatus" role="status" aria-live="polite">Voice-over dapat dibuat langsung dari narasi yang tersimpan.</div>
       <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
       <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
-      <p class="hint">Saat narasi disetujui, storyboard langsung dibuat otomatis. Voice-over tetap bisa dibuat setelah narasi disetujui.</p>
+      <p class="hint">Voice-over dibuat langsung dari narasi yang sedang tersimpan. Persetujuan narasi hanya diperlukan untuk memulai pembuatan storyboard.</p>
     </section>
 
     <section class="panel">
@@ -271,6 +271,10 @@
     }
     // Image jobs are never resumed or polled automatically.
     loadDraft();
+    $('generateVoiceOver').disabled = !$('script').value.trim();
+    $('voiceStatus').textContent = $('script').value.trim()
+      ? 'Narasi tersimpan dimuat. Kamu bisa langsung membuat voice-over.'
+      : 'Belum ada narasi tersimpan. Buat atau masukkan narasi terlebih dahulu.';
     const savedStoryboardStatus = safeStorage.getItem('whatif_storyboard_status');
     if (savedStoryboardStatus !== null) $('storyboardStatus').textContent = savedStoryboardStatus;
     function setStoryboardStatus(message) {
@@ -438,8 +442,11 @@
     $('script').addEventListener('input', () => {
       scriptApproved = false;
       storyboardApproved = false;
-      $('generateVoiceOver').disabled = true;
-      $('voiceStatus').textContent = 'Narasi berubah. Setujui kembali sebelum membuat voice-over.';
+      saveDraft();
+      $('generateVoiceOver').disabled = !$('script').value.trim();
+      $('voiceStatus').textContent = $('script').value.trim()
+        ? 'Narasi diperbarui dan tersimpan. Voice-over bisa langsung dibuat dari narasi ini.'
+        : 'Narasi kosong. Masukkan narasi terlebih dahulu untuk membuat voice-over.';
     });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
@@ -652,11 +659,7 @@
         $('voiceStatus').textContent = 'Narasi masih kosong.';
         return;
       }
-      if(!scriptApproved){
-        $('voiceStatus').textContent = 'Setujui narasi terlebih dahulu.';
-        $('approveScript').focus();
-        return;
-      }
+      saveDraft();
       const button = $('generateVoiceOver');
       button.disabled = true;
       button.textContent = 'Sedang membuat suara...';
