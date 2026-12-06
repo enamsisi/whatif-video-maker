@@ -462,11 +462,21 @@
       scriptApproved = false;
       safeStorage.removeItem('whatif_script_approved');
       storyboardApproved = false;
+      // A previous audio file must never be paired with edited narration.
+      safeStorage.removeItem('whatif_last_voice_url');
+      safeStorage.removeItem('whatif_last_voice_job');
+      $('voicePlayer').pause();
+      $('voicePlayer').removeAttribute('src');
+      $('voicePlayer').load();
+      $('voicePlayer').style.display = 'none';
+      $('voiceDownload').removeAttribute('href');
+      $('voiceDownload').style.display = 'none';
       saveDraft();
       $('generateVoiceOver').disabled = !$('script').value.trim();
       $('voiceStatus').textContent = $('script').value.trim()
-        ? 'Narasi diperbarui dan tersimpan. Voice-over bisa langsung dibuat dari narasi ini.'
+        ? 'Narasi diperbarui dan tersimpan. Buat ulang voice-over agar suaranya sesuai dengan naskah terbaru.'
         : 'Narasi kosong. Masukkan narasi terlebih dahulu untuk membuat voice-over.';
+      refreshAssemblerStatus();
     });
     $('saveScript').addEventListener('click', () => {
       saveDraft();
@@ -966,6 +976,10 @@
             pollScript = null;
 
             if(payload && payload.status === 'completed' && payload.audio_url){
+              if($('script').value.trim() !== narration){
+                finishFailure('Narasi berubah saat voice-over sedang dibuat. Hasil lama tidak dipasang; buat ulang voice-over untuk naskah terbaru.');
+                return;
+              }
               settled = true;
               safeStorage.setItem('whatif_last_voice_url', payload.audio_url);
               safeStorage.setItem('whatif_last_voice_job', jobId);
