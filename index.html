@@ -1056,7 +1056,8 @@
         const scene = Number((block.match(/^ADEGAN\s+(\d+)/m)||[])[1]||index+1);
         const duration = Number(((block.match(/^ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)/mi)||[])[1]||'5').replace(',','.'));
         const type = (block.match(/^TIPE_VISUAL:\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
-        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type};
+        const narration=(block.match(/^NARASI:\s*(.*)$/mi)||[])[1]||'';
+        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type,caption:narration.trim()};
       });
     }
     function refreshAssemblerStatus(){
@@ -1119,6 +1120,36 @@
         element.addEventListener(eventName,done,{once:true});element.addEventListener('error',fail,{once:true});
       });
     }
+    function drawSubtitle(text){
+      if(!text)return;
+      const canvas=$('assemblyCanvas'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+      const maxWidth=w*.88,padX=Math.max(18,w*.035),padY=Math.max(12,h*.012);
+      let fontSize=Math.max(25,Math.min(38,w*.048));
+      const makeLines=()=>{
+        ctx.font='700 '+fontSize+'px Arial, sans-serif';
+        const words=String(text).split(/\\s+/),lines=[];let line='';
+        for(const word of words){
+          const test=line?line+' '+word:word;
+          if(ctx.measureText(test).width>maxWidth-padX*2&&line){lines.push(line);line=word;}else line=test;
+        }
+        if(line)lines.push(line);
+        return lines;
+      };
+      let lines=makeLines();
+      while(lines.length>3&&fontSize>23){fontSize-=2;lines=makeLines();}
+      const lineHeight=fontSize*1.22,boxHeight=lines.length*lineHeight+padY*2;
+      const boxWidth=maxWidth,x=(w-boxWidth)/2,y=h-boxHeight-Math.max(44,h*.055);
+      ctx.fillStyle='rgba(12,16,22,0.78)';
+      ctx.fillRect(x,y,boxWidth,boxHeight);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='700 '+fontSize+'px Arial, sans-serif';
+      ctx.lineJoin='round';ctx.lineWidth=Math.max(2,fontSize*.09);
+      lines.forEach((line,index)=>{
+        const yy=y+padY+lineHeight*(index+.5);
+        ctx.strokeStyle='rgba(0,0,0,0.9)';ctx.strokeText(line,w/2,yy,maxWidth-padX*2);
+        ctx.fillStyle='#fff7e8';ctx.fillText(line,w/2,yy,maxWidth-padX*2);
+      });
+    }
     async function playAssemblyScene(item,seconds,cursor,total){
       if(item.kind==='video'){
         const video=document.createElement('video');video.src=item.source;video.muted=true;video.playsInline=true;video.preload='auto';
@@ -1126,7 +1157,7 @@
         video.playbackRate=(video.duration||seconds)/seconds;await video.play();
         const start=performance.now();
         await new Promise(resolve=>{
-          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);if(video.readyState>=2)canvasDraw(video,p);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){video.pause();resolve();return;}requestAnimationFrame(draw)};
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);if(video.readyState>=2){canvasDraw(video,p);drawSubtitle(item.caption);}$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){video.pause();resolve();return;}requestAnimationFrame(draw)};
           requestAnimationFrame(draw);
         });
         video.pause();video.removeAttribute('src');video.load();
@@ -1134,7 +1165,7 @@
         const img=new Image();img.src=item.source;await mediaReady(img,'load');
         const start=performance.now();
         await new Promise(resolve=>{
-          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);canvasDraw(img,p);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){resolve();return;}requestAnimationFrame(draw)};
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);canvasDraw(img,p);drawSubtitle(item.caption);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){resolve();return;}requestAnimationFrame(draw)};
           requestAnimationFrame(draw);
         });
       }
@@ -1185,7 +1216,7 @@
       const images=JSON.parse(safeStorage.getItem('whatif_last_images')||'[]'),voiceUrl=safeStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
       if(!images.length||!voiceUrl||!scenes.length){refreshAssemblerStatus();return;}
       const imageMap=new Map(images.map(x=>[Number(x.scene),x.public_url])),clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
-      const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration}));
+      const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration,caption:scene.caption}));
       if(timeline.some(x=>!x.source)){$('renderStatus').textContent='Ada adegan yang belum memiliki gambar atau klip. Selesaikan pembuatan gambar dahulu.';return;}
       assemblyState.running=true;refreshAssemblerStatus();$('renderStatus').textContent='Mengambil voice-over dan gambar secara otomatis...';$('videoPlayer').style.display='none';$('videoDownload').style.display='none';
       const temporary=[];
