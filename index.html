@@ -497,6 +497,7 @@
       const backendUrl = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
       const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
       let pollTimer = null;
+      let overallTimeoutId = null;
       let pollScript = null;
       let settled = false;
       let iframe = null;
@@ -504,6 +505,7 @@
 
       const cleanup = () => {
         if(pollTimer) clearTimeout(pollTimer);
+        if(overallTimeoutId) clearTimeout(overallTimeoutId);
         if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
         const callbackName = window.__whatifStoryboardPollCallback;
         if(callbackName){
@@ -605,7 +607,7 @@
           };
 
           pollTimer = setTimeout(poll, 1000);
-          pollTimer = setTimeout(() => {
+          overallTimeoutId = setTimeout(() => {
             if(settled) return;
             settled = true;
             reject(new Error('Batas waktu 300 detik tercapai. Apps Script belum mengembalikan hasil. Periksa riwayat eksekusi sebelum mencoba lagi.'));
