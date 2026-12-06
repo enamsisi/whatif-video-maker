@@ -127,10 +127,7 @@
 
     <section class="panel">
       <h2>04 — Storyboard per adegan</h2>
-      <div class="notice">Storyboard dibuat otomatis saat narasi disetujui. Jika perlu membuat ulang, gunakan tombol di bawah. Kamu bisa mengedit storyboard sebelum menyetujuinya.</div>
-      <div class="actions">
-        <button id="generateStoryboard" type="button">Buat storyboard dengan AI</button>
-      </div>
+      <div class="notice">Storyboard dibuat otomatis setelah narasi disetujui. Status proses ditampilkan di bagian pemeriksaan narasi. Setelah selesai, kamu bisa mengedit storyboard lalu menyetujuinya.</div>
       <label for="storyboard" style="margin-top:16px">Storyboard (bisa diedit)</label>
       <textarea id="storyboard" style="min-height:300px" placeholder="Storyboard hasil AI akan muncul di sini, satu per satu adegan."></textarea>
       <div class="actions">
@@ -276,9 +273,6 @@
     // Image jobs are never resumed or polled automatically.
     loadDraft();
     async function resumeStoryboardJob(jobId) {
-      const button = $('generateStoryboard');
-      button.disabled = true;
-      button.textContent = 'Memeriksa storyboard...';
       $('storyboardStatus').textContent = 'Melanjutkan pemeriksaan storyboard yang masih diproses di server.';
       const deadline = Date.now() + 6 * 60 * 1000;
       try {
@@ -308,9 +302,6 @@
         $('storyboardStatus').textContent = 'Server masih memproses storyboard. Muat ulang halaman nanti untuk memeriksa hasilnya kembali.';
       } catch(error) {
         $('storyboardStatus').textContent = error.message || 'Gagal memeriksa storyboard.';
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Buat storyboard dengan AI';
       }
     }
     const activeStoryboardJob = safeStorage.getItem('whatif_active_storyboard_job');
@@ -449,7 +440,7 @@
       saveDraft();
       $('status').textContent = 'Edit narasi tersimpan di browser ini.';
     });
-    $('generateStoryboard').addEventListener('click', async () => {
+    async function startStoryboard(){
       const script = $('script').value.trim();
       if(!script){
         $('storyboardStatus').textContent = 'Narasi masih kosong.';
@@ -462,9 +453,10 @@
         $('approveScript').focus();
         return;
       }
-      const button = $('generateStoryboard');
-      button.disabled = true;
-      button.textContent = 'Mengirim permintaan...';
+      if (safeStorage.getItem('whatif_active_storyboard_job')) {
+        $('storyboardStatus').textContent = 'Storyboard masih diproses. Statusnya sedang diperiksa; jangan kirim permintaan baru.';
+        return;
+      }
       const jobId = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
         : 'sb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -492,7 +484,7 @@
           clearTimeout(startTimeout);
         }
         if(!startResponse.ok) throw new Error('Server tidak dapat menerima permintaan storyboard (HTTP ' + startResponse.status + ').');
-        button.textContent = 'Menunggu storyboard...';
+        $('storyboardStatus').textContent = 'Permintaan diterima. Menunggu hasil storyboard...';
         const deadline = Date.now() + 6 * 60 * 1000;
         let completed = false;
         while(Date.now() < deadline) {
@@ -528,11 +520,8 @@
           : error instanceof TypeError
             ? 'Tidak dapat terhubung ke server storyboard atau pemeriksa status. Periksa koneksi internet.'
             : (error.message || 'Terjadi kesalahan saat membuat storyboard.');
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Buat storyboard dengan AI';
       }
-    });
+    }
     $('storyboard').addEventListener('input', () => {
       storyboardApproved = false;
     });
@@ -646,18 +635,18 @@
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
       $('status').textContent = 'Narasi disetujui.';
-      // Keep an existing storyboard intact. Only start generation when no storyboard exists yet.
+      // An existing storyboard is retained; approval only generates when none exists.
       if ($('storyboard').value.trim()) {
         $('storyboardStatus').classList.remove('busy');
-        $('storyboardStatus').textContent = 'Storyboard yang sudah ada tetap digunakan. Untuk membuat versi baru, gunakan tombol “Buat storyboard dengan AI”.';
+        $('storyboardStatus').textContent = 'Storyboard sudah tersedia. Periksa dan setujui storyboard tersebut.';
         return;
       }
-      if ($('generateStoryboard').disabled) {
-        $('storyboardStatus').textContent = 'Storyboard sedang diproses. Status akan diperbarui di sini.';
+      if (safeStorage.getItem('whatif_active_storyboard_job')) {
+        $('storyboardStatus').textContent = 'Storyboard masih diproses. Statusnya akan diperbarui di sini.';
         return;
       }
       $('storyboardStatus').textContent = 'Narasi disetujui. Storyboard mulai dibuat otomatis.';
-      $('generateStoryboard').click();
+      startStoryboard();
     });
 
     $('generateVoiceOver').addEventListener('click', async () => {
