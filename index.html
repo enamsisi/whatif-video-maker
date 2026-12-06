@@ -637,22 +637,32 @@
       }
     }
     $('approveStoryboard').addEventListener('click', async () => {
-      const storyboardText = $('storyboard').value.trim();
-      if(!storyboardText){
-        setStoryboardStatus('Storyboard masih kosong. Buat storyboard terlebih dahulu.');
-        $('storyboard').focus();
-        return;
-      }
-      // Clicking this button is the explicit approval; do not rely on an in-memory
-      // narrative-approval flag that may be lost after a page reload.
-      saveDraft();
-      storyboardApproved = true;
       const button = $('approveStoryboard');
+      const status = $('storyboardStatus');
+      // Update the visible UI before storage or network work, then yield one frame
+      // so mobile browsers paint the progress state immediately.
       button.disabled = true;
-      button.textContent = 'Memulai pembuatan gambar...';
-      setImageStatus('Mengirim permintaan pembuatan gambar baru...');
+      button.textContent = 'Menyiapkan pembuatan gambar...';
+      status.textContent = 'Persetujuan diterima. Menyiapkan permintaan gambar...';
+      status.classList.add('busy');
+      $('imageStatus').textContent = 'Persetujuan diterima. Menyiapkan permintaan gambar...';
+      await new Promise(resolve => requestAnimationFrame(resolve));
       try {
+        const storyboardText = $('storyboard').value.trim();
+        if(!storyboardText){
+          setStoryboardStatus('Storyboard masih kosong. Buat storyboard terlebih dahulu.');
+          return;
+        }
+        // Clicking this button is the explicit approval; do not rely on an in-memory
+        // narrative-approval flag that may be lost after a page reload.
+        storyboardApproved = true;
+        saveDraft();
+        button.textContent = 'Mengirim permintaan gambar...';
+        setImageStatus('Mengirim permintaan pembuatan gambar baru...');
+        await new Promise(resolve => requestAnimationFrame(resolve));
         await startImageGeneration();
+      } catch(error) {
+        setImageStatus(error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan pembuatan gambar.');
       } finally {
         button.disabled = false;
         button.textContent = 'Setujui storyboard';
