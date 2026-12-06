@@ -709,7 +709,9 @@ function sha256Hex_(bytes) {
 }
 
 function hmacSha256_(value, key) {
-  return Utilities.computeHmacSha256Signature(value, key);
+  // Gunakan overload Byte[] + Byte[] agar tipe data konsisten di Apps Script.
+  const valueBytes = Utilities.newBlob(String(value)).getBytes();
+  return Utilities.computeHmacSha256Signature(valueBytes, key);
 }
 
 function bytesToHex_(bytes) {
