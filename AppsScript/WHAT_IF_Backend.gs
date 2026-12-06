@@ -541,8 +541,7 @@ function processImageJobStep_(jobId) {
     // Disimpan pada job cache dan hanya dikembalikan sebagai diagnostik saat gagal.
     job.lastPromptDiagnostic = {
       scene: scene.scene,
-      storyboard: String(scene.storyboard || "").slice(0, 5000),
-      prompt: String(prompt || "").slice(0, 5000),
+      prompt: String(prompt || "").slice(0, 3500),
       generatedAt: new Date().toISOString()
     };
     cache.put(cacheKey, JSON.stringify(job), 21600);
