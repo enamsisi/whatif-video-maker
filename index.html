@@ -698,7 +698,16 @@
       setImageStatus('Menyiapkan antrean gambar di Google Apps Script...');
       safeStorage.setItem('whatif_active_image_job', jobId);
       safeStorage.setItem('whatif_last_image_job', jobId);
+
+      // Start a clean image set for this story immediately.
+      // This prevents images from the previous story being used if the new job is still running or fails early.
+      safeStorage.setItem('whatif_last_images', '[]');
       $('sceneGallery').replaceChildren();
+      if (typeof assemblyState !== 'undefined') {
+        assemblyState.clips = [];
+        if (typeof renderMotionClipList === 'function') renderMotionClipList();
+      }
+      if (typeof refreshAssemblerStatus === 'function') refreshAssemblerStatus();
 
       try {
         iframe = document.createElement('iframe');
