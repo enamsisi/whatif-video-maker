@@ -676,6 +676,14 @@ function generateFluxImage_(prompt, sceneNumber) {
         detail = errorData.errors.map(function (item) { return item.message; }).join("; ");
       }
     } catch (_) {}
+    if (/output has been flagged|choose another prompt/i.test(detail)) {
+      throw new Error(
+        "Cloudflare menolak prompt gambar adegan " + sceneNumber +
+        " melalui pemeriksaan keamanan. Adegan lain tidak perlu diulang. " +
+        "Storyboard adegan ini perlu diperiksa dan ditulis ulang dengan penggambaran yang aman serta tidak grafis. " +
+        "Detail: " + detail
+      );
+    }
     throw new Error("Cloudflare FLUX gagal (HTTP " + status + "): " + detail);
   }
 
@@ -796,28 +804,26 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
     documentary: "Narasi dokumenter edukasi: tenang, berwibawa, jelas, stabil, dan informatif."
   };
   const delivery = voiceStyles[voiceStyle] || voiceStyles.energetic;
-  const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
+  // Gemini 3.8 Flash TTS mendukung GenerateContent, bukan Interactions API.
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
   const requestBody = {
-    model: "gemini-3.8-flash-tts",
-    input: [{
-      type: "user_input",
-      content: [{
-        type: "text",
+    contents: [{
+      role: "user",
+      parts: [{
         text: narration,
-        annotations: [{
-          type: "speech_metadata",
-          style: "Bacakan dalam Bahasa Indonesia. " + delivery +
+        speechMetadata: {
+          style: "Bahasa Indonesia. " + delivery +
             " Ucapkan semua kata dengan jelas dan alami. Jangan menambahkan kalimat, pembuka, penutup, atau komentar di luar naskah."
-        }]
+        }
       }]
     }],
-    response_format: {
-      type: "audio",
-      mime_type: "audio/wav",
-      sample_rate: 24000
-    },
-    generation_config: {
-      speech_config: [{ voice: "Charon" }]
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: {
+        voiceConfig: {
+          voice: "Charon"
+        }
+      }
     }
   };
 
@@ -839,11 +845,34 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
     throw new Error("Gemini TTS gagal (HTTP " + status + "): " + detail);
   }
 
-  const audioBase64 = result.output_audio && result.output_audio.data
-    ? result.output_audio.data
-    : "";
+  // GenerateContent mengembalikan audio di candidates[].content.parts[].inlineData.data.
+  let audioBase64 = "";
+  let finishReason = "";
+  const candidates = Array.isArray(result.candidates) ? result.candidates : [];
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i] || {};
+    if (candidate.finishReason) finishReason = candidate.finishReason;
+    const parts = candidate.content && Array.isArray(candidate.content.parts)
+      ? candidate.content.parts : [];
+    for (let j = 0; j < parts.length; j++) {
+      const inlineData = parts[j] && (parts[j].inlineData || parts[j].inline_data);
+      if (inlineData && inlineData.data) {
+        audioBase64 = inlineData.data;
+        break;
+      }
+    }
+    if (audioBase64) break;
+  }
   if (!audioBase64) {
-    throw new Error("Gemini menyelesaikan permintaan tetapi tidak mengembalikan data audio WAV.");
+    const textPart = candidates[0] && candidates[0].content &&
+      candidates[0].content.parts
+      ? candidates[0].content.parts.map(function (part) { return part.text || ""; }).join(" ").slice(0, 250)
+      : "";
+    throw new Error(
+      "Gemini tidak mengirim audio. finishReason=" + (finishReason || "tidak tersedia") +
+      (textPart ? ". Respons teks: " + textPart : "") +
+      ". Periksa model, kuota, dan format respons."
+    );
   }
 
   const audioBytes = Utilities.base64Decode(audioBase64);
