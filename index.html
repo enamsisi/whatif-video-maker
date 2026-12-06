@@ -637,19 +637,26 @@
       }
     }
     $('approveStoryboard').addEventListener('click', async () => {
-      if(!$('storyboard').value.trim()){
+      const storyboardText = $('storyboard').value.trim();
+      if(!storyboardText){
         setStoryboardStatus('Storyboard masih kosong. Buat storyboard terlebih dahulu.');
         $('storyboard').focus();
         return;
       }
-      if(!scriptApproved){
-        setStoryboardStatus('Setujui narasi terlebih dahulu.');
-        return;
-      }
+      // Clicking this button is the explicit approval; do not rely on an in-memory
+      // narrative-approval flag that may be lost after a page reload.
       saveDraft();
       storyboardApproved = true;
-      setStoryboardStatus('Storyboard disetujui. Pembuatan gambar baru untuk seluruh adegan dimulai otomatis.');
-      await startImageGeneration();
+      const button = $('approveStoryboard');
+      button.disabled = true;
+      button.textContent = 'Memulai pembuatan gambar...';
+      setImageStatus('Mengirim permintaan pembuatan gambar baru...');
+      try {
+        await startImageGeneration();
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Setujui storyboard';
+      }
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
