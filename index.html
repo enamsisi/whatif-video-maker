@@ -1141,28 +1141,44 @@
     }
     async function convertWebmToMp4(webmBlob){
       $('renderStatus').textContent='Video selesai dirakit. Menyiapkan konversi otomatis ke MP4...';
-      const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+      const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+      const { FFmpeg } = await import(packageBase+'/index.js');
       const { toBlobURL } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
       const ffmpeg = new FFmpeg();
       const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+      let classWorkerBlobURL='';
       ffmpeg.on('progress',({progress})=>{
         const percent=Math.max(0,Math.min(100,Math.round(progress*100)));
         $('renderStatus').textContent='Mengonversi WebM ke MP4... '+percent+'%';
         $('assemblyProgress').style.width=percent+'%';
       });
-      $('renderStatus').textContent='Mengunduh mesin konversi MP4 (pertama kali bisa agak lama)...';
-      await ffmpeg.load({
-        coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
-        wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
-      });
+      $('renderStatus').textContent='Menyiapkan worker konversi MP4...';
+      const workerResponse=await fetch(packageBase+'/worker.js',{mode:'cors'});
+      if(!workerResponse.ok)throw new Error('Worker FFmpeg gagal diunduh (HTTP '+workerResponse.status+').');
+      let workerSource=await workerResponse.text();
+      workerSource=workerSource.replaceAll('"./','"'+packageBase+'/').replaceAll("'./","'"+packageBase+"/");
+      classWorkerBlobURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+      try{
+        $('renderStatus').textContent='Mengunduh mesin konversi MP4 (pertama kali bisa agak lama)...';
+        await ffmpeg.load({
+          classWorkerURL:classWorkerBlobURL,
+          coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
+          wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
+        });
+      }finally{
+        if(classWorkerBlobURL)URL.revokeObjectURL(classWorkerBlobURL);
+      }
       $('renderStatus').textContent='Mengonversi video ke MP4. Jangan tutup halaman...';
-      await ffmpeg.writeFile('what-if-source.webm',new Uint8Array(await webmBlob.arrayBuffer()));
-      await ffmpeg.exec(['-i','what-if-source.webm','-c:v','libx264','-preset','ultrafast','-crf','27','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','what-if-video.mp4']);
-      const data=await ffmpeg.readFile('what-if-video.mp4');
-      await ffmpeg.deleteFile('what-if-source.webm');
-      await ffmpeg.deleteFile('what-if-video.mp4');
-      ffmpeg.terminate();
-      return new Blob([data.buffer],{type:'video/mp4'});
+      try{
+        await ffmpeg.writeFile('what-if-source.webm',new Uint8Array(await webmBlob.arrayBuffer()));
+        await ffmpeg.exec(['-i','what-if-source.webm','-c:v','libx264','-preset','ultrafast','-crf','27','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','what-if-video.mp4']);
+        const data=await ffmpeg.readFile('what-if-video.mp4');
+        await ffmpeg.deleteFile('what-if-source.webm');
+        await ffmpeg.deleteFile('what-if-video.mp4');
+        return new Blob([data.buffer],{type:'video/mp4'});
+      }finally{
+        ffmpeg.terminate();
+      }
     }
     $('assembleVideo').addEventListener('click',async()=>{
       if(assemblyState.running)return;
