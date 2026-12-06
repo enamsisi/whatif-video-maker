@@ -417,6 +417,8 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Profesi dan jabatan boleh ditampilkan secara langsung. Tunjukkan melalui orang, pakaian kerja, peralatan, kegiatan, dan tempat kerja yang relevan; jangan menghindari profesi hanya karena namanya.
 - Contoh: "CEO" dapat digambarkan sebagai seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" sebagai seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menjelaskan makna.
 - Pilih deskripsi yang mudah dipahami model gambar. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa penjelasan bentuk atau tindakan yang terlihat.
+- Anatomi manusia harus utuh dan wajar: setiap tangan melekat pada lengan dan tubuh yang terlihat atau jelas berada di luar bingkai secara alami; jangan pernah menggambar tangan, kaki, kepala, atau anggota tubuh yang terlepas/mengambang.
+- Jika manusia menjadi subjek, tampilkan tubuh dengan proporsi normal dan hubungan anggota tubuh yang masuk akal. Jangan mengganti manusia dengan tangan atau kaki saja kecuali narasi secara khusus membahas bagian tubuh tersebut.
 - Pilih penggambaran netral, informatif, dan tidak grafis untuk topik yang berpotensi sensitif. Jangan menambahkan detail sensitif yang tidak disebutkan narasi.
 - Objek dan situasi sehari-hari yang wajar (misalnya kendaraan, furnitur, makanan, tempat kerja, dan benda rumah tangga) tetap boleh digambarkan secara langsung; jangan menghindarinya hanya karena nama atau kategorinya.
 
@@ -428,7 +430,12 @@ PRINSIP UTAMA: GAMBAR HARUS MEMPERLIHATKAN APA YANG SEDANG DICERITAKAN:
 - Jangan menambahkan objek, peristiwa, karakter, atau akibat yang tidak didukung oleh narasi.
 - Jangan mengubah benda atau situasi biasa menjadi adegan berbahaya, mengancam, seksual, atau grafis.
 - Jika suatu gagasan sulit divisualisasikan dengan aman, pilih simbol atau diagram edukatif yang netral tanpa mengubah makna narasi.
-- Satu gambar boleh memuat beberapa elemen jika semuanya menjelaskan satu gagasan yang sama. Jangan memaksakan satu gambar untuk materi yang membutuhkan penjelasan visual berbeda.
+- Setiap gambar harus memiliki SATU fokus visual utama yang langsung terbaca dalam sekali lihat.
+- Jangan menumpuk banyak contoh berbeda dalam satu gambar hanya karena semuanya disebut dalam satu kalimat.
+- Jika narasi menyebut beberapa contoh berbeda (misalnya mobil sport, jabatan CEO, dan pizza), pisahkan menjadi gambar-gambar tersendiri jika masing-masing membutuhkan penggambaran berbeda.
+- Gabungkan beberapa objek hanya jika benar-benar berada dalam satu peristiwa atau hubungan yang sama dan mudah dipahami.
+- Jangan membuat kerumunan kecil seolah-olah mewakili jutaan orang; gunakan satu contoh yang jelas atau beberapa ilustrasi terpisah yang mewakili contoh dalam narasi.
+- Utamakan ketepatan makna dan keterbacaan daripada mengurangi jumlah gambar.
 
 ATURAN MEMBAGI NARASI MENJADI GAMBAR:
 - Baca dan pahami seluruh narasi dari awal sampai akhir sebelum menyusun gambar.
@@ -437,10 +444,13 @@ ATURAN MEMBAGI NARASI MENJADI GAMBAR:
 - Beberapa kalimat boleh digabung jika semuanya menjelaskan objek, proses, atau gagasan visual yang sama.
 - Pecah bagian panjang ketika terdapat beberapa fakta, tahapan proses, objek, atau akibat berbeda yang lebih jelas jika ditampilkan dalam gambar terpisah.
 - Durasi setiap gambar dihitung dari panjang bagian narasi yang diwakilinya dengan kecepatan baca voice-over Bahasa Indonesia yang wajar. Jangan membagi durasi rata secara otomatis.
-- MAKSIMAL DURASI SATU GAMBAR ADALAH 5 DETIK. Tidak boleh ada gambar berdurasi lebih dari 5 detik.
-- Jika bagian narasi membutuhkan lebih dari 5 detik untuk dibacakan, pecah menjadi beberapa gambar yang masing-masing menjelaskan bagian informasi secara berurutan.
-- Bagian pendek boleh memiliki durasi kurang dari 5 detik. Jangan memperpanjang gambar hanya untuk memenuhi batas maksimal.
-- Sebagai perkiraan awal, gunakan sekitar 2–3 kata per detik, lalu sesuaikan berdasarkan jeda dan kepadatan informasi. Pastikan seluruh kutipan narasi tercakup berurutan tanpa terlewat atau diulang.
+- Durasi normal setiap gambar sekitar 2–4 detik. Pilih gambar singkat yang tepat sasaran.
+- MAKSIMAL DURASI SATU GAMBAR ADALAH 4 DETIK.
+- Jika satu bagian narasi memuat beberapa contoh, kejadian, atau informasi visual yang berbeda, pisahkan menjadi gambar berbeda meskipun masih berada dalam satu kalimat.
+- Jangan memecah sampai satu kata atau potongan frasa kecil menjadi gambar tersendiri; satu gambar tetap harus menjelaskan satu gagasan utuh.
+- Bagian sangat singkat boleh berdurasi 1–2 detik. Jangan memperpanjang gambar hanya untuk memenuhi batas maksimal.
+- Hitung durasi berdasarkan panjang kutipan yang benar-benar diucapkan dan kepadatan informasinya. Gunakan sekitar 2–3 kata per detik sebagai perkiraan awal.
+- Pastikan seluruh kutipan narasi tercakup berurutan tanpa terlewat atau diulang.
 - Total durasi seluruh gambar harus mendekati durasi target ${duration} detik. Utamakan kecocokan dengan narasi dan batas maksimal 5 detik per gambar; jangan mengarang atau menghilangkan bagian narasi demi mengejar total.
 - Field NARASI harus berisi kutipan persis dari naskah sumber. Jika seluruh kutipan gambar disambungkan, hasilnya harus sama dengan narasi sumber dari awal sampai akhir.
 
@@ -454,8 +464,8 @@ FORMAT WAJIB SETIAP GAMBAR (PERTAHANKAN NAMA FIELD INI UNTUK KOMPATIBILITAS SIST
 ADEGAN 1 | DURASI: ... detik
 NARASI: kutipan persis dari naskah yang diwakili gambar ini
 GAGASAN_VISUAL: informasi utama yang harus dipahami penonton
-VISUAL: deskripsi lengkap ilustrasi 2D yang secara langsung memperlihatkan isi narasi, termasuk objek/proses, bentuk, detail penting, dan latar kertas tua
-KOMPOSISI: susunan ilustrasi pada halaman, posisi subjek, dan titik fokus
+VISUAL: deskripsi ilustrasi 2D yang spesifik dan konkret. Sebutkan satu subjek/fokus utama, tindakan atau keadaan yang terlihat, objek penting, dan detail yang membuat makna narasi mudah dikenali. Jangan gabungkan contoh berbeda yang seharusnya menjadi gambar terpisah.
+KOMPOSISI: satu titik fokus yang jelas; jelaskan posisi dan ukuran subjek agar terlihat utuh, proporsional, dan tidak saling bertumpuk
 KAMERA: none
 GERAKAN: none
 LINGKUNGAN: latar atau konteks yang relevan, tetap menyatu dengan tampilan halaman kertas tua
@@ -590,6 +600,15 @@ Gunakan bahasa sederhana, konkret, dan mudah dibayangkan. Terjemahkan istilah ab
 Profesi dan jabatan boleh digambarkan secara langsung melalui orang, pakaian kerja, peralatan, aktivitas, dan lingkungan kerja yang relevan. Jangan menghindari profesi hanya karena nama atau bidang pekerjaannya.
 Contoh: "CEO" menjadi seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" menjadi seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menyampaikan makna.
 Jelaskan apa yang terlihat, siapa atau apa subjeknya, tindakan atau posisinya, dan susunan objeknya. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa bentuk visual yang nyata.
+ATURAN KETEPATAN WAJIB:
+- Jangan menambah atau mengganti objek, tindakan, atau kondisi yang tidak ada di storyboard.
+- Jika storyboard menyebut orang, gambarkan orang utuh dengan anatomi wajar; jangan menghasilkan tangan atau kaki yang terlepas, mengambang, atau muncul sendirian.
+- Semua anggota tubuh harus tersambung secara anatomis. Jangan membuat tangan tanpa lengan/tubuh atau anggota tubuh tambahan.
+- Semua benda harus memiliki posisi dan penyangga yang masuk akal. Meja dan kursi harus utuh, stabil, dan tidak patah kecuali kerusakan disebutkan secara eksplisit.
+- Jangan menambahkan kerusakan, retakan, patahan, kecelakaan, atau benda rusak yang tidak disebutkan storyboard.
+- Jika beberapa benda diletakkan di atas meja, gambarkan semuanya berada di atas permukaan meja yang utuh dan rata, dengan kontak dan perspektif yang wajar.
+- Pastikan subjek utama terlihat utuh, tidak terpotong secara tidak sengaja, tidak melayang, dan tidak menyatu dengan objek lain.
+- Prioritaskan satu fokus visual yang jelas; jangan menyisipkan contoh lain yang seharusnya menjadi gambar terpisah.
 
 IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Ilustrasi 2D editorial edukatif, seperti halaman-halaman dari satu buku gambar/ensiklopedia lama yang sama.
@@ -599,6 +618,11 @@ IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Pertahankan gaya ilustrator, ketebalan garis, teknik pewarnaan, tekstur, pencahayaan, dan tampilan kertas yang sama pada setiap gambar.
 - Jika karakter atau objek yang sama muncul lagi, pertahankan desain dan ciri visualnya.
 - Satu ilustrasi utuh, bukan kolase, bukan panel, bukan sprite, bukan foto, bukan 3D.
+- ANATOMI WAJIB UTUH DAN MASUK AKAL: jangan tampilkan tangan, lengan, kaki, kepala, atau bagian tubuh manusia yang terlepas, mengambang, atau muncul tanpa tubuh yang wajar. Jika adegan menampilkan seseorang, gambarkan orang tersebut dengan tubuh dan anggota tubuh yang tersambung secara anatomis.
+- HUBUNGAN OBJEK WAJIB MASUK AKAL: benda harus ditopang oleh permukaan yang kokoh dan berada pada posisi yang wajar. Meja, kursi, rak, atau benda penyangga harus utuh, stabil, dan tidak patah/rusak kecuali kerusakan itu memang disebutkan dalam narasi.
+- JANGAN MENAMBAHKAN KERUSAKAN: tidak boleh ada kaki meja patah, benda retak, barang rusak, atau kecelakaan jika storyboard/narasi tidak menyebutkannya.
+- Jaga hubungan antarobjek tetap jelas: jika pizza dan kunci mobil diletakkan di atas meja, gambarkan keduanya berada di atas permukaan meja yang utuh dan rata; jangan membuatnya melayang, menyatu, atau tertanam pada benda lain.
+- Jangan memotong tubuh atau objek utama secara tidak sengaja. Pastikan subjek utama terlihat utuh dan tidak terpotong tepi gambar.
 - Komposisi portrait 9:16 jika format ${format} adalah 9:16; jika format lain, ikuti rasio ${format}.
 - Jangan tampilkan teks, huruf, angka, label, watermark, atau logo. Gantikan label dengan bentuk objek atau konteks visual yang mudah dikenali.
 - Pertahankan objek sehari-hari secara apa adanya. Jangan menambahkan unsur dramatis, berbahaya, seksual, atau grafis yang tidak diminta.
