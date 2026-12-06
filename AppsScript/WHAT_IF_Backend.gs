@@ -598,7 +598,11 @@ function generateFluxImage_(prompt, sceneNumber) {
     try {
       response = UrlFetchApp.fetch(url, {
         method: "post",
-        headers: { Authorization: "Bearer " + token },
+        headers: {
+          Authorization: "Bearer " + token,
+          // Minta hasil Workers AI dalam format JSON agar image Base64 terbaca konsisten.
+          Accept: "application/json"
+        },
         contentType: "multipart/form-data; boundary=" + boundary,
         payload: parts.join(""),
         muteHttpExceptions: true
@@ -653,8 +657,15 @@ function generateFluxImage_(prompt, sceneNumber) {
 
   if (!bytes || !bytes.length) {
     const headers = response.getHeaders();
+    const headerNames = Object.keys(headers || {});
     const contentType = headers["Content-Type"] || headers["content-type"] || "tidak diketahui";
-    throw new Error("FLUX memberi HTTP 200 tetapi data gambar kosong (Content-Type: " + contentType + ").");
+    const contentLength = headers["Content-Length"] || headers["content-length"] || "tidak diketahui";
+    throw new Error(
+      "FLUX memberi HTTP 200 tetapi data gambar kosong. Content-Type: " + contentType +
+      "; Content-Length: " + contentLength +
+      "; Header diterima: " + (headerNames.join(", ") || "tidak ada") +
+      "; Panjang teks respons: " + String(body || "").length
+    );
   }
   return Utilities.base64Encode(bytes);
 }
