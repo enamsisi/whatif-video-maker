@@ -494,68 +494,122 @@
         setStoryboardStatus(message);
       };
       const startedAt = Date.now();
+      const backendUrl = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
+      const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      let pollTimer = null;
+      let pollScript = null;
+      let settled = false;
+      let iframe = null;
+      let form = null;
+
+      const cleanup = () => {
+        if(pollTimer) clearTimeout(pollTimer);
+        if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+        const callbackName = window.__whatifStoryboardPollCallback;
+        if(callbackName){
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+          window.__whatifStoryboardPollCallback = null;
+        }
+        if(form && form.parentNode) form.parentNode.removeChild(form);
+        if(iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      };
+
       approveButton.disabled = true;
       approveButton.textContent = 'Membuat storyboard...';
       statusElement.classList.add('busy');
-      updateProgress('Tahap 1/5 — Persetujuan diterima. Menyiapkan data narasi dan pengaturan video...');
-      // Give the mobile browser a chance to paint the first progress message.
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      const backendUrl = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
-      const callbackName = '__whatifStoryboard_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-      let scriptTag;
-      let timeoutId;
-      let settled = false;
-
-      const cleanup = () => {
-        if(timeoutId) clearTimeout(timeoutId);
-        if(scriptTag && scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
-        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-      };
+      updateProgress('Tahap 1/5 — Persetujuan diterima. Menyiapkan pengiriman narasi...');
 
       try {
-        updateProgress('Tahap 2/5 — Mengirim permintaan ke Google Apps Script...');
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        updateProgress('Tahap 2/5 — Mengirim narasi melalui POST ke Google Apps Script...');
+
+        iframe = document.createElement('iframe');
+        iframe.name = 'whatifStoryboardFrame_' + jobId;
+        iframe.style.display = 'none';
+        document.body.appendChild(iframe);
+
+        form = document.createElement('form');
+        form.method = 'POST';
+        form.action = backendUrl;
+        form.target = iframe.name;
+        form.style.display = 'none';
+
+        const payload = {
+          type: 'storyboard',
+          jobId,
+          script,
+          duration: Number($('duration').value) || 60,
+          format: $('format').value || '9:16',
+          resolution: $('resolution').value || '1080x1920'
+        };
+        const payloadInput = document.createElement('input');
+        payloadInput.type = 'hidden';
+        payloadInput.name = 'payload';
+        payloadInput.value = JSON.stringify(payload);
+        form.appendChild(payloadInput);
+        document.body.appendChild(form);
+        form.submit();
+
+        updateProgress('Tahap 3/5 — Permintaan dikirim. Menunggu Apps Script dan Gemini memproses storyboard...');
+
         const result = await new Promise((resolve, reject) => {
-          window[callbackName] = (payload) => {
+          const startedWaiting = Date.now();
+          const poll = () => {
             if(settled) return;
-            updateProgress('Tahap 4/5 — Respons dari Google Apps Script diterima. Memeriksa hasil storyboard...');
-            settled = true;
-            cleanup();
-            if(!payload || payload.ok !== true || !payload.storyboard){
-              const detail = payload && payload.error ? payload.error : 'Backend tidak mengirim data storyboard.';
-              const where = payload && (payload.stage || payload.where) ? ' Lokasi yang dilaporkan server: ' + (payload.stage || payload.where) + '.' : '';
-              reject(new Error('Google Apps Script/Gemini mengembalikan error: ' + detail + where));
-            } else {
-              resolve(payload.storyboard);
-            }
+            const callbackName = '__whatifStoryboardPoll_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+            window.__whatifStoryboardPollCallback = callbackName;
+            window[callbackName] = (payload) => {
+              if(settled) return;
+              try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+              window.__whatifStoryboardPollCallback = null;
+              if(!payload || payload.ok !== true){
+                settled = true;
+                reject(new Error(payload && payload.error ? payload.error : 'Apps Script tidak menemukan pekerjaan storyboard.'));
+                return;
+              }
+              if(payload.status === 'completed' && payload.storyboard){
+                settled = true;
+                resolve(payload.storyboard);
+                return;
+              }
+              if(payload.status === 'failed'){
+                settled = true;
+                reject(new Error(payload.error || 'Gemini gagal membuat storyboard tanpa pesan kesalahan.'));
+                return;
+              }
+              const elapsed = Math.round((Date.now() - startedAt) / 1000);
+              updateProgress('Tahap 4/5 — Storyboard sedang diproses di Apps Script/Gemini (' + elapsed + ' detik)...');
+              pollTimer = setTimeout(poll, 3000);
+            };
+
+            pollScript = document.createElement('script');
+            pollScript.src = backendUrl + '?' + new URLSearchParams({
+              action: 'storyboardStatus',
+              jobId,
+              callback: callbackName
+            }).toString();
+            pollScript.onerror = () => {
+              if(settled) return;
+              if(Date.now() - startedWaiting > 30000){
+                settled = true;
+                reject(new Error('Gagal membaca status pekerjaan dari Google Apps Script selama 30 detik. Periksa URL deployment dan akses web app.'));
+                return;
+              }
+              pollTimer = setTimeout(poll, 3000);
+            };
+            pollScript.onload = () => {
+              if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+              pollScript = null;
+            };
+            document.head.appendChild(pollScript);
           };
 
-          const params = new URLSearchParams({
-            action: 'storyboard',
-            callback: callbackName,
-            script,
-            duration: String(Number($('duration').value) || 60),
-            format: $('format').value || '9:16',
-            resolution: $('resolution').value || '1080x1920'
-          });
-
-          scriptTag = document.createElement('script');
-          scriptTag.src = backendUrl + '?' + params.toString();
-          scriptTag.onerror = () => {
+          pollTimer = setTimeout(poll, 1000);
+          pollTimer = setTimeout(() => {
             if(settled) return;
             settled = true;
-            cleanup();
-            reject(new Error('Tahap pengiriman/pemuatan respons — browser gagal memuat skrip respons Google Apps Script. Permintaan mungkin sudah mencapai server, tetapi browser tidak menerima respons yang bisa dibaca. Periksa koneksi, URL deployment, dan izin akses web app.'));
-          };
-          scriptTag.onload = () => {
-            if(!settled) updateProgress('Tahap 3/5 — Skrip Google Apps Script berhasil dimuat. Menunggu hasil proses Gemini...');
-          };
-          timeoutId = setTimeout(() => {
-            if(settled) return;
-            settled = true;
-            cleanup();
-            reject(new Error('Tahap menunggu hasil — tidak ada callback hasil dari Google Apps Script selama 300 detik. Server mungkin masih bekerja, berhenti, atau gagal sebelum mengirim respons. Periksa Executions di Apps Script sebelum mencoba ulang agar tidak menjalankan proses ganda.'));
+            reject(new Error('Batas waktu 300 detik tercapai. Apps Script belum mengembalikan hasil. Periksa riwayat eksekusi sebelum mencoba lagi.'));
           }, 300000);
-          document.head.appendChild(scriptTag);
         });
 
         updateProgress('Tahap 5/5 — Storyboard diterima. Menyimpan hasil ke browser...');
