@@ -851,7 +851,7 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
 
   const objectKey = "whatif-audio/" + jobId + ".wav";
   uploadBytesToR2_(audioBytes, objectKey, "audio/wav");
-  const publicBase = getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\\/+$/, "");
+  const publicBase = getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/+$/, "");
   const encodedKey = objectKey.split("/").map(function (part) {
     return encodeURIComponent(part);
   }).join("/");
