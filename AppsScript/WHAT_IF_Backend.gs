@@ -411,7 +411,10 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Gambar harus berupa ilustrasi utuh dengan latar halaman yang menyatu. Bukan kolase panel, bukan kumpulan ikon terpisah, bukan sprite, dan bukan objek 3D.
 - Format ${format}; jika 9:16, susun ilustrasi secara portrait dan pastikan subjek utama tetap terlihat utuh.
 - Sudut pandang orang ketiga. Narator hanya berupa suara voice-over dan tidak boleh tampil sebagai karakter.
-- Jangan menampilkan teks, label, judul, watermark, logo, atau tulisan acak di dalam ilustrasi, kecuali informasi tertulis memang mutlak diperlukan untuk menjelaskan materi.
+- Jangan menampilkan teks, label, judul, watermark, logo, atau tulisan acak di dalam ilustrasi.
+- Jika narasi menyebut jabatan, profesi, merek generik, atau identitas melalui tulisan, gambarkan maknanya melalui bentuk objek, pakaian, atau konteks visual; jangan meminta model menulis label.
+- Pilih penggambaran netral, informatif, dan tidak grafis untuk topik yang berpotensi sensitif. Jangan menambahkan detail sensitif yang tidak disebutkan narasi.
+- Objek dan situasi sehari-hari yang wajar (misalnya kendaraan, furnitur, makanan, tempat kerja, dan benda rumah tangga) tetap boleh digambarkan secara langsung; jangan menghindarinya hanya karena nama atau kategorinya.
 
 PRINSIP UTAMA: GAMBAR HARUS MEMPERLIHATKAN APA YANG SEDANG DICERITAKAN:
 - Setiap gambar wajib menggambarkan objek, proses, hubungan sebab-akibat, tempat, atau dampak yang benar-benar disebutkan dalam bagian narasi terkait.
@@ -419,6 +422,8 @@ PRINSIP UTAMA: GAMBAR HARUS MEMPERLIHATKAN APA YANG SEDANG DICERITAKAN:
 - Pilih visual yang paling informatif dan konkret. Jika narasi menjelaskan proses di dalam tubuh, bumi, mesin, atau benda, gambarkan proses atau bagian dalamnya dengan cara ilustratif yang mudah dipahami.
 - Jika narasi menyebut angka, perbandingan, perubahan, atau akibat, visualisasikan informasi tersebut secara relevan tanpa mengarang data baru.
 - Jangan menambahkan objek, peristiwa, karakter, atau akibat yang tidak didukung oleh narasi.
+- Jangan mengubah benda atau situasi biasa menjadi adegan berbahaya, mengancam, seksual, atau grafis.
+- Jika suatu gagasan sulit divisualisasikan dengan aman, pilih simbol atau diagram edukatif yang netral tanpa mengubah makna narasi.
 - Satu gambar boleh memuat beberapa elemen jika semuanya menjelaskan satu gagasan yang sama. Jangan memaksakan satu gambar untuk materi yang membutuhkan penjelasan visual berbeda.
 
 ATURAN MEMBAGI NARASI MENJADI GAMBAR:
@@ -456,6 +461,8 @@ ATURAN KELUARAN:
 - Nomori gambar berurutan mulai dari ADEGAN 1. Label ADEGAN dipertahankan hanya agar sistem lama tetap kompatibel; maknanya adalah satu unit gambar ilustrasi, bukan adegan film.
 - Setiap gambar harus bisa dibuat secara mandiri dan tetap terlihat sebagai bagian dari buku ilustrasi yang sama.
 - Jangan membuat gerakan kamera, animasi, atau aksi yang tidak bisa ditampilkan oleh gambar statis.
+- Jangan menambahkan adegan kekerasan, luka, darah, ketelanjangan, aktivitas seksual, atau penderitaan jika tidak diperlukan untuk penjelasan edukatif; bila topik menyentuh hal sensitif, gunakan diagram netral dan tidak grafis.
+- Hindari tulisan pada objek. Sampaikan informasi melalui bentuk, warna, susunan, dan konteks visual.
 - Jangan mengubah urutan narasi. Jangan menambah, meringkas, mengulang, atau menghilangkan kutipan narasi.
 - Pastikan gambar benar-benar menjelaskan apa yang sedang dikatakan narator, bukan sekadar gambar dekoratif.
 `;
@@ -530,6 +537,15 @@ function processImageJobStep_(jobId) {
 
     const scene = job.scenes[job.nextIndex];
     const prompt = createImagePrompt_(scene, job.format);
+    // Simpan storyboard dan prompt aktual agar kegagalan FLUX bisa ditelusuri.
+    // Disimpan pada job cache dan hanya dikembalikan sebagai diagnostik saat gagal.
+    job.lastPromptDiagnostic = {
+      scene: scene.scene,
+      storyboard: String(scene.storyboard || "").slice(0, 5000),
+      prompt: String(prompt || "").slice(0, 5000),
+      generatedAt: new Date().toISOString()
+    };
+    cache.put(cacheKey, JSON.stringify(job), 21600);
     const imageBase64 = generateFluxImage_(prompt, scene.scene);
     const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".jpg";
     uploadImageToR2_(imageBase64, objectKey);
@@ -551,6 +567,7 @@ function processImageJobStep_(jobId) {
       job.status = "failed";
       job.error = error.message || "Pembuatan gambar gagal.";
       job.failedScene = job.scenes && job.scenes[job.nextIndex] ? job.scenes[job.nextIndex].scene : null;
+      job.failedPromptDiagnostic = job.lastPromptDiagnostic || null;
       cache.put(cacheKey, JSON.stringify(job), 21600);
       return imageJobPublic_(job);
     }
@@ -576,7 +593,9 @@ IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Jika karakter atau objek yang sama muncul lagi, pertahankan desain dan ciri visualnya.
 - Satu ilustrasi utuh, bukan kolase, bukan panel, bukan sprite, bukan foto, bukan 3D.
 - Komposisi portrait 9:16 jika format ${format} adalah 9:16; jika format lain, ikuti rasio ${format}.
-- Tidak ada teks, huruf, angka, label, watermark, atau logo.
+- Jangan tampilkan teks, huruf, angka, label, watermark, atau logo. Gantikan label dengan bentuk objek atau konteks visual yang mudah dikenali.
+- Pertahankan objek sehari-hari secara apa adanya. Jangan menambahkan unsur dramatis, berbahaya, seksual, atau grafis yang tidak diminta.
+- Untuk materi sensitif, pilih ilustrasi edukatif yang netral, sederhana, dan tidak grafis.
 - Tidak ada gerakan, blur gerak, kamera, zoom, atau pan. Ini satu gambar statis.
 - Narator adalah voice-over dan tidak boleh tampil sebagai karakter.
 
@@ -966,7 +985,8 @@ function imageJobPublic_(job) {
     completed: job.nextIndex || 0,
     images: job.images || [],
     error: job.error || "",
-    failedScene: job.failedScene || null
+    failedScene: job.failedScene || null,
+    promptDiagnostic: job.status === "failed" ? (job.failedPromptDiagnostic || null) : null
   };
 }
 
