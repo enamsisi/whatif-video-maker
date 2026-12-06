@@ -156,17 +156,17 @@
     </section>
 
     <section class="panel">
-      <h2>07 — Gambar adegan pendukung</h2>
-      <div class="notice">Buat gambar berdasarkan storyboard yang sudah kamu setujui. Hasilnya akan ditampilkan di sini agar bisa diperiksa dan diunduh satu per satu.</div>
+      <h2>07 — Gambar setiap adegan</h2>
+      <div class="notice">Buat satu gambar ilustrasi lengkap untuk setiap adegan storyboard yang sudah kamu setujui. Gambar akan menjadi bahan untuk tahap animasi.</div>
       <div class="actions"><button id="generateImages" type="button">Buat gambar pendukung</button></div>
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
-      <p class="hint">Gambar ini digunakan untuk adegan yang tidak memerlukan klip AI bergerak.</p>
+      <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
     </section>
 
     <section class="panel">
       <h2>08 — Video akhir</h2>
-      <div class="notice">Gambar latar dan subjek 2D dibuat terpisah agar subjek bisa dianimasikan mengikuti aksi storyboard. Setelah gambar dan voice-over tersedia, buka studio animasi 2D untuk melihat gerakan subjek dan merekam hasilnya.</div>
+      <div class="notice">Setiap adegan menggunakan satu gambar ilustrasi lengkap dari storyboard. Tahap berikutnya menggerakkan gambar sesuai aksi adegan, lalu menggabungkan seluruh klip dengan voice-over menjadi satu video.</div>
       <div class="actions"><a href="./storyboard-2d-animation.html" target="_blank" rel="noopener" style="display:inline-block;padding:10px 14px;border-radius:9px;background:#ff9d42;color:#24180e;font-weight:800;text-decoration:none">Buka Studio Animasi 2D</a></div>
       <div class="status" id="assemblyReadiness">Memeriksa gambar dan voice-over...</div>
       <label for="motionClipFiles">Klip gerak dari Google Flow (opsional)</label>
@@ -252,51 +252,35 @@
       gallery.replaceChildren();
       images.forEach((scene, index) => {
         const sceneNumber = scene.scene || index + 1;
+        const url = scene.public_url || scene.background_url;
         const card = document.createElement('article');
         card.className = 'scene-card';
         const title = document.createElement('strong');
         title.textContent = 'Adegan ' + sceneNumber;
-        const previews = document.createElement('div');
-        previews.className = 'scene-previews';
-
-        const addPreview = (label, url) => {
-          const preview = document.createElement('div');
-          preview.className = 'scene-preview';
-          const heading = document.createElement('span');
-          heading.className = 'scene-preview-label';
-          heading.textContent = label;
-          preview.appendChild(heading);
-
-          if (!url) {
-            const missing = document.createElement('p');
-            missing.className = 'hint';
-            missing.textContent = 'Belum tersedia pada hasil gambar ini.';
-            preview.appendChild(missing);
-          } else {
-            const img = document.createElement('img');
-            img.src = url;
-            img.alt = label + ' adegan ' + sceneNumber;
-            img.loading = 'lazy';
-            img.onerror = () => {
-              img.style.display = 'none';
-              const error = document.createElement('p');
-              error.className = 'hint';
-              error.textContent = 'Preview tidak dapat dimuat. Periksa URL publik R2.';
-              preview.insertBefore(error, link);
-            };
-            const link = document.createElement('a');
-            link.href = url;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.textContent = 'Buka / unduh';
-            preview.append(img, link);
-          }
-          previews.appendChild(preview);
-        };
-
-        addPreview('Background', scene.background_url || scene.public_url);
-        addPreview('Subject', scene.subject_url);
-        card.append(title, previews);
+        if (url) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'Ilustrasi lengkap adegan ' + sceneNumber;
+          img.loading = 'lazy';
+          img.onerror = () => {
+            img.style.display = 'none';
+            const error = document.createElement('p');
+            error.className = 'hint';
+            error.textContent = 'Preview tidak dapat dimuat. Periksa URL publik R2.';
+            card.appendChild(error);
+          };
+          const link = document.createElement('a');
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.textContent = 'Buka / unduh gambar';
+          card.append(title, img, link);
+        } else {
+          const missing = document.createElement('p');
+          missing.className = 'hint';
+          missing.textContent = 'Gambar belum tersedia untuk adegan ini.';
+          card.append(title, missing);
+        }
         gallery.appendChild(card);
       });
     }
