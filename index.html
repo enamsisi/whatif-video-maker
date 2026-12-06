@@ -266,44 +266,7 @@
         gallery.appendChild(card);
       });
     }
-    async function resumeImageJob(jobId) {
-      const button = $('generateImages');
-      button.disabled = true;
-      button.textContent = 'Memeriksa hasil...';
-      $('imageStatus').textContent = 'Melanjutkan pemeriksaan proses gambar yang sebelumnya berjalan.';
-      try {
-        const deadline = Date.now() + 10 * 60 * 1000;
-        let completed = false;
-        while(Date.now() < deadline) {
-          const statusResponse = await fetch(IMAGE_STATUS_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({job_id: jobId})
-          });
-          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal dengan kode ' + statusResponse.status + '.');
-          const statusResult = await statusResponse.json();
-          if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
-            renderSceneImages(statusResult.images);
-            $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
-            localStorage.setItem('whatif_last_image_job', jobId);
-            localStorage.removeItem('whatif_active_image_job');
-            completed = true;
-            break;
-          }
-          if(statusResult.status === 'failed' || statusResult.status === 'error') {
-            throw new Error(statusResult.message || 'Proses pembuatan gambar gagal.');
-          }
-          $('imageStatus').textContent = 'Masih membuat gambar... Status: ' + (statusResult.status || 'menunggu') + '.';
-          await new Promise(resolve => setTimeout(resolve, 4000));
-        }
-        if(!completed) $('imageStatus').textContent = 'Proses masih berjalan. Muat ulang halaman ini untuk memeriksa kembali.';
-      } catch(error) {
-        $('imageStatus').textContent = error.message || 'Gagal memeriksa status gambar.';
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Buat gambar semua adegan';
-      }
-    }
+    // Image jobs are never resumed or polled automatically.
     loadDraft();
     async function resumeStoryboardJob(jobId) {
       const button = $('generateStoryboard');
@@ -643,7 +606,7 @@
           if(statusResult.status === 'error' || statusResult.status === 'failed') {
             throw new Error(statusResult.message || 'Proses pembuatan gambar gagal.');
           }
-          $('imageStatus').textContent = 'Masih membuat gambar... Status: ' + (statusResult.status || 'menunggu') + '.';
+          $('imageStatus').textContent = 'Gambar sedang diproses setelah permintaan dibuat.';
         }
         if(!completed) {
           $('imageStatus').textContent = 'Proses belum selesai dalam 10 menit. Gambar mungkin masih diproses; kamu bisa memeriksa kembali nanti.';
