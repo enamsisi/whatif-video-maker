@@ -568,8 +568,9 @@
       $('storyboardStatus').classList.toggle('busy', running);
       safeStorage.setItem('whatif_image_status', message);
     }
-    async function startImageGeneration(){
-      const storyboard = $('storyboard').value.trim();
+    async function startImageGeneration(storyboardSnapshot){
+      // Use the exact storyboard captured when the user clicked approve; never reread a stale or later-edited draft.
+      const storyboard = String(storyboardSnapshot || '').trim();
       if(!storyboard){
         setImageStatus('Storyboard masih kosong.');
         $('storyboard').focus();
@@ -644,9 +645,11 @@
       status.textContent = 'Persetujuan diterima. Menyiapkan permintaan gambar...';
       status.classList.add('busy');
       $('imageStatus').textContent = 'Persetujuan diterima. Menyiapkan permintaan gambar...';
+      // Freeze the exact visible text synchronously at approval time, before any await/yield.
+      const approvedStoryboardSnapshot = $('storyboard').value.trim();
       await new Promise(resolve => requestAnimationFrame(resolve));
       try {
-        const storyboardText = $('storyboard').value.trim();
+        const storyboardText = approvedStoryboardSnapshot;
         if(!storyboardText){
           setStoryboardStatus('Storyboard masih kosong. Buat storyboard terlebih dahulu.');
           return;
@@ -658,7 +661,7 @@
         button.textContent = 'Mengirim permintaan gambar...';
         setImageStatus('Mengirim permintaan pembuatan gambar baru...');
         await new Promise(resolve => requestAnimationFrame(resolve));
-        await startImageGeneration();
+        await startImageGeneration(approvedStoryboardSnapshot);
       } catch(error) {
         setImageStatus(error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan pembuatan gambar.');
       } finally {
