@@ -54,7 +54,7 @@
   <main>
     <div class="eyebrow">EDUKASI • EKSPERIMEN PIKIRAN</div>
     <h1>WHAT IF<span>?</span></h1>
-    <p class="intro">Masukkan satu pertanyaan. WHAT IF? akan dirancang untuk mengubahnya menjadi video edukasi dengan narasi yang bisa kamu periksa dan edit sebelum produksi dimulai.</p>
+    <p class="intro">Masukkan satu pertanyaan. WHAT IF? mengubahnya menjadi storyboard, gambar per adegan, animasi, lalu satu video lengkap dengan narasi.</p>
 
     <section class="panel">
       <h2>01 — Ide video</h2>
@@ -129,7 +129,7 @@
         
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
-      <p class="hint">Setelah storyboard disetujui, tahap berikutnya adalah membuat beberapa klip gerak AI untuk adegan terpenting dan gambar diam untuk adegan lainnya.</p>
+      <p class="hint">Setelah storyboard disetujui, sistem membuat satu gambar utuh untuk setiap adegan. Gambar tersebut menjadi sumber animasi.</p>
     </section>
 
     <section class="panel">
@@ -144,19 +144,7 @@
     </section>
 
     <section class="panel">
-      <h2>06 — Klip gerak AI (Google Flow)</h2>
-      <div class="notice">Agar hemat kredit, AI hanya membuat gerakan pada adegan paling penting. Target awal 3–4 klip pendek; adegan lain memakai ilustrasi dengan gerakan kamera saat dirangkai.</div>
-      <div class="actions">
-        <button id="prepareMotionPrompts" type="button">Siapkan prompt klip gerak</button>
-        <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener" style="align-self:center;color:#ffc18b">Buka Google Flow ↗</a>
-      </div>
-      <div class="status" id="motionStatus" role="status" aria-live="polite">Setujui storyboard, lalu siapkan prompt gerakan.</div>
-      <div id="motionPromptGallery"></div>
-      <p class="hint">Akun gratis Google Flow mendapat 50 kredit harian. Untuk Veo 3.1 Lite, klip 4–8 detik menggunakan 10 kredit. Sisakan kredit untuk percobaan ulang. Pembuatan klip dilakukan di Google Flow, bukan otomatis dari website ini.</p>
-    </section>
-
-    <section class="panel">
-      <h2>07 — Gambar setiap adegan</h2>
+      <h2>06 — Gambar setiap adegan</h2>
       <div class="notice">Buat satu gambar ilustrasi lengkap untuk setiap adegan storyboard yang sudah kamu setujui. Gambar akan menjadi bahan untuk tahap animasi.</div>
       <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
@@ -165,14 +153,19 @@
     </section>
 
     <section class="panel">
+      <h2>07 — Animasi gambar</h2>
+      <div class="notice">Setiap gambar storyboard akan digerakkan mengikuti aksi pada adegannya. Setelah seluruh klip animasi siap, sistem menggabungkannya dengan voice-over menjadi satu video.</div>
+      <div class="status" id="animationStatus" role="status" aria-live="polite">Menunggu gambar seluruh adegan selesai dibuat.</div>
+    </section>
+
+    <section class="panel">
       <h2>08 — Video akhir</h2>
       <div class="notice">Setiap adegan menggunakan satu gambar ilustrasi lengkap dari storyboard. Tahap berikutnya menggerakkan gambar sesuai aksi adegan, lalu menggabungkan seluruh klip dengan voice-over menjadi satu video.</div>
       <p class="hint">Tahap animasi akan menggunakan gambar lengkap per adegan sebagai sumber. Setelah animasi tersedia, semua klip akan digabungkan dengan voice-over menjadi satu video.</p>
       <div class="status" id="assemblyReadiness">Memeriksa gambar dan voice-over...</div>
-      <label for="motionClipFiles">Klip gerak dari Google Flow (opsional)</label>
-      <input id="motionClipFiles" type="file" accept="video/*" multiple>
-      <p class="hint">Nama file sebaiknya mencantumkan nomor adegan, misalnya adegan-3.mp4. Klip tanpa nomor dipasangkan sesuai urutan adegan VIDEO_AI.</p>
-      <div id="motionClipList" class="status">Belum ada klip gerak tambahan.</div>
+      <div class="status">Video akhir akan dirakit dari klip animasi setiap adegan dan voice-over secara otomatis. Tidak perlu mengunggah klip satu per satu.</div>
+      <div id="motionClipFiles" hidden></div>
+      <div id="motionClipList" hidden></div>
       <div class="actions"><button id="assembleVideo" type="button" disabled>Rakit video otomatis</button></div>
       <div class="status" id="renderStatus" role="status" aria-live="polite">Gambar dan voice-over akan terhubung otomatis setelah selesai dibuat.</div>
       <div style="height:8px;background:#202b3a;border-radius:8px;overflow:hidden;margin-top:10px"><div id="assemblyProgress" style="height:100%;width:0;background:#ffb477"></div></div>
@@ -181,17 +174,6 @@
       <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
-    <section class="panel">
-      <h2>Alur produksi</h2>
-      <div class="steps" aria-label="Tahapan pembuatan video">
-        <div class="step active"><b>01</b>Narasi</div>
-        <div class="step"><b>02</b>Storyboard</div>
-        <div class="step"><b>03</b>Klip gerak AI</div>
-        <div class="step"><b>04</b>Gambar pendukung</div>
-        <div class="step"><b>05</b>Voice-over</div>
-        <div class="step"><b>06</b>Video akhir</div>
-      </div>
-    </section>
     <footer>WHAT IF? Video Maker • Prototipe antarmuka. Draf disimpan di browser perangkat ini.</footer>
   </main>
   <script>
