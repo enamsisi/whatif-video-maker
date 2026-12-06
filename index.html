@@ -182,7 +182,7 @@
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
-    const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
+    const IDEAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj';
     const STORYBOARD_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
     const IMAGES_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mQxMJTOZlmN8WltC9H5B1';
@@ -356,7 +356,7 @@
       try {
         const response = await fetch(IDEAS_WEBHOOK_URL, {
           method: 'POST',
-          headers: {'Content-Type':'application/json'},
+          headers: {'Content-Type':'text/plain;charset=utf-8'},
           body: JSON.stringify({preference: ''}),
           signal: controller.signal
         });
