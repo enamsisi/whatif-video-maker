@@ -560,6 +560,10 @@
     });
     function setImageStatus(message){
       $('imageStatus').textContent = message;
+      // Keep the approval-area status in sync so the user can see image generation progress.
+      setStoryboardStatus(message);
+      const running = /mengirim permintaan pembuatan gambar|proses gambar berjalan|gambar sedang diproses/i.test(message);
+      $('storyboardStatus').classList.toggle('busy', running);
       safeStorage.setItem('whatif_image_status', message);
     }
     async function startImageGeneration(){
