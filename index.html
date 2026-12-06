@@ -133,7 +133,16 @@
     </section>
 
     <section class="panel">
-      <h2>05 — Voice-over narasi</h2>
+      <h2>05 — Gambar setiap adegan</h2>
+      <div class="notice">Buat satu gambar ilustrasi lengkap untuk setiap adegan storyboard yang sudah kamu setujui. Gambar akan menjadi bahan untuk tahap animasi.</div>
+      <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
+      <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
+      <div id="sceneGallery" class="scene-gallery"></div>
+      <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
+    </section>
+
+    <section class="panel">
+      <h2>06 — Voice-over narasi</h2>
       <div class="notice">Setelah narasi disetujui, buat suara berbahasa Indonesia. Audio akan disimpan di Cloudflare R2 dan bisa diputar di sini.</div>
       <div class="actions">
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
@@ -144,18 +153,9 @@
     </section>
 
     <section class="panel">
-      <h2>06 — Gambar setiap adegan</h2>
-      <div class="notice">Buat satu gambar ilustrasi lengkap untuk setiap adegan storyboard yang sudah kamu setujui. Gambar akan menjadi bahan untuk tahap animasi.</div>
-      <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
-      <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
-      <div id="sceneGallery" class="scene-gallery"></div>
-      <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
-    </section>
-
-    <section class="panel">
-      <h2>07 — Animasi gambar</h2>
-      <div class="notice">Setiap gambar storyboard akan digerakkan mengikuti aksi pada adegannya. Setelah seluruh klip animasi siap, sistem menggabungkannya dengan voice-over menjadi satu video.</div>
-      <div class="status" id="animationStatus" role="status" aria-live="polite">Menunggu gambar seluruh adegan selesai dibuat.</div>
+      <h2>07 — Animasi berdasarkan VO</h2>
+      <div class="notice">Setelah gambar seluruh adegan dan voice-over siap, setiap gambar dianimasikan mengikuti isi narasi, durasi, dan timing VO pada adegan tersebut. Pergantian gerakan mengikuti alur suara, bukan dibuat terpisah.</div>
+      <div class="status" id="animationStatus" role="status" aria-live="polite">Menunggu gambar dan voice-over seluruh adegan selesai dibuat.</div>
     </section>
 
     <section class="panel">
