@@ -559,11 +559,15 @@
       }
       const button = $('generateImages');
       const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
-      localStorage.setItem('whatif_active_image_job', jobId);
-      localStorage.setItem('whatif_last_image_job', jobId);
       button.disabled = true;
       button.textContent = 'Mengirim permintaan...';
-      $('imageStatus').textContent = 'Permintaan diterima. Gambar akan dibuat di latar belakang dan disimpan ke R2.';
+      $('imageStatus').textContent = 'Mengirim permintaan pembuatan gambar...';
+      try {
+        localStorage.setItem('whatif_active_image_job', jobId);
+        localStorage.setItem('whatif_last_image_job', jobId);
+      } catch (storageError) {
+        console.warn('Penyimpanan status lokal tidak tersedia:', storageError);
+      }
       $('sceneGallery').replaceChildren();
       try {
         const startResponse = await fetch(IMAGES_WEBHOOK_URL, {
