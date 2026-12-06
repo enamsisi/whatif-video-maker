@@ -389,105 +389,89 @@ function generateStoryboard(script, duration, format, resolution) {
   const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
 
-  const prompt = `
-Buat RANGKAIAN ILUSTRASI untuk video edukasi WHAT IF? berdasarkan narasi lengkap di bawah. Tugasmu adalah mengubah setiap bagian informasi yang diceritakan menjadi gambar ilustrasi yang secara langsung memperlihatkan isi penjelasan tersebut. Ini BUKAN storyboard film dan BUKAN daftar adegan dramatis.
+  const prompt = \`
+TUGAS:
+Ubah narasi lengkap berikut menjadi rangkaian UNIT VISUAL untuk video edukasi WHAT IF. Storyboard adalah instruksi untuk membuat gambar, BUKAN naskah narasi dan BUKAN daftar adegan film. Fokus hanya pada apa yang harus terlihat di setiap gambar, bagaimana susunannya, dan berapa lama gambar ditampilkan.
 
-NARASI LENGKAP:
-${script}
+NARASI SUMBER (HANYA UNTUK MEMAHAMI ISI, URUTAN, DAN DURASI):
+\${script}
 
-DURASI TARGET VIDEO: ${duration} detik
-FORMAT: ${format}
-RESOLUSI: ${resolution}
+DURASI TARGET VIDEO: \${duration} detik
+FORMAT: \${format}
+RESOLUSI: \${resolution}
 
-IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
-- Semua gambar harus terlihat seperti halaman-halaman dari SATU BUKU ILUSTRASI EDUKATIF yang sama.
-- Latar utama selalu berupa kertas tua/vintage paper: krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut dan tidak mengganggu keterbacaan. Nuansa seperti sedang melihat ilustrasi di dalam buku gambar lama.
-- Pertahankan tampilan halaman kertas yang sama pada seluruh gambar. Jangan berganti menjadi latar putih polos, latar foto, latar sinematik, atau latar digital modern.
-- Ilustrasi 2D editorial edukatif dengan gambar tangan yang rapi: outline bersih dan konsisten, bentuk proporsional, pewarnaan halus, detail cukup, dan bayangan 2D lembut.
-- Buat gambar terasa HIDUP, ekspresif, dan bercerita. Hindari ikon datar, pose kaku, dan ilustrasi katalog.
-- Gunakan bahasa tubuh yang kuat dan alami: arah pandangan jelas, postur tubuh bervariasi, tangan melakukan tindakan yang relevan, serta ekspresi wajah yang mudah dibaca.
-- Buat momen narasi terasa dramatis melalui pilihan momen, sudut pandang ilustratif, komposisi dinamis, perbedaan skala, foreground-tengah-latar, dan interaksi subjek dengan objek. Jangan selalu menempatkan tokoh berdiri menghadap penonton.
-- Gunakan pencahayaan ilustratif yang lebih hidup: cahaya utama terarah, highlight hangat, bayangan 2D yang kaya, kontras terang-gelap terkontrol, serta aksen warna yang menuntun mata ke fokus utama.
-- Pertahankan latar kertas tua krem kekuningan sebagai halaman buku. Kertas boleh tenang dan sederhana, tetapi subjek, pakaian, makanan, kendaraan, dan objek penting harus memiliki warna yang lebih kaya, jelas, dan berani agar menonjol dari latar.
-- Dramatisasi harus memperkuat kejadian yang benar-benar disebut narasi, bukan mengarang kejadian baru. Jangan menambahkan ledakan, efek ajaib, kerusakan, bahaya, atau emosi berlebihan yang tidak didukung cerita.
-- Hindari pose kaku menghadap kamera, senyum generik, dan susunan objek seperti katalog. Perlihatkan hubungan dan reaksi antar-subjek bila memang ada dalam narasi.
-- Gunakan palet warna terbatas yang harmonis dan sedikit hangat agar cocok dengan kertas tua. Warna objek tetap jelas dan mudah dibedakan; jangan membuat semua objek cokelat atau kusam.
-- Jaga ketebalan garis, teknik pewarnaan, tingkat detail, tekstur, pencahayaan, dan nuansa warna tetap sama dari gambar pertama sampai terakhir.
-- Hasil harus terasa seperti ilustrasi dalam ensiklopedia atau buku pengetahuan bergambar yang dibuat oleh satu ilustrator, bukan kumpulan gambar dari sumber atau gaya berbeda.
-- Jika karakter, makhluk, benda, atau lokasi yang sama muncul lagi, pertahankan ciri visual dan desainnya. Sebutkan kembali ciri pentingnya secara konsisten pada deskripsi gambar berikutnya.
-- Gambar harus berupa ilustrasi utuh dengan latar halaman yang menyatu. Bukan kolase panel, bukan kumpulan ikon terpisah, bukan sprite, dan bukan objek 3D.
-- Format ${format}; jika 9:16, susun ilustrasi secara portrait dan pastikan subjek utama tetap terlihat utuh.
-- Sudut pandang orang ketiga. Narator hanya berupa suara voice-over dan tidak boleh tampil sebagai karakter.
-- Teks di dalam ilustrasi BOLEH dan harus digunakan jika memang merupakan bagian nyata dari objek atau diperlukan agar objek/konteks mudah dikenali. Contoh: angka dan tanggal pada kalender, papan bertuliskan "WARUNG" pada warung, tulisan pada rambu, nama tempat yang disebut narasi, atau label sederhana pada benda.
-- Jika narasi memberikan kata atau nama yang harus tertulis, gunakan ejaan persis seperti sumber. Jika tulisan tidak disebutkan tetapi penting untuk mengenali objek, gunakan kata Indonesia yang sangat singkat dan umum, misalnya "WARUNG".
-- Jangan memenuhi gambar dengan tulisan. Hindari paragraf, teks kecil yang tidak terbaca, huruf acak, watermark, tanda tangan, dan logo/merek yang tidak diminta. Bila tulisan tidak membantu pemahaman, jangan tambahkan.
-- Gunakan bahasa visual yang sederhana dan sehari-hari. Ubah istilah abstrak, singkatan, jabatan, atau ungkapan menjadi gambaran yang bisa langsung dilihat.
-- Profesi dan jabatan boleh ditampilkan secara langsung. Tunjukkan melalui orang, pakaian kerja, peralatan, kegiatan, dan tempat kerja yang relevan; jangan menghindari profesi hanya karena namanya.
-- Contoh: "CEO" dapat digambarkan sebagai seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" sebagai seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menjelaskan makna.
-- Pilih deskripsi yang mudah dipahami model gambar. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa penjelasan bentuk atau tindakan yang terlihat.
-- Anatomi manusia harus utuh dan wajar: setiap tangan melekat pada lengan dan tubuh yang terlihat atau jelas berada di luar bingkai secara alami; jangan pernah menggambar tangan, kaki, kepala, atau anggota tubuh yang terlepas/mengambang.
-- Jika manusia menjadi subjek, tampilkan tubuh dengan proporsi normal dan hubungan anggota tubuh yang masuk akal. Jangan mengganti manusia dengan tangan atau kaki saja kecuali narasi secara khusus membahas bagian tubuh tersebut.
-- Pilih penggambaran netral, informatif, dan tidak grafis untuk topik yang berpotensi sensitif. Jangan menambahkan detail sensitif yang tidak disebutkan narasi.
-- Objek dan situasi sehari-hari yang wajar (misalnya kendaraan, furnitur, makanan, tempat kerja, dan benda rumah tangga) tetap boleh digambarkan secara langsung; jangan menghindarinya hanya karena nama atau kategorinya.
+PRINSIP PEMBAGIAN VISUAL:
+- Baca dan pahami seluruh narasi terlebih dahulu.
+- Pecah narasi berdasarkan informasi yang benar-benar perlu dilihat penonton, bukan berdasarkan jumlah kalimat, paragraf, atau target jumlah gambar.
+- Satu kalimat boleh menghasilkan satu, beberapa, atau banyak gambar jika memuat beberapa objek, contoh, fakta, proses, tahapan, atau akibat yang berbeda.
+- Beberapa kalimat boleh digabung menjadi satu gambar jika semuanya menjelaskan satu gagasan atau proses visual yang sama.
+- Pisahkan contoh berbeda jika masing-masing lebih jelas bila ditampilkan sendiri. Jangan menjejalkan banyak contoh ke satu gambar.
+- Setiap gambar harus punya satu fokus visual utama dan menjelaskan informasi yang spesifik. Jangan membuat gambar pengisi, dekoratif, atau sekadar orang sedang berpikir jika tidak membantu penjelasan.
+- Jangan memaksakan jumlah gambar per menit atau per 30 detik. Akurasi, kejelasan, dan kebutuhan visual menentukan jumlah gambar.
+- Jangan menambahkan fakta, angka, objek, peristiwa, karakter, atau akibat yang tidak didukung narasi.
+- Pastikan seluruh gagasan penting dalam narasi terwakili secara berurutan. Jangan mengubah makna atau urutan penjelasan.
 
-PRINSIP UTAMA: GAMBAR HARUS MEMPERLIHATKAN APA YANG SEDANG DICERITAKAN:
-- Setiap gambar wajib menggambarkan objek, proses, hubungan sebab-akibat, tempat, atau dampak yang benar-benar disebutkan dalam bagian narasi terkait.
-- Jangan hanya menggambarkan suasana umum, orang yang sedang berpikir, orang yang sedang berbicara, atau pemandangan dekoratif jika itu tidak menjelaskan isi narasi.
-- Pilih visual yang paling informatif dan konkret. Jika narasi menjelaskan proses di dalam tubuh, bumi, mesin, atau benda, gambarkan proses atau bagian dalamnya dengan cara ilustratif yang mudah dipahami.
-- Jika narasi menyebut angka, perbandingan, perubahan, atau akibat, visualisasikan informasi tersebut secara relevan tanpa mengarang data baru.
-- Jangan menambahkan objek, peristiwa, karakter, atau akibat yang tidak didukung oleh narasi.
-- Jangan mengubah benda atau situasi biasa menjadi adegan berbahaya, mengancam, seksual, atau grafis.
-- Jika suatu gagasan sulit divisualisasikan dengan aman, pilih simbol atau diagram edukatif yang netral tanpa mengubah makna narasi.
-- Setiap gambar harus memiliki SATU fokus visual utama yang langsung terbaca dalam sekali lihat.
-- Jangan menumpuk banyak contoh berbeda dalam satu gambar hanya karena semuanya disebut dalam satu kalimat.
-- Jika narasi menyebut beberapa contoh berbeda (misalnya mobil sport, jabatan CEO, dan pizza), pisahkan menjadi gambar-gambar tersendiri jika masing-masing membutuhkan penggambaran berbeda.
-- Gabungkan beberapa objek hanya jika benar-benar berada dalam satu peristiwa atau hubungan yang sama dan mudah dipahami.
-- Jangan membuat kerumunan kecil seolah-olah mewakili jutaan orang; gunakan satu contoh yang jelas atau beberapa ilustrasi terpisah yang mewakili contoh dalam narasi.
-- Utamakan ketepatan makna dan keterbacaan daripada mengurangi jumlah gambar.
+DURASI GAMBAR:
+- Tentukan durasi berdasarkan bagian audio yang secara alami diwakili oleh gambar tersebut, panjang informasi, dan kepadatan visualnya.
+- Gambar boleh singkat saat informasi berubah cepat, dan boleh bertahan lebih lama saat penonton perlu waktu memahami diagram, proses, atau komposisi yang lebih padat.
+- Jangan menggunakan durasi seragam untuk semua gambar. Jangan memaksakan batas maksimal tetap dan jangan mengejar jumlah gambar tertentu.
+- Total durasi seluruh gambar harus mendekati \${duration} detik dan mencakup keseluruhan narasi. Gunakan angka detik yang wajar, boleh desimal bila diperlukan.
+- Narasi sumber hanya dipakai secara internal untuk menentukan isi dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi di storyboard.
 
-ATURAN MEMBAGI NARASI MENJADI GAMBAR:
-- Baca dan pahami seluruh narasi dari awal sampai akhir sebelum menyusun gambar.
-- Bagi narasi menjadi bagian-bagian pendek yang masing-masing dapat dijelaskan dengan satu ilustrasi utuh.
-- Tentukan pembagian berdasarkan informasi yang disampaikan dan kebutuhan visual, bukan pergantian adegan film, lokasi dramatis, atau jumlah kalimat.
-- Beberapa kalimat boleh digabung jika semuanya menjelaskan objek, proses, atau gagasan visual yang sama.
-- Pecah bagian panjang ketika terdapat beberapa fakta, tahapan proses, objek, atau akibat berbeda yang lebih jelas jika ditampilkan dalam gambar terpisah.
-- Durasi setiap gambar dihitung dari panjang bagian narasi yang diwakilinya dengan kecepatan baca voice-over Bahasa Indonesia yang wajar. Jangan membagi durasi rata secara otomatis.
-- Utamakan gambar singkat dan tepat sasaran: biasanya 2–3 detik untuk satu gagasan sederhana, dan 3–4 detik hanya jika informasi visualnya memang lebih padat.
-- MAKSIMAL DURASI SATU GAMBAR ADALAH 4 DETIK.
-- Jika satu bagian narasi memuat beberapa contoh, kejadian, atau informasi visual yang berbeda, pisahkan menjadi gambar berbeda meskipun masih berada dalam satu kalimat.
-- Jangan memecah sampai satu kata atau potongan frasa kecil menjadi gambar tersendiri; satu gambar tetap harus menjelaskan satu gagasan utuh.
-- Bagian sangat singkat boleh berdurasi 1–2 detik. Jangan memperpanjang gambar hanya untuk memenuhi batas maksimal.
-- Hitung durasi berdasarkan panjang kutipan yang benar-benar diucapkan dan kepadatan informasinya. Gunakan sekitar 2–3 kata per detik sebagai perkiraan awal.
-- Pastikan seluruh kutipan narasi tercakup berurutan tanpa terlewat atau diulang.
-- Total durasi seluruh gambar harus mendekati durasi target ${duration} detik. Utamakan kecocokan dengan narasi dan batas maksimal 5 detik per gambar; jangan mengarang atau menghilangkan bagian narasi demi mengejar total.
-- Field NARASI harus berisi kutipan persis dari naskah sumber. Jika seluruh kutipan gambar disambungkan, hasilnya harus sama dengan narasi sumber dari awal sampai akhir.
+IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
+- Semua gambar merupakan bagian dari satu buku ilustrasi edukatif yang sama.
+- Dasar latar dan tekstur visual selalu berupa kertas tua berwarna cream/krem kekuningan, dengan serat kertas halus dan noda usia yang sangat lembut.
+- Kertas cream adalah identitas latar yang konsisten, BUKAN perintah agar semua objek ditempel kecil di tengah halaman kosong.
+- Objek, ruangan, interior, gedung, jalan, taman, pemandangan, atau lingkungan boleh mengisi sebagian besar bahkan seluruh komposisi jika memang dibutuhkan untuk menjelaskan narasi. Walaupun komposisi penuh, pertahankan nuansa warna cream dan tekstur kertas tua sebagai dasar visual; jangan berubah menjadi foto atau latar digital modern.
+- Untuk objek seperti dokumen di atas meja, meja boleh hanya terlihat sebagian. Tidak perlu menggambar seluruh meja atau ruangan jika bagian itu tidak penting. Tampilkan bagian permukaan yang cukup untuk menjelaskan posisi dan hubungan objek secara masuk akal.
+- Ilustrasi 2D editorial edukatif berkualitas tinggi, seperti ilustrasi buatan tangan dalam ensiklopedia atau buku pengetahuan bergambar.
+- Outline bersih, tegas, dan konsisten; anatomi dan proporsi wajar; bentuk objek akurat; pewarnaan halus; detail terarah; bayangan 2D yang kaya tetapi tidak berlebihan.
+- Gambar harus terasa hidup, ekspresif, dan komunikatif. Gunakan ekspresi wajah yang sesuai, gestur alami, arah pandangan yang jelas, serta interaksi manusia dengan objek bila relevan.
+- Hindari pose kaku menghadap penonton, senyum generik, susunan seperti katalog, dan objek yang melayang tanpa alasan.
+- Gunakan komposisi yang kuat dan bervariasi: close-up objek, medium shot, wide view lingkungan, sudut pandang atas, atau sudut lain yang paling menjelaskan informasi. Jangan selalu menggunakan komposisi yang sama.
+- Gunakan kedalaman visual, foreground dan background bila membantu pemahaman. Lingkungan boleh memenuhi frame, tetapi fokus utama tetap mudah dikenali.
+- Gunakan pencahayaan ilustratif yang terarah, highlight hangat, bayangan 2D yang jelas, kontras terkontrol, dan warna objek yang kaya agar tidak tenggelam dalam latar cream.
+- Jaga palet warna, tekstur kertas, gaya garis, teknik pewarnaan, dan kualitas ilustrasi tetap konsisten dari gambar pertama hingga terakhir.
+- Jika karakter, benda, pakaian, atau lokasi yang sama muncul kembali, pertahankan desain dan ciri visualnya.
+- Hasil harus berupa satu ilustrasi utuh, bukan kolase, bukan split panel, bukan kumpulan ikon, bukan sprite, bukan foto, dan bukan objek 3D.
+- Ikuti format \${format}. Untuk 9:16, susun komposisi portrait. Untuk 16:9, susun komposisi landscape. Pastikan fokus utama terbaca dalam rasio yang dipilih.
+- Narator hanya berupa suara voice-over dan tidak boleh ditampilkan sebagai karakter.
 
-GERAKAN DAN KAMERA:
-- Gambar adalah ilustrasi statis. Tidak diperlukan gerakan karakter, gerakan objek, animasi, gerakan kamera, zoom, atau pan.
-- Isi field KAMERA dengan: none.
-- Isi field GERAKAN dengan kode: none.
-- Jangan menulis instruksi gerakan apa pun di dalam deskripsi VISUAL.
+KETERANGAN DAN TULISAN DI DALAM ILUSTRASI:
+- Tulisan boleh ditampilkan jika membantu penonton mengenali objek atau memahami informasi.
+- Contoh: botol kecap boleh memiliki label "KECAP"; warung boleh memiliki papan "WARUNG"; dokumen boleh menampilkan judul yang relevan; kalender boleh menampilkan tanggal; pembahasan gaji boleh menampilkan nominal uang di dekat orang yang dibahas.
+- Angka, nominal, persentase, tanggal, tahun, satuan, dan label harus sesuai persis dengan narasi. Jangan mengarang nominal atau data.
+- Tempatkan tulisan secara alami pada objek atau dekat objek yang dijelaskan. Pastikan singkat, terbaca, ejaan tepat, dan tidak menutupi fokus utama.
+- Jika narasi menyebut tulisan tertentu, gunakan ejaan persis. Jika tidak disebut tetapi label sangat membantu identifikasi, gunakan kata pendek yang benar dan relevan.
+- Jangan menambahkan paragraf panjang, huruf acak, teks dekoratif, watermark, tanda tangan, atau logo/merek yang tidak diminta.
 
-FORMAT WAJIB SETIAP GAMBAR (PERTAHANKAN NAMA FIELD INI UNTUK KOMPATIBILITAS SISTEM):
-ADEGAN 1 | DURASI: ... detik
-NARASI: kutipan persis dari naskah yang diwakili gambar ini
-GAGASAN_VISUAL: informasi utama yang harus dipahami penonton
-VISUAL: deskripsi ilustrasi 2D yang spesifik dan konkret. Sebutkan satu subjek/fokus utama, tindakan atau keadaan yang terlihat, objek penting, dan detail yang membuat makna narasi mudah dikenali. Jangan gabungkan contoh berbeda yang seharusnya menjadi gambar terpisah.
-KOMPOSISI: satu titik fokus yang jelas; jelaskan posisi dan ukuran subjek agar terlihat utuh, proporsional, dan tidak saling bertumpuk
-KAMERA: none
-GERAKAN: none
-LINGKUNGAN: latar atau konteks yang relevan, tetap menyatu dengan tampilan halaman kertas tua
+AKURASI BENTUK DAN HUBUNGAN OBJEK:
+- Gambarkan objek yang disebut secara langsung dan spesifik. Jangan menggantinya dengan simbol umum atau benda lain.
+- Pastikan bentuk, fungsi, ukuran relatif, dan hubungan antarobjek masuk akal.
+- Jika benda diletakkan di atas meja, tampilkan kontak yang wajar dengan permukaan penyangga. Meja atau perabot boleh terpotong oleh batas komposisi secara alami, tetapi bagian yang terlihat harus kokoh, utuh, dan tidak patah.
+- Jangan menambahkan kerusakan, retakan, patahan, kecelakaan, atau anggota tubuh yang terlepas jika tidak disebutkan.
+- Jika manusia terlihat, gambarkan anatomi lengkap dan wajar sesuai framing. Jangan menghasilkan tangan, kaki, kepala, atau anggota tubuh yang terlepas/mengambang.
+- Jangan memotong objek utama dengan cara yang membuatnya sulit dikenali. Pemotongan alami pada objek pendukung atau lingkungan diperbolehkan jika komposisi membutuhkannya.
 
-ATURAN KELUARAN:
-- Keluarkan storyboard saja tanpa pembuka atau penutup.
-- Nomori gambar berurutan mulai dari ADEGAN 1. Label ADEGAN dipertahankan hanya agar sistem lama tetap kompatibel; maknanya adalah satu unit gambar ilustrasi, bukan adegan film.
-- Setiap gambar harus bisa dibuat secara mandiri dan tetap terlihat sebagai bagian dari buku ilustrasi yang sama.
-- Jangan membuat gerakan kamera, animasi, atau aksi yang tidak bisa ditampilkan oleh gambar statis.
-- Jangan menambahkan adegan kekerasan, luka, darah, ketelanjangan, aktivitas seksual, atau penderitaan jika tidak diperlukan untuk penjelasan edukatif; bila topik menyentuh hal sensitif, gunakan diagram netral dan tidak grafis.
-- Hindari tulisan pada objek. Sampaikan informasi melalui bentuk, warna, susunan, dan konteks visual.
-- Jangan mengubah urutan narasi. Jangan menambah, meringkas, mengulang, atau menghilangkan kutipan narasi.
-- Pastikan gambar benar-benar menjelaskan apa yang sedang dikatakan narator, bukan sekadar gambar dekoratif.
-`;
+FORMAT OUTPUT WAJIB:
+Gunakan format berikut untuk setiap unit visual. Jangan menambahkan field NARASI atau mengulang kalimat narator.
+
+ADEGAN 1 | DURASI: 2.5 detik
+GAGASAN_VISUAL: inti informasi yang harus dipahami penonton secara singkat
+VISUAL: deskripsi konkret tentang apa yang terlihat; subjek utama, tindakan/kondisi, objek, ekspresi, dan detail relevan
+KOMPOSISI: sudut pandang, posisi, ukuran relatif, fokus, dan susunan objek dalam frame
+DETAIL_PENTING: label, tulisan, nominal, angka, warna, ciri bentuk, atau detail faktual yang wajib terlihat; tulis "tidak ada" jika tidak diperlukan
+LINGKUNGAN: tempat atau konteks visual; jelaskan bagaimana lingkungan mengisi frame dan bagaimana latar/tekstur kertas cream tua tetap menjadi identitas gambar
+
+ATURAN OUTPUT:
+- Keluarkan storyboard saja, tanpa pembuka, penutup, penjelasan proses, atau teks narasi.
+- Nomori setiap unit secara berurutan mulai dari ADEGAN 1.
+- Satu ADEGAN berarti satu gambar statis yang akan dibuat secara terpisah.
+- Jangan menulis kutipan narasi, kalimat voice-over, atau ringkasan narasi pada field mana pun.
+- Jangan mengisi KAMERA atau GERAKAN. Gambar akan berupa ilustrasi statis.
+- Jangan menambahkan panel, kolase, atau beberapa gambar dalam satu adegan.
+- Pastikan setiap adegan dapat dipahami sebagai instruksi visual mandiri dan tetap konsisten dengan identitas visual WHAT IF.
+\`;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
     MODEL + ":generateContent";
@@ -498,7 +482,7 @@ ATURAN KELUARAN:
     headers: { "x-goog-api-key": apiKey },
     payload: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 6000 }
+      generationConfig: { temperature: 0.3, maxOutputTokens: 9000 }
     }),
     muteHttpExceptions: true
   });
@@ -516,7 +500,6 @@ ATURAN KELUARAN:
   if (!output) throw new Error("Gemini tidak menghasilkan storyboard.");
   return output;
 }
-
 
 const IMAGE_JOB_PREFIX = "whatif_image_job_";
 const FLUX_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
@@ -600,56 +583,50 @@ function processImageJobStep_(jobId) {
 
 function createImagePrompt_(scene, format) {
   const apiKey = getScriptProperty_("GEMINI_API_KEY");
-  const prompt = `
-Ubah storyboard berikut menjadi SATU prompt gambar yang lengkap dan spesifik untuk model pembuat gambar.
-Jangan menambah fakta, objek, karakter, atau kejadian yang tidak disebutkan dalam storyboard.
-Gambar harus secara langsung menjelaskan isi narasi terkait, bukan sekadar suasana umum.
-Gunakan bahasa sederhana, konkret, dan mudah dibayangkan. Terjemahkan istilah abstrak, singkatan, jabatan, profesi, dan ungkapan sehari-hari menjadi deskripsi visual yang jelas.
-Profesi dan jabatan boleh digambarkan secara langsung melalui orang, pakaian kerja, peralatan, aktivitas, dan lingkungan kerja yang relevan. Jangan menghindari profesi hanya karena nama atau bidang pekerjaannya.
-Contoh: "CEO" menjadi seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" menjadi seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menyampaikan makna.
-Jelaskan apa yang terlihat, siapa atau apa subjeknya, tindakan atau posisinya, dan susunan objeknya. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa bentuk visual yang nyata.
-ATURAN KETEPATAN WAJIB:
-- Jangan menambah atau mengganti objek, tindakan, atau kondisi yang tidak ada di storyboard.
-- Jika storyboard menyebut orang, gambarkan orang utuh dengan anatomi wajar; jangan menghasilkan tangan atau kaki yang terlepas, mengambang, atau muncul sendirian.
-- Semua anggota tubuh harus tersambung secara anatomis. Jangan membuat tangan tanpa lengan/tubuh atau anggota tubuh tambahan.
-- Semua benda harus memiliki posisi dan penyangga yang masuk akal. Meja dan kursi harus utuh, stabil, dan tidak patah kecuali kerusakan disebutkan secara eksplisit.
-- Jangan menambahkan kerusakan, retakan, patahan, kecelakaan, atau benda rusak yang tidak disebutkan storyboard.
-- Jika beberapa benda diletakkan di atas meja, gambarkan semuanya berada di atas permukaan meja yang utuh dan rata, dengan kontak dan perspektif yang wajar.
-- Pastikan subjek utama terlihat utuh, tidak terpotong secara tidak sengaja, tidak melayang, dan tidak menyatu dengan objek lain.
-- Prioritaskan satu fokus visual yang jelas; jangan menyisipkan contoh lain yang seharusnya menjadi gambar terpisah.
+  const prompt = \`
+Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris untuk model pembuat gambar.
 
-IDENTITAS VISUAL WAJIB DAN KONSISTEN:
-- Ilustrasi 2D editorial edukatif, seperti halaman-halaman dari satu buku gambar/ensiklopedia lama yang sama.
-- Background selalu kertas tua berwarna krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut.
-- Outline bersih, tegas, konsisten; bentuk proporsional; pewarnaan halus; detail cukup; bayangan 2D lembut.
-- Buat ilustrasi terasa hidup dan ekspresif: gunakan gestur tubuh alami, pose komunikatif, ekspresi wajah sesuai narasi, dan interaksi jelas antara manusia dengan objek.
-- Untuk momen penting, gunakan komposisi dinamis yang tetap mudah dibaca, kedalaman foreground-tengah-latar, pencahayaan hangat terarah, highlight, bayangan 2D lebih kaya, dan kontras warna terkontrol.
-- Hindari pose kaku, senyum generik, dan susunan seperti katalog. Buat ekspresi, gestur, pencahayaan, dan komposisi terasa kuat sesuai kejadian storyboard, tetapi jangan mengarang emosi atau peristiwa baru.
-- Tetap pertahankan ilustrasi 2D editorial buku tua; bukan foto, bukan 3D, bukan poster film.
-- Palet warna hangat dan harmonis tetapi objek tetap kaya warna, jelas, dan mudah dibedakan.
-- Pertahankan gaya ilustrator, ketebalan garis, teknik pewarnaan, tekstur, pencahayaan, dan tampilan kertas yang sama pada setiap gambar.
-- Jika karakter atau objek yang sama muncul lagi, pertahankan desain dan ciri visualnya.
-- Satu ilustrasi utuh, bukan kolase, bukan panel, bukan sprite, bukan foto, bukan 3D.
-- ANATOMI WAJIB UTUH DAN MASUK AKAL: jangan tampilkan tangan, lengan, kaki, kepala, atau bagian tubuh manusia yang terlepas, mengambang, atau muncul tanpa tubuh yang wajar. Jika adegan menampilkan seseorang, gambarkan orang tersebut dengan tubuh dan anggota tubuh yang tersambung secara anatomis.
-- HUBUNGAN OBJEK WAJIB MASUK AKAL: benda harus ditopang oleh permukaan yang kokoh dan berada pada posisi yang wajar. Meja, kursi, rak, atau benda penyangga harus utuh, stabil, dan tidak patah/rusak kecuali kerusakan itu memang disebutkan dalam narasi.
-- JANGAN MENAMBAHKAN KERUSAKAN: tidak boleh ada kaki meja patah, benda retak, barang rusak, atau kecelakaan jika storyboard/narasi tidak menyebutkannya.
-- Jaga hubungan antarobjek tetap jelas: jika pizza dan kunci mobil diletakkan di atas meja, gambarkan keduanya berada di atas permukaan meja yang utuh dan rata; jangan membuatnya melayang, menyatu, atau tertanam pada benda lain.
-- Jangan memotong tubuh atau objek utama secara tidak sengaja. Pastikan subjek utama terlihat utuh dan tidak terpotong tepi gambar.
-- Komposisi portrait 9:16 jika format ${format} adalah 9:16; jika format lain, ikuti rasio ${format}.
-- TULISAN OBJEK BOLEH JIKA BERGUNA: tampilkan teks singkat dan terbaca pada objek yang memang secara wajar memiliki tulisan, seperti angka/tanggal pada kalender, papan "WARUNG", rambu, papan nama tempat, atau label sederhana yang disebut dalam storyboard.
-- Jika storyboard menyebut kata yang harus terlihat, tulis dengan ejaan persis. Jika perlu menambahkan tulisan untuk mengenali objek, gunakan hanya kata pendek yang relevan dalam Bahasa Indonesia.
-- Jangan membuat paragraf, tulisan dekoratif, huruf acak, watermark, tanda tangan, atau logo/merek yang tidak diminta. Jangan menambahkan tulisan jika tidak membantu memahami adegan.
-- Pertahankan objek sehari-hari secara apa adanya. Jangan menambahkan unsur dramatis, berbahaya, seksual, atau grafis yang tidak diminta.
-- Untuk materi sensitif, pilih ilustrasi edukatif yang netral, sederhana, dan tidak grafis.
-- Tidak ada gerakan, blur gerak, kamera, zoom, atau pan. Ini satu gambar statis.
-- Narator adalah voice-over dan tidak boleh tampil sebagai karakter.
+TUGAS UTAMA:
+Terjemahkan deskripsi visual menjadi instruksi gambar yang konkret, akurat, dan mudah dipahami model gambar. Pertahankan makna storyboard. Jangan menambah, mengganti, atau menghilangkan objek, angka, tulisan, karakter, tindakan, maupun hubungan sebab-akibat.
 
-KELUARAN:
-Hanya satu paragraf prompt gambar berbahasa Inggris. Jelaskan subjek, tindakan/kondisi statis, detail visual penting, susunan komposisi, dan latar kertas tua. Jangan sertakan komentar atau label.
+ATURAN LATAR DAN KOMPOSISI:
+- Identitas dasar seluruh gambar adalah kertas tua berwarna cream/krem kekuningan, dengan serat kertas halus dan noda usia yang sangat lembut.
+- Tekstur dan nuansa kertas cream harus tetap terasa sebagai dasar visual. Jangan mengganti identitas ini menjadi foto, latar putih polos, atau latar digital modern.
+- Jangan memaksa semua objek menjadi benda kecil yang mengambang di tengah halaman kosong. Jika storyboard menggambarkan taman, jalan, ruangan, interior, gedung, atau lingkungan luas, ilustrasikan lingkungan itu secara utuh dan biarkan mengisi sebagian besar atau seluruh komposisi, sambil mempertahankan nuansa dan tekstur kertas tua.
+- Jika storyboard menggambarkan objek di atas meja, meja tidak harus terlihat seluruhnya. Tampilkan bagian meja yang cukup untuk menjelaskan posisi dan hubungan objek secara alami. Perabot pendukung boleh terpotong secara wajar oleh tepi frame; jangan membuatnya patah atau rusak.
+- Ikuti komposisi dan sudut pandang yang diminta storyboard. Satu fokus utama harus mudah dikenali dalam sekali lihat.
+- Jangan membuat kolase, split panel, bingkai komik, kumpulan ikon, atau beberapa adegan dalam satu gambar.
 
-STORYBOARD:
-${scene.storyboard}
-`;
+GAYA ILUSTRASI WAJIB:
+- High-quality 2D editorial educational illustration, as if drawn by one skilled illustrator for a vintage knowledge book.
+- Clean, confident, consistent outlines; accurate shapes and proportions; refined hand-drawn coloring; purposeful details; rich but controlled 2D shadows.
+- Expressive, natural body language and facial expressions when people are present. Use clear gaze direction and believable interaction with objects.
+- Dynamic but readable composition, deliberate foreground and background depth, warm directional lighting, subtle highlights, and clear contrast.
+- Rich, distinct colors for important objects and subjects so they stand out against the warm cream paper. Do not make the entire illustration dull brown or monochrome.
+- Keep the same paper texture, line quality, coloring technique, warm visual identity, and illustration style across all scenes.
+- Static illustration only: no motion blur, camera movement, zoom, pan, or animation.
+- Not photorealistic, not 3D, not flat generic clipart.
+
+AKURASI SUBJEK DAN OBJEK:
+- Depict the exact objects and events described in the storyboard. Do not replace a specific object with a generic gift, box, symbol, or unrelated prop.
+- Preserve realistic anatomy. When a person is shown, all visible body parts must connect naturally; no detached, floating, duplicated, or extra limbs.
+- Preserve believable physical relationships. Objects must rest on or connect to supporting surfaces naturally. Furniture may be partially outside the frame, but visible parts must be structurally sound and not broken unless the storyboard explicitly says so.
+- Do not add damage, cracks, broken furniture, accidents, or dramatic effects that are not specified.
+- Make the main object clear and recognizable. Do not accidentally crop the essential identifying parts of the main subject. Natural cropping of secondary furniture or environment is allowed.
+- Do not add extra characters, objects, actions, or emotional reactions that are not supported by the storyboard.
+
+TEXT, LABELS, AND NUMBERS:
+- Include useful contextual text when specified or when it clearly improves recognition: a soy sauce bottle may carry the label "KECAP"; a shop sign may read "WARUNG"; a document may show its relevant heading; a calendar may show the correct date; a salary explanation may show the exact rupiah amount near the person being discussed.
+- Reproduce all requested words, numbers, currency amounts, dates, units, and percentages exactly as written in the storyboard. Do not invent numerical information.
+- Place short text naturally on the relevant object or beside the relevant subject. Keep it readable, correctly spelled, and secondary to the main visual.
+- Do not add random letters, long paragraphs, decorative typography, watermarks, signatures, or unrequested logos/brands.
+
+OUTPUT:
+Return only one complete English image prompt as a single paragraph. Describe the exact subject, visible action or static condition, important object details, composition, environment, contextual text if any, and the consistent aged cream paper identity. Do not include headings, analysis, or commentary.
+
+STORYBOARD UNIT:
+\${scene.storyboard}
+\`;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
   const response = UrlFetchApp.fetch(url, {
@@ -658,7 +635,7 @@ ${scene.storyboard}
     headers: { "x-goog-api-key": apiKey },
     payload: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 900 }
+      generationConfig: { temperature: 0.2, maxOutputTokens: 1100 }
     }),
     muteHttpExceptions: true
   });
