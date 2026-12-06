@@ -141,7 +141,7 @@
     <section class="panel">
       <h2>05 — Gambar setiap adegan</h2>
       <div class="notice">Buat satu gambar ilustrasi lengkap untuk setiap adegan storyboard yang sudah kamu setujui. Gambar akan menjadi bahan untuk tahap animasi.</div>
-      <div class="actions"><button id="generateImages" type="button">Buat gambar semua adegan</button></div>
+      
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
       <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
@@ -535,43 +535,30 @@
       saveDraft();
       setStoryboardStatus( 'Edit storyboard tersimpan di browser ini.');
     });
-    $('approveStoryboard').addEventListener('click', () => {
-      if(!$('storyboard').value.trim()){
-        setStoryboardStatus( 'Storyboard masih kosong. Buat storyboard terlebih dahulu.');
-        $('storyboard').focus();
-        return;
-      }
-      if(!scriptApproved){
-        setStoryboardStatus( 'Setujui narasi terlebih dahulu.');
-        return;
-      }
-      saveDraft();
-      storyboardApproved = true;
-      setStoryboardStatus( 'Storyboard disetujui. Tahap berikutnya adalah membuat ilustrasi 2D WHAT IF dengan outline tegas dan warna konsisten untuk setiap adegan.');
-    });
-    $('generateImages').addEventListener('click', async () => {
+    function setImageStatus(message){
+      $('imageStatus').textContent = message;
+      safeStorage.setItem('whatif_image_status', message);
+    }
+    async function startImageGeneration(){
       const storyboard = $('storyboard').value.trim();
       if(!storyboard){
-        $('imageStatus').textContent = 'Storyboard masih kosong.';
+        setImageStatus('Storyboard masih kosong.');
         $('storyboard').focus();
         return;
       }
       if(!storyboardApproved){
-        $('imageStatus').textContent = 'Setujui storyboard terlebih dahulu sebelum membuat gambar.';
+        setImageStatus('Setujui storyboard terlebih dahulu sebelum membuat gambar.');
         $('approveStoryboard').focus();
         return;
       }
-      const button = $('generateImages');
-      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
-      button.disabled = true;
-      button.textContent = 'Mengirim permintaan...';
-      $('imageStatus').textContent = 'Mengirim permintaan pembuatan gambar...';
-      try {
-        safeStorage.setItem('whatif_active_image_job', jobId);
-        safeStorage.setItem('whatif_last_image_job', jobId);
-      } catch (storageError) {
-        console.warn('Penyimpanan status lokal tidak tersedia:', storageError);
+      if(safeStorage.getItem('whatif_active_image_job')){
+        setImageStatus('Pembuatan gambar sebelumnya masih tercatat aktif. Periksa status proses tersebut sebelum meminta ulang.');
+        return;
       }
+      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
+      setImageStatus('Mengirim permintaan pembuatan gambar baru...');
+      safeStorage.setItem('whatif_active_image_job', jobId);
+      safeStorage.setItem('whatif_last_image_job', jobId);
       $('sceneGallery').replaceChildren();
       try {
         const startResponse = await fetch(IMAGES_WEBHOOK_URL, {
@@ -586,10 +573,8 @@
             style: $('style').value
           })
         });
-        if(!startResponse.ok) {
-          throw new Error('Server gambar merespons dengan status ' + startResponse.status + '.');
-        }
-        $('imageStatus').textContent = 'Proses gambar berjalan. Halaman ini akan memeriksa hasil secara otomatis.';
+        if(!startResponse.ok) throw new Error('Server gambar merespons dengan status ' + startResponse.status + '.');
+        setImageStatus('Proses gambar berjalan. Halaman ini akan memeriksa hasil secara otomatis.');
         const deadline = Date.now() + 10 * 60 * 1000;
         let completed = false;
         while(Date.now() < deadline) {
@@ -599,34 +584,41 @@
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({job_id: jobId})
           });
-          if(!statusResponse.ok) {
-            throw new Error('Pemeriksaan status gagal dengan kode ' + statusResponse.status + '.');
-          }
+          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal dengan kode ' + statusResponse.status + '.');
           const statusResult = await statusResponse.json();
           if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
             renderSceneImages(statusResult.images);
-            $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
+            setImageStatus(statusResult.images.length + ' gambar baru berhasil dibuat dan disimpan di R2.');
             safeStorage.setItem('whatif_last_image_job', jobId);
             safeStorage.removeItem('whatif_active_image_job');
             completed = true;
             break;
           }
-          if(statusResult.status === 'error' || statusResult.status === 'failed') {
-            throw new Error(statusResult.message || 'Proses pembuatan gambar gagal.');
-          }
-          $('imageStatus').textContent = 'Gambar sedang diproses setelah permintaan dibuat.';
+          if(statusResult.status === 'error' || statusResult.status === 'failed') throw new Error(statusResult.message || 'Proses pembuatan gambar gagal.');
+          setImageStatus('Gambar sedang diproses di server.');
         }
-        if(!completed) {
-          $('imageStatus').textContent = 'Proses belum selesai dalam 10 menit. Gambar mungkin masih diproses; kamu bisa memeriksa kembali nanti.';
-        }
+        if(!completed) setImageStatus('Proses belum selesai dalam 10 menit. Gambar mungkin masih diproses; periksa kembali sebelum meminta ulang.');
       } catch(error) {
-        $('imageStatus').textContent = error instanceof TypeError
+        setImageStatus(error instanceof TypeError
           ? 'Tidak dapat terhubung ke server gambar atau status. Periksa koneksi dan akses webhook.'
-          : (error.message || 'Terjadi kesalahan saat membuat gambar.');
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Buat gambar semua adegan';
+          : (error.message || 'Terjadi kesalahan saat membuat gambar.'));
+        safeStorage.removeItem('whatif_active_image_job');
       }
+    }
+    $('approveStoryboard').addEventListener('click', async () => {
+      if(!$('storyboard').value.trim()){
+        setStoryboardStatus('Storyboard masih kosong. Buat storyboard terlebih dahulu.');
+        $('storyboard').focus();
+        return;
+      }
+      if(!scriptApproved){
+        setStoryboardStatus('Setujui narasi terlebih dahulu.');
+        return;
+      }
+      saveDraft();
+      storyboardApproved = true;
+      setStoryboardStatus('Storyboard disetujui. Pembuatan gambar baru untuk seluruh adegan dimulai otomatis.');
+      await startImageGeneration();
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
@@ -834,9 +826,9 @@
     });
     const savedImages = JSON.parse(safeStorage.getItem('whatif_last_images') || '[]');
     renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
-    $('imageStatus').textContent = savedImages.length
+    $('imageStatus').textContent = safeStorage.getItem('whatif_image_status') || (savedImages.length
       ? savedImages.length + ' gambar terakhir dimuat kembali dari penyimpanan browser.'
-      : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.';
+      : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.');
     refreshAssemblerStatus();
 
     const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
