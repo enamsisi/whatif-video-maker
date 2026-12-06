@@ -404,10 +404,12 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Latar utama selalu berupa kertas tua/vintage paper: krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut dan tidak mengganggu keterbacaan. Nuansa seperti sedang melihat ilustrasi di dalam buku gambar lama.
 - Pertahankan tampilan halaman kertas yang sama pada seluruh gambar. Jangan berganti menjadi latar putih polos, latar foto, latar sinematik, atau latar digital modern.
 - Ilustrasi 2D editorial edukatif dengan gambar tangan yang rapi: outline bersih dan konsisten, bentuk proporsional, pewarnaan halus, detail cukup, dan bayangan 2D lembut.
-- Buat gambar terasa HIDUP dan ekspresif, bukan seperti ikon datar atau ilustrasi katalog yang kaku. Gunakan pose tubuh alami dan komunikatif, gestur jelas, ekspresi wajah sesuai emosi narasi, serta interaksi manusia dengan benda yang masuk akal.
-- Untuk momen penting, pilih satu momen visual yang kuat: sudut tubuh sedikit dinamis, objek utama terlihat jelas, dan komposisi memiliki kedalaman melalui foreground, subjek utama, dan latar.
-- Gunakan pencahayaan ilustratif lebih tegas: highlight hangat, bayangan 2D lebih kaya, kontras terang-gelap terkontrol, serta aksen warna pada objek penting. Tetap seperti ilustrasi 2D yang dilukis tangan di buku tua, bukan foto, 3D, atau poster film.
-- Ekspresi dan dramatisasi harus berasal dari kejadian yang benar-benar disebut narasi. Jangan menambahkan ledakan, efek ajaib, gerakan ekstrem, atau emosi berlebihan yang tidak didukung cerita.
+- Buat gambar terasa HIDUP, ekspresif, dan bercerita. Hindari ikon datar, pose kaku, dan ilustrasi katalog.
+- Gunakan bahasa tubuh yang kuat dan alami: arah pandangan jelas, postur tubuh bervariasi, tangan melakukan tindakan yang relevan, serta ekspresi wajah yang mudah dibaca.
+- Buat momen narasi terasa dramatis melalui pilihan momen, sudut pandang ilustratif, komposisi dinamis, perbedaan skala, foreground-tengah-latar, dan interaksi subjek dengan objek. Jangan selalu menempatkan tokoh berdiri menghadap penonton.
+- Gunakan pencahayaan ilustratif yang lebih hidup: cahaya utama terarah, highlight hangat, bayangan 2D yang kaya, kontras terang-gelap terkontrol, serta aksen warna yang menuntun mata ke fokus utama.
+- Pertahankan latar kertas tua krem kekuningan sebagai halaman buku. Kertas boleh tenang dan sederhana, tetapi subjek, pakaian, makanan, kendaraan, dan objek penting harus memiliki warna yang lebih kaya, jelas, dan berani agar menonjol dari latar.
+- Dramatisasi harus memperkuat kejadian yang benar-benar disebut narasi, bukan mengarang kejadian baru. Jangan menambahkan ledakan, efek ajaib, kerusakan, bahaya, atau emosi berlebihan yang tidak didukung cerita.
 - Hindari pose kaku menghadap kamera, senyum generik, dan susunan objek seperti katalog. Perlihatkan hubungan dan reaksi antar-subjek bila memang ada dalam narasi.
 - Gunakan palet warna terbatas yang harmonis dan sedikit hangat agar cocok dengan kertas tua. Warna objek tetap jelas dan mudah dibedakan; jangan membuat semua objek cokelat atau kusam.
 - Jaga ketebalan garis, teknik pewarnaan, tingkat detail, tekstur, pencahayaan, dan nuansa warna tetap sama dari gambar pertama sampai terakhir.
@@ -416,8 +418,9 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Gambar harus berupa ilustrasi utuh dengan latar halaman yang menyatu. Bukan kolase panel, bukan kumpulan ikon terpisah, bukan sprite, dan bukan objek 3D.
 - Format ${format}; jika 9:16, susun ilustrasi secara portrait dan pastikan subjek utama tetap terlihat utuh.
 - Sudut pandang orang ketiga. Narator hanya berupa suara voice-over dan tidak boleh tampil sebagai karakter.
-- Jangan menampilkan teks, label, judul, watermark, logo, atau tulisan acak di dalam ilustrasi.
-- Jika narasi menyebut jabatan, profesi, merek generik, atau identitas melalui tulisan, gambarkan maknanya melalui bentuk objek, pakaian, atau konteks visual; jangan meminta model menulis label.
+- Teks di dalam ilustrasi BOLEH dan harus digunakan jika memang merupakan bagian nyata dari objek atau diperlukan agar objek/konteks mudah dikenali. Contoh: angka dan tanggal pada kalender, papan bertuliskan "WARUNG" pada warung, tulisan pada rambu, nama tempat yang disebut narasi, atau label sederhana pada benda.
+- Jika narasi memberikan kata atau nama yang harus tertulis, gunakan ejaan persis seperti sumber. Jika tulisan tidak disebutkan tetapi penting untuk mengenali objek, gunakan kata Indonesia yang sangat singkat dan umum, misalnya "WARUNG".
+- Jangan memenuhi gambar dengan tulisan. Hindari paragraf, teks kecil yang tidak terbaca, huruf acak, watermark, tanda tangan, dan logo/merek yang tidak diminta. Bila tulisan tidak membantu pemahaman, jangan tambahkan.
 - Gunakan bahasa visual yang sederhana dan sehari-hari. Ubah istilah abstrak, singkatan, jabatan, atau ungkapan menjadi gambaran yang bisa langsung dilihat.
 - Profesi dan jabatan boleh ditampilkan secara langsung. Tunjukkan melalui orang, pakaian kerja, peralatan, kegiatan, dan tempat kerja yang relevan; jangan menghindari profesi hanya karena namanya.
 - Contoh: "CEO" dapat digambarkan sebagai seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" sebagai seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menjelaskan makna.
@@ -449,7 +452,7 @@ ATURAN MEMBAGI NARASI MENJADI GAMBAR:
 - Beberapa kalimat boleh digabung jika semuanya menjelaskan objek, proses, atau gagasan visual yang sama.
 - Pecah bagian panjang ketika terdapat beberapa fakta, tahapan proses, objek, atau akibat berbeda yang lebih jelas jika ditampilkan dalam gambar terpisah.
 - Durasi setiap gambar dihitung dari panjang bagian narasi yang diwakilinya dengan kecepatan baca voice-over Bahasa Indonesia yang wajar. Jangan membagi durasi rata secara otomatis.
-- Durasi normal setiap gambar sekitar 2–4 detik. Pilih gambar singkat yang tepat sasaran.
+- Utamakan gambar singkat dan tepat sasaran: biasanya 2–3 detik untuk satu gagasan sederhana, dan 3–4 detik hanya jika informasi visualnya memang lebih padat.
 - MAKSIMAL DURASI SATU GAMBAR ADALAH 4 DETIK.
 - Jika satu bagian narasi memuat beberapa contoh, kejadian, atau informasi visual yang berbeda, pisahkan menjadi gambar berbeda meskipun masih berada dalam satu kalimat.
 - Jangan memecah sampai satu kata atau potongan frasa kecil menjadi gambar tersendiri; satu gambar tetap harus menjelaskan satu gagasan utuh.
@@ -621,7 +624,7 @@ IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Outline bersih, tegas, konsisten; bentuk proporsional; pewarnaan halus; detail cukup; bayangan 2D lembut.
 - Buat ilustrasi terasa hidup dan ekspresif: gunakan gestur tubuh alami, pose komunikatif, ekspresi wajah sesuai narasi, dan interaksi jelas antara manusia dengan objek.
 - Untuk momen penting, gunakan komposisi dinamis yang tetap mudah dibaca, kedalaman foreground-tengah-latar, pencahayaan hangat terarah, highlight, bayangan 2D lebih kaya, dan kontras warna terkontrol.
-- Hindari pose kaku, senyum generik, dan susunan seperti katalog. Jangan menambah efek dramatis atau emosi yang tidak disebutkan dalam storyboard.
+- Hindari pose kaku, senyum generik, dan susunan seperti katalog. Buat ekspresi, gestur, pencahayaan, dan komposisi terasa kuat sesuai kejadian storyboard, tetapi jangan mengarang emosi atau peristiwa baru.
 - Tetap pertahankan ilustrasi 2D editorial buku tua; bukan foto, bukan 3D, bukan poster film.
 - Palet warna hangat dan harmonis tetapi objek tetap kaya warna, jelas, dan mudah dibedakan.
 - Pertahankan gaya ilustrator, ketebalan garis, teknik pewarnaan, tekstur, pencahayaan, dan tampilan kertas yang sama pada setiap gambar.
@@ -633,7 +636,9 @@ IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Jaga hubungan antarobjek tetap jelas: jika pizza dan kunci mobil diletakkan di atas meja, gambarkan keduanya berada di atas permukaan meja yang utuh dan rata; jangan membuatnya melayang, menyatu, atau tertanam pada benda lain.
 - Jangan memotong tubuh atau objek utama secara tidak sengaja. Pastikan subjek utama terlihat utuh dan tidak terpotong tepi gambar.
 - Komposisi portrait 9:16 jika format ${format} adalah 9:16; jika format lain, ikuti rasio ${format}.
-- Jangan tampilkan teks, huruf, angka, label, watermark, atau logo. Gantikan label dengan bentuk objek atau konteks visual yang mudah dikenali.
+- TULISAN OBJEK BOLEH JIKA BERGUNA: tampilkan teks singkat dan terbaca pada objek yang memang secara wajar memiliki tulisan, seperti angka/tanggal pada kalender, papan "WARUNG", rambu, papan nama tempat, atau label sederhana yang disebut dalam storyboard.
+- Jika storyboard menyebut kata yang harus terlihat, tulis dengan ejaan persis. Jika perlu menambahkan tulisan untuk mengenali objek, gunakan hanya kata pendek yang relevan dalam Bahasa Indonesia.
+- Jangan membuat paragraf, tulisan dekoratif, huruf acak, watermark, tanda tangan, atau logo/merek yang tidak diminta. Jangan menambahkan tulisan jika tidak membantu memahami adegan.
 - Pertahankan objek sehari-hari secara apa adanya. Jangan menambahkan unsur dramatis, berbahaya, seksual, atau grafis yang tidak diminta.
 - Untuk materi sensitif, pilih ilustrasi edukatif yang netral, sederhana, dan tidak grafis.
 - Tidak ada gerakan, blur gerak, kamera, zoom, atau pan. Ini satu gambar statis.
