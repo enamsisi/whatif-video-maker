@@ -654,8 +654,9 @@ function uploadImageToR2_(base64Image, objectKey) {
     "x-amz-content-sha256:" + payloadHash + "\n" +
     "x-amz-date:" + amzDate + "\n";
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  // AWS SigV4 membutuhkan satu baris kosong setelah blok canonical headers.
   const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
-    canonicalHeaders + signedHeaders + "\n" + payloadHash;
+    canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
   const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
   const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
     credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
