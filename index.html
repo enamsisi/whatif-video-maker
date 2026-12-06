@@ -290,11 +290,14 @@
     }
     // Image jobs are never resumed or polled automatically.
     loadDraft();
-    restoreSavedVoiceOver();
+    const voiceOverRestored = restoreSavedVoiceOver();
     $('generateVoiceOver').disabled = !$('script').value.trim();
-    $('voiceStatus').textContent = $('script').value.trim()
-      ? 'Narasi tersimpan dimuat. Kamu bisa langsung membuat voice-over.'
-      : 'Belum ada narasi tersimpan. Buat atau masukkan narasi terlebih dahulu.';
+    // Do not overwrite the restored-audio status after a page reload.
+    if (!voiceOverRestored) {
+      $('voiceStatus').textContent = $('script').value.trim()
+        ? 'Narasi tersimpan dimuat. Kamu bisa langsung membuat voice-over.'
+        : 'Belum ada narasi tersimpan. Buat atau masukkan narasi terlebih dahulu.';
+    }
     const savedStoryboardStatus = safeStorage.getItem('whatif_storyboard_status');
     if (savedStoryboardStatus !== null) $('storyboardStatus').textContent = savedStoryboardStatus;
     function setStoryboardStatus(message) {
