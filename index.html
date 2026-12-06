@@ -489,12 +489,16 @@
 
       const approveButton = $('approveScript');
       const statusElement = $('scriptApprovalStatus');
+      const updateProgress = (message) => {
+        statusElement.textContent = message;
+        setStoryboardStatus(message);
+      };
+      const startedAt = Date.now();
       approveButton.disabled = true;
       approveButton.textContent = 'Membuat storyboard...';
       statusElement.classList.add('busy');
-      statusElement.textContent = 'Narasi disetujui. Gemini sedang menyusun storyboard 2D. Mohon tunggu, proses ini dapat memerlukan beberapa menit.';
-      setStoryboardStatus('Narasi disetujui. Gemini sedang menyusun storyboard 2D. Mohon tunggu, proses ini dapat memerlukan beberapa menit.');
-      // Give the mobile browser a chance to paint the loading indicator before the request starts.
+      updateProgress('Tahap 1/5 — Persetujuan diterima. Menyiapkan data narasi dan pengaturan video...');
+      // Give the mobile browser a chance to paint the first progress message.
       await new Promise(resolve => requestAnimationFrame(resolve));
       const backendUrl = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
       const callbackName = '__whatifStoryboard_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
@@ -509,13 +513,17 @@
       };
 
       try {
+        updateProgress('Tahap 2/5 — Mengirim permintaan ke Google Apps Script...');
         const result = await new Promise((resolve, reject) => {
           window[callbackName] = (payload) => {
             if(settled) return;
+            updateProgress('Tahap 4/5 — Respons dari Google Apps Script diterima. Memeriksa hasil storyboard...');
             settled = true;
             cleanup();
             if(!payload || payload.ok !== true || !payload.storyboard){
-              reject(new Error(payload && payload.error ? payload.error : 'Backend tidak mengirim storyboard.'));
+              const detail = payload && payload.error ? payload.error : 'Backend tidak mengirim data storyboard.';
+              const where = payload && (payload.stage || payload.where) ? ' Lokasi yang dilaporkan server: ' + (payload.stage || payload.where) + '.' : '';
+              reject(new Error('Google Apps Script/Gemini mengembalikan error: ' + detail + where));
             } else {
               resolve(payload.storyboard);
             }
@@ -536,27 +544,33 @@
             if(settled) return;
             settled = true;
             cleanup();
-            reject(new Error('Tidak dapat memuat respons Google Apps Script.'));
+            reject(new Error('Tahap pengiriman/pemuatan respons — browser gagal memuat skrip respons Google Apps Script. Permintaan mungkin sudah mencapai server, tetapi browser tidak menerima respons yang bisa dibaca. Periksa koneksi, URL deployment, dan izin akses web app.'));
+          };
+          scriptTag.onload = () => {
+            if(!settled) updateProgress('Tahap 3/5 — Skrip Google Apps Script berhasil dimuat. Menunggu hasil proses Gemini...');
           };
           timeoutId = setTimeout(() => {
             if(settled) return;
             settled = true;
             cleanup();
-            reject(new Error('Waktu tunggu storyboard habis setelah 300 detik. Periksa status sebelum mencoba lagi.'));
+            reject(new Error('Tahap menunggu hasil — tidak ada callback hasil dari Google Apps Script selama 300 detik. Server mungkin masih bekerja, berhenti, atau gagal sebelum mengirim respons. Periksa Executions di Apps Script sebelum mencoba ulang agar tidak menjalankan proses ganda.'));
           }, 300000);
           document.head.appendChild(scriptTag);
         });
 
+        updateProgress('Tahap 5/5 — Storyboard diterima. Menyimpan hasil ke browser...');
         $('storyboard').value = String(result).trim();
         storyboardApproved = false;
         safeStorage.removeItem('whatif_active_storyboard_job');
         saveDraft();
-        const successMessage = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+        const elapsed = Math.round((Date.now() - startedAt) / 1000);
+        const successMessage = 'Selesai — storyboard berhasil dibuat dan disimpan (' + elapsed + ' detik). Periksa dan edit setiap adegan sebelum menyetujuinya.';
         statusElement.textContent = successMessage;
         setStoryboardStatus(successMessage);
         $('storyboard').focus();
       } catch(error) {
-        const errorMessage = 'Pembuatan storyboard gagal: ' + (error && error.message ? error.message : String(error));
+        const elapsed = Math.round((Date.now() - startedAt) / 1000);
+        const errorMessage = 'GAGAL setelah ' + elapsed + ' detik — ' + (error && error.message ? error.message : String(error));
         statusElement.textContent = errorMessage;
         setStoryboardStatus(errorMessage);
       } finally {
