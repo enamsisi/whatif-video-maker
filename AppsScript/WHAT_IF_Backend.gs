@@ -1,5 +1,6 @@
 const MODEL = "gemini-3.5-flash-lite";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
+const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
 
 function jsonp_(callback, result) {
   return ContentService
@@ -32,6 +33,18 @@ function doGet(e) {
     } catch (imageError) {
       return jsonp_(callback, { ok: false, status: "failed", error: imageError.message || "Gagal memproses gambar." });
     }
+  }
+
+  if (action === "voiceoverStatus") {
+    const jobId = String(params.jobId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
+      return jsonp_(callback, { ok: false, status: "failed", error: "ID pekerjaan voice-over tidak valid." });
+    }
+    const cached = CacheService.getScriptCache().get(VOICEOVER_CACHE_PREFIX + jobId);
+    if (!cached) {
+      return jsonp_(callback, { ok: false, status: "failed", error: "Status pekerjaan voice-over tidak ditemukan atau masa penyimpanannya habis." });
+    }
+    return jsonp_(callback, JSON.parse(cached));
   }
 
   if (action === "storyboardStatus") {
@@ -106,6 +119,36 @@ function doPost(e) {
       body = JSON.parse(e.parameter.payload);
     } else if (e && e.postData && e.postData.contents) {
       body = JSON.parse(e.postData.contents || "{}");
+    }
+
+    if (body.type === "voiceoverStart") {
+      const jobId = String(body.jobId || "");
+      const narration = String(body.narration || "").trim();
+      const voiceStyle = String(body.voiceStyle || "energetic");
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan voice-over tidak valid.");
+      if (!narration) throw new Error("Narasi masih kosong.");
+      if (narration.length > 50000) throw new Error("Narasi terlalu panjang untuk satu proses voice-over (maksimal 50.000 karakter).");
+
+      const cache = CacheService.getScriptCache();
+      const cacheKey = VOICEOVER_CACHE_PREFIX + jobId;
+      cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing" }), 21600);
+      try {
+        const audioUrl = generateAndStoreVoiceOver_(narration, jobId, voiceStyle);
+        cache.put(cacheKey, JSON.stringify({
+          ok: true,
+          status: "completed",
+          jobId: jobId,
+          audio_url: audioUrl
+        }), 21600);
+      } catch (voiceError) {
+        cache.put(cacheKey, JSON.stringify({
+          ok: false,
+          status: "failed",
+          error: voiceError.message || "Pembuatan voice-over gagal."
+        }), 21600);
+      }
+      return ContentService.createTextOutput("VOICEOVER_JOB_RECEIVED")
+        .setMimeType(ContentService.MimeType.TEXT);
     }
 
     if (body.type === "storyboard") {
@@ -744,6 +787,147 @@ function uploadImageToR2_(base64Image, objectKey) {
     throw new Error("Upload R2 gagal (HTTP " + status + "): " + detail);
   }
 }
+
+function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  const voiceStyles = {
+    energetic: "Bersemangat dan ekspresif, artikulasi jelas, ritme hidup, tetapi tetap terdengar seperti narator edukasi profesional.",
+    natural: "Natural, hangat, santai, artikulasi jelas, seperti seseorang yang menjelaskan sesuatu dengan nyaman.",
+    documentary: "Narasi dokumenter edukasi: tenang, berwibawa, jelas, stabil, dan informatif."
+  };
+  const delivery = voiceStyles[voiceStyle] || voiceStyles.energetic;
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
+  const requestBody = {
+    model: "gemini-3.8-flash-tts",
+    input: [{
+      type: "user_input",
+      content: [{
+        type: "text",
+        text: narration,
+        annotations: [{
+          type: "speech_metadata",
+          style: "Bacakan dalam Bahasa Indonesia. " + delivery +
+            " Ucapkan semua kata dengan jelas dan alami. Jangan menambahkan kalimat, pembuka, penutup, atau komentar di luar naskah."
+        }]
+      }]
+    }],
+    response_format: {
+      type: "audio",
+      mime_type: "audio/wav",
+      sample_rate: 24000
+    },
+    generation_config: {
+      speech_config: [{ voice: "Charon" }]
+    }
+  };
+
+  const response = UrlFetchApp.fetch(endpoint, {
+    method: "post",
+    contentType: "application/json",
+    headers: { "x-goog-api-key": apiKey },
+    payload: JSON.stringify(requestBody),
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  const responseText = response.getContentText();
+  let result = {};
+  try { result = JSON.parse(responseText || "{}"); } catch (_) {}
+  if (status < 200 || status >= 300) {
+    const detail = result.error && result.error.message
+      ? result.error.message
+      : responseText.slice(0, 700);
+    throw new Error("Gemini TTS gagal (HTTP " + status + "): " + detail);
+  }
+
+  const audioBase64 = result.output_audio && result.output_audio.data
+    ? result.output_audio.data
+    : "";
+  if (!audioBase64) {
+    throw new Error("Gemini menyelesaikan permintaan tetapi tidak mengembalikan data audio WAV.");
+  }
+
+  const audioBytes = Utilities.base64Decode(audioBase64);
+  if (!audioBytes || !audioBytes.length) throw new Error("Data audio WAV dari Gemini kosong.");
+
+  const objectKey = "whatif-audio/" + jobId + ".wav";
+  uploadBytesToR2_(audioBytes, objectKey, "audio/wav");
+  const publicBase = getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\\/+$/, "");
+  const encodedKey = objectKey.split("/").map(function (part) {
+    return encodeURIComponent(part);
+  }).join("/");
+  return publicBase + "/" + encodedKey;
+}
+
+function uploadBytesToR2_(payload, objectKey, contentType) {
+  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
+  const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");
+  const secretKey = getScriptProperty_("R2_SECRET_ACCESS_KEY");
+  const bucket = getScriptProperty_("R2_BUCKET_NAME");
+  const region = getScriptProperty_("R2_REGION") || "auto";
+  const host = accountId + ".r2.cloudflarestorage.com";
+  const payloadHash = sha256Hex_(payload);
+  const canonicalUri = "/" + awsEncode_(bucket) + "/" +
+    String(objectKey).split("/").map(awsEncode_).join("/");
+  const endpoint = "https://" + host + canonicalUri;
+  const maxAttempts = 3;
+  let lastNetworkError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const now = new Date();
+    const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
+    const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+    const canonicalHeaders = "host:" + host + "\\n" +
+      "x-amz-content-sha256:" + payloadHash + "\\n" +
+      "x-amz-date:" + amzDate + "\\n";
+    const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+    const canonicalRequest = "PUT\\n" + canonicalUri + "\\n\\n" +
+      canonicalHeaders + "\\n" + signedHeaders + "\\n" + payloadHash;
+    const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
+    const stringToSign = "AWS4-HMAC-SHA256\\n" + amzDate + "\\n" +
+      credentialScope + "\\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+    const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
+    const kRegion = hmacSha256_(region, kDate);
+    const kService = hmacSha256_("s3", kRegion);
+    const kSigning = hmacSha256_("aws4_request", kService);
+    const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
+    const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
+      ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+
+    let uploadResponse;
+    try {
+      uploadResponse = UrlFetchApp.fetch(endpoint, {
+        method: "put",
+        contentType: contentType,
+        payload: payload,
+        headers: {
+          Authorization: authorization,
+          "x-amz-date": amzDate,
+          "x-amz-content-sha256": payloadHash
+        },
+        muteHttpExceptions: true
+      });
+    } catch (fetchError) {
+      lastNetworkError = fetchError;
+      if (attempt < maxAttempts) {
+        Utilities.sleep(attempt * 2500);
+        continue;
+      }
+      throw new Error("R2 tidak dapat dijangkau setelah " + maxAttempts +
+        " percobaan upload audio: " +
+        (lastNetworkError && lastNetworkError.message ? lastNetworkError.message : "kesalahan koneksi tidak diketahui"));
+    }
+
+    const uploadStatus = uploadResponse.getResponseCode();
+    if (uploadStatus >= 200 && uploadStatus < 300) return;
+    const detail = uploadResponse.getContentText().slice(0, 500);
+    if (uploadStatus >= 500 && attempt < maxAttempts) {
+      Utilities.sleep(attempt * 2500);
+      continue;
+    }
+    throw new Error("Upload audio ke R2 gagal (HTTP " + uploadStatus + "): " + detail);
+  }
+}
+
 function imageJobPublic_(job) {
   return {
     ok: true,
