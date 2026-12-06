@@ -28,6 +28,9 @@
     button.secondary{background:#30394a;color:#f5f6fa;border:1px solid #465168}
     .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .status{margin-top:12px;min-height:22px;color:#ffd0a3;font-size:.9rem}
+    .status.busy{display:flex;align-items:center;gap:9px}
+    .status.busy:before{content:'';width:13px;height:13px;flex:0 0 13px;border:2px solid #80634a;border-top-color:#ffb477;border-radius:50%;animation:statusSpin .8s linear infinite}
+    @keyframes statusSpin{to{transform:rotate(360deg)}}
     .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:18px}
     .step{border:1px solid var(--line);border-radius:11px;padding:10px 6px;text-align:center;color:var(--muted);font-size:.82rem}
     .step b{display:block;color:#fff;margin-bottom:3px}
@@ -178,6 +181,15 @@
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    // Browser storage is optional: never let it prevent the app or its buttons from starting.
+    const safeStorage = {
+      getItem(key) { try { return window.localStorage.getItem(key); } catch (error) { console.warn('Local storage unavailable:', error); return null; } },
+      setItem(key, value) { try { window.localStorage.setItem(key, String(value)); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } },
+      removeItem(key) { try { window.localStorage.removeItem(key); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } }
+    };
+    function safeJsonParse(value, fallback) {
+      try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
+    }
     const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
     const IDEAS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/mChqPwKoC4lfv2ZsmHCSO/sync';
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj';
@@ -197,15 +209,15 @@
     const keys = ['idea','duration','format','resolution','voice','style','script','storyboard'];
     function loadDraft(){
       for(const key of keys){
-        const saved = localStorage.getItem('whatif_'+key);
+        const saved = safeStorage.getItem('whatif_'+key);
         if(saved !== null && key !== 'style') $(key).value = saved;
       }
       // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
       $('style').value = '2d_illustration';
-      localStorage.setItem('whatif_style', '2d_illustration');
+      safeStorage.setItem('whatif_style', '2d_illustration');
     }
     function saveDraft(){
-      for(const key of keys) localStorage.setItem('whatif_'+key, $(key).value);
+      for(const key of keys) safeStorage.setItem('whatif_'+key, $(key).value);
     }
     function getAudioDuration(url){
       return new Promise(resolve => {
@@ -228,7 +240,7 @@
       });
     }
     function renderSceneImages(images){
-      localStorage.setItem('whatif_last_images', JSON.stringify(images));
+      safeStorage.setItem('whatif_last_images', JSON.stringify(images));
       refreshAssemblerStatus();
       const gallery = $('sceneGallery');
       gallery.replaceChildren();
@@ -286,13 +298,13 @@
           if(statusResult.status === 'completed' && statusResult.storyboard) {
             $('storyboard').value = String(statusResult.storyboard).trim();
             storyboardApproved = false;
-            localStorage.removeItem('whatif_active_storyboard_job');
+            safeStorage.removeItem('whatif_active_storyboard_job');
             saveDraft();
             $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
             return;
           }
           if(statusResult.status === 'failed' || statusResult.status === 'error') {
-            localStorage.removeItem('whatif_active_storyboard_job');
+            safeStorage.removeItem('whatif_active_storyboard_job');
             throw new Error(statusResult.message || 'Proses pembuatan storyboard gagal.');
           }
           $('storyboardStatus').textContent = 'Storyboard masih diproses di server. Status: ' + (statusResult.status || 'menunggu') + '.';
@@ -306,15 +318,15 @@
         button.textContent = 'Buat storyboard dengan AI';
       }
     }
-    const activeStoryboardJob = localStorage.getItem('whatif_active_storyboard_job');
+    const activeStoryboardJob = safeStorage.getItem('whatif_active_storyboard_job');
     if(activeStoryboardJob) resumeStoryboardJob(activeStoryboardJob);
     for(const key of keys) $(key).addEventListener('input', saveDraft);
     // Never resume image polling automatically on page load.
     // Show the last saved gallery (or the known R2 images) without contacting the job-status endpoint.
-    localStorage.removeItem('whatif_active_image_job');
+    safeStorage.removeItem('whatif_active_image_job');
     let savedSceneImages = [];
     try {
-      const parsedSceneImages = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
+      const parsedSceneImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
       if(Array.isArray(parsedSceneImages)) savedSceneImages = parsedSceneImages;
     } catch {}
     const imagesToShow = savedSceneImages.length ? savedSceneImages : RECOVERABLE_IMAGES;
@@ -390,6 +402,7 @@
       button.disabled = true;
       button.textContent = 'Sedang membuat narasi...';
       $('status').textContent = 'Mengirim ide ke AI. Mohon tunggu dan jangan tutup halaman ini.';
+      $('status').classList.add('busy');
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 28000);
 
@@ -426,6 +439,7 @@
         }
       } finally {
         clearTimeout(timeout);
+        $('status').classList.remove('busy');
         button.disabled = false;
         button.textContent = 'Buat narasi dengan AI';
       }
@@ -459,7 +473,7 @@
       const jobId = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
         : 'sb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-      localStorage.setItem('whatif_active_storyboard_job', jobId);
+      safeStorage.setItem('whatif_active_storyboard_job', jobId);
       $('storyboardStatus').textContent = 'Permintaan diterima. AI sedang menyusun storyboard di server; halaman akan memeriksa hasil secara berkala.';
       try {
         const startController = new AbortController();
@@ -497,7 +511,7 @@
           if(statusResult.status === 'completed' && statusResult.storyboard) {
             $('storyboard').value = String(statusResult.storyboard).trim();
             storyboardApproved = false;
-            localStorage.removeItem('whatif_active_storyboard_job');
+            safeStorage.removeItem('whatif_active_storyboard_job');
             saveDraft();
             $('storyboardStatus').textContent = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
             $('storyboard').focus();
@@ -563,8 +577,8 @@
       button.textContent = 'Mengirim permintaan...';
       $('imageStatus').textContent = 'Mengirim permintaan pembuatan gambar...';
       try {
-        localStorage.setItem('whatif_active_image_job', jobId);
-        localStorage.setItem('whatif_last_image_job', jobId);
+        safeStorage.setItem('whatif_active_image_job', jobId);
+        safeStorage.setItem('whatif_last_image_job', jobId);
       } catch (storageError) {
         console.warn('Penyimpanan status lokal tidak tersedia:', storageError);
       }
@@ -602,8 +616,8 @@
           if(statusResult.status === 'completed' && Array.isArray(statusResult.images) && statusResult.images.length) {
             renderSceneImages(statusResult.images);
             $('imageStatus').textContent = statusResult.images.length + ' gambar berhasil dibuat dan disimpan di R2.';
-            localStorage.setItem('whatif_last_image_job', jobId);
-            localStorage.removeItem('whatif_active_image_job');
+            safeStorage.setItem('whatif_last_image_job', jobId);
+            safeStorage.removeItem('whatif_active_image_job');
             completed = true;
             break;
           }
@@ -674,8 +688,8 @@
         $('voiceDownload').href = audioUrl;
         $('voiceDownload').style.display = 'inline-block';
         $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
-        localStorage.setItem('whatif_last_voice_url', audioUrl);
-        localStorage.setItem('whatif_last_voice_job', jobId);
+        safeStorage.setItem('whatif_last_voice_url', audioUrl);
+        safeStorage.setItem('whatif_last_voice_job', jobId);
         refreshAssemblerStatus();
       } catch(error) {
         $('voiceStatus').textContent = error instanceof TypeError
@@ -699,8 +713,8 @@
       });
     }
     function refreshAssemblerStatus(){
-      const images=JSON.parse(localStorage.getItem('whatif_last_images')||'[]');
-      const voice=localStorage.getItem('whatif_last_voice_url');
+      const images=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]', []);
+      const voice=safeStorage.getItem('whatif_last_voice_url');
       const scenes=readStoryboardScenes();
       const missing=scenes.filter(scene=>!images.some(img=>Number(img.scene)===scene.scene&&img.public_url));
       const ready=!!voice&&scenes.length>0&&images.length>0&&missing.length===0;
@@ -780,7 +794,7 @@
     }
     $('assembleVideo').addEventListener('click',async()=>{
       if(assemblyState.running)return;
-      const images=JSON.parse(localStorage.getItem('whatif_last_images')||'[]'),voiceUrl=localStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
+      const images=JSON.parse(safeStorage.getItem('whatif_last_images')||'[]'),voiceUrl=safeStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
       if(!images.length||!voiceUrl||!scenes.length){refreshAssemblerStatus();return;}
       const imageMap=new Map(images.map(x=>[Number(x.scene),x.public_url])),clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
       const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration}));
@@ -815,14 +829,14 @@
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
     });
-    const savedImages = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
+    const savedImages = JSON.parse(safeStorage.getItem('whatif_last_images') || '[]');
     renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
     $('imageStatus').textContent = savedImages.length
       ? savedImages.length + ' gambar terakhir dimuat kembali dari penyimpanan browser.'
       : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.';
     refreshAssemblerStatus();
 
-    const savedVoiceUrl = localStorage.getItem('whatif_last_voice_url');
+    const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
     if(savedVoiceUrl) {
       $('voicePlayer').src = savedVoiceUrl;
       $('voicePlayer').style.display = 'block';
@@ -831,7 +845,7 @@
       $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
       refreshAssemblerStatus();
     }
-    const savedVideoUrl = localStorage.getItem('whatif_last_video_url');
+    const savedVideoUrl = safeStorage.getItem('whatif_last_video_url');
     if(savedVideoUrl) {
       $('videoPlayer').src = savedVideoUrl;
       $('videoPlayer').style.display = 'block';
