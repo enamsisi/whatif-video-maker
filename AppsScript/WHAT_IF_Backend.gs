@@ -589,13 +589,34 @@ function generateFluxImage_(prompt, sceneNumber) {
   });
   parts.push("--" + boundary + "--\r\n");
 
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    headers: { Authorization: "Bearer " + token },
-    contentType: "multipart/form-data; boundary=" + boundary,
-    payload: parts.join(""),
-    muteHttpExceptions: true
-  });
+  // Apps Script kadang gagal menjangkau endpoint eksternal sementara.
+  // Ulangi hanya jika fetch tidak memperoleh respons HTTP sama sekali.
+  let response = null;
+  let lastFetchError = null;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      response = UrlFetchApp.fetch(url, {
+        method: "post",
+        headers: { Authorization: "Bearer " + token },
+        contentType: "multipart/form-data; boundary=" + boundary,
+        payload: parts.join(""),
+        muteHttpExceptions: true
+      });
+      lastFetchError = null;
+      break;
+    } catch (fetchError) {
+      lastFetchError = fetchError;
+      if (attempt < maxAttempts) Utilities.sleep(attempt * 2000);
+    }
+  }
+  if (!response) {
+    throw new Error(
+      "Cloudflare tidak dapat dijangkau setelah " + maxAttempts +
+      " percobaan. Kesalahan koneksi: " +
+      (lastFetchError && lastFetchError.message ? lastFetchError.message : "tidak diketahui")
+    );
+  }
 
   const status = response.getResponseCode();
   const bytes = response.getContent();
