@@ -765,7 +765,7 @@
               return;
             }
             const done = Array.isArray(payload.images) ? payload.images.length : 0;
-            const total = Array.isArray(payload.scenes) ? payload.scenes.length : '?';
+            const total = Number.isFinite(Number(payload.total)) ? payload.total : '?';
             setImageStatus('Gambar ' + done + ' dari ' + total + ' selesai. Apps Script sedang membuat gambar berikutnya...');
             if(Date.now() - startedAt > 30 * 60 * 1000){
               fail('Batas waktu 30 menit tercapai. Periksa riwayat eksekusi Apps Script sebelum mencoba ulang.');
