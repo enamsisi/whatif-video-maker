@@ -678,46 +678,72 @@ function uploadImageToR2_(base64Image, objectKey) {
   const host = accountId + ".r2.cloudflarestorage.com";
   const payload = Utilities.base64Decode(base64Image);
   const payloadHash = sha256Hex_(payload);
-  const now = new Date();
-  const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
-  const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
   const canonicalUri = "/" + awsEncode_(bucket) + "/" + String(objectKey).split("/").map(awsEncode_).join("/");
-  const canonicalHeaders = "host:" + host + "\n" +
-    "x-amz-content-sha256:" + payloadHash + "\n" +
-    "x-amz-date:" + amzDate + "\n";
-  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
-  // AWS SigV4 membutuhkan satu baris kosong setelah blok canonical headers.
-  const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
-    canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
-  const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
-  const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
-    credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
-  const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
-  const kRegion = hmacSha256_(region, kDate);
-  const kService = hmacSha256_("s3", kRegion);
-  const kSigning = hmacSha256_("aws4_request", kService);
-  const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
-  const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
-    ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
   const endpoint = "https://" + host + canonicalUri;
 
-  const response = UrlFetchApp.fetch(endpoint, {
-    method: "put",
-    contentType: "image/jpeg",
-    payload: payload,
-    headers: {
-      Authorization: authorization,
-      "x-amz-date": amzDate,
-      "x-amz-content-sha256": payloadHash
-    },
-    muteHttpExceptions: true
-  });
-  const status = response.getResponseCode();
-  if (status < 200 || status >= 300) {
-    throw new Error("Upload R2 gagal (HTTP " + status + "): " + response.getContentText().slice(0, 500));
+  // R2/Google network can occasionally drop a request before an HTTP response.
+  // Rebuild the SigV4 timestamp and signature for each retry.
+  const maxAttempts = 3;
+  let lastNetworkError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const now = new Date();
+    const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
+    const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+    const canonicalHeaders = "host:" + host + "\n" +
+      "x-amz-content-sha256:" + payloadHash + "\n" +
+      "x-amz-date:" + amzDate + "\n";
+    const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+    // AWS SigV4 requires a blank line after canonical headers.
+    const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
+      canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
+    const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
+    const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
+      credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+    const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
+    const kRegion = hmacSha256_(region, kDate);
+    const kService = hmacSha256_("s3", kRegion);
+    const kSigning = hmacSha256_("aws4_request", kService);
+    const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
+    const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
+      ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+
+    let response;
+    try {
+      response = UrlFetchApp.fetch(endpoint, {
+        method: "put",
+        contentType: "image/jpeg",
+        payload: payload,
+        headers: {
+          Authorization: authorization,
+          "x-amz-date": amzDate,
+          "x-amz-content-sha256": payloadHash
+        },
+        muteHttpExceptions: true
+      });
+    } catch (fetchError) {
+      lastNetworkError = fetchError;
+      if (attempt < maxAttempts) {
+        Utilities.sleep(attempt * 2500);
+        continue;
+      }
+      throw new Error(
+        "R2 tidak dapat dijangkau setelah " + maxAttempts +
+        " percobaan upload. Kesalahan koneksi: " +
+        (lastNetworkError && lastNetworkError.message ? lastNetworkError.message : "tidak diketahui")
+      );
+    }
+
+    const status = response.getResponseCode();
+    if (status >= 200 && status < 300) return;
+    const detail = response.getContentText().slice(0, 500);
+    // Retry temporary server-side errors, but do not retry authentication/client errors.
+    if (status >= 500 && attempt < maxAttempts) {
+      Utilities.sleep(attempt * 2500);
+      continue;
+    }
+    throw new Error("Upload R2 gagal (HTTP " + status + "): " + detail);
   }
 }
-
 function imageJobPublic_(job) {
   return {
     ok: true,
