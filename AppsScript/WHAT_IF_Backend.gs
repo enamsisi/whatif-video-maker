@@ -571,17 +571,32 @@ function generateFluxImage_(prompt, sceneNumber) {
   const token = getScriptProperty_("CLOUDFLARE_API_TOKEN");
   const url = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + FLUX_MODEL;
 
+  // Buat multipart body beserta boundary secara eksplisit agar Apps Script
+  // tidak mengirim Content-Type tanpa boundary yang dibutuhkan Cloudflare.
+  const boundary = "----WHATIF" + Utilities.getUuid().replace(/-/g, "");
+  const fields = {
+    prompt: String(prompt || ""),
+    width: "768",
+    height: "1344",
+    guidance: "4",
+    seed: String(4200 + Number(sceneNumber || 1))
+  };
+  const parts = [];
+  Object.keys(fields).forEach(function (name) {
+    parts.push(
+      "--" + boundary + "\r\n" +
+      'Content-Disposition: form-data; name="' + name + '"\r\n\r\n' +
+      fields[name] + "\r\n"
+    );
+  });
+  parts.push("--" + boundary + "--\r\n");
+  const multipartBody = parts.join("");
+
   const response = UrlFetchApp.fetch(url, {
     method: "post",
     headers: { Authorization: "Bearer " + token },
-    contentType: "multipart/form-data",
-    payload: {
-      prompt: prompt,
-      width: "768",
-      height: "1344",
-      guidance: "4",
-      seed: String(4200 + Number(sceneNumber || 1))
-    },
+    contentType: "multipart/form-data; boundary=" + boundary,
+    payload: multipartBody,
     muteHttpExceptions: true
   });
 
@@ -589,7 +604,7 @@ function generateFluxImage_(prompt, sceneNumber) {
   const body = response.getContentText();
   let data;
   try { data = JSON.parse(body); } catch (_) {
-    throw new Error("Respons FLUX bukan JSON (HTTP " + status + ").");
+    throw new Error("Respons FLUX bukan JSON (HTTP " + status + "): " + body.slice(0, 500));
   }
   if (status < 200 || status >= 300 || data.success === false) {
     const message = data.errors && data.errors.length ? data.errors.map(item => item.message).join("; ") : "HTTP " + status;
