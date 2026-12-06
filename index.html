@@ -645,12 +645,18 @@
       storyboardApproved = false;
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-      $('status').textContent = 'Narasi disetujui. Storyboard langsung mulai dibuat.';
-      // Reuse the existing storyboard workflow and status polling; do not create a second workflow path.
+      $('status').textContent = 'Narasi disetujui.';
+      // Keep an existing storyboard intact. Only start generation when no storyboard exists yet.
+      if ($('storyboard').value.trim()) {
+        $('storyboardStatus').classList.remove('busy');
+        $('storyboardStatus').textContent = 'Storyboard yang sudah ada tetap digunakan. Untuk membuat versi baru, gunakan tombol “Buat storyboard dengan AI”.';
+        return;
+      }
       if ($('generateStoryboard').disabled) {
         $('storyboardStatus').textContent = 'Storyboard sedang diproses. Status akan diperbarui di sini.';
         return;
       }
+      $('storyboardStatus').textContent = 'Narasi disetujui. Storyboard mulai dibuat otomatis.';
       $('generateStoryboard').click();
     });
 
@@ -864,6 +870,17 @@
       const status = document.getElementById('status');
       const byId = (id) => document.getElementById(id);
       if (!button || !status) return;
+
+      // Restore the last narrative status and persist every subsequent status update.
+      try {
+        const savedStatus = window.localStorage.getItem('whatif_narrative_status');
+        if (savedStatus) status.textContent = savedStatus;
+      } catch (error) { console.warn('Narrative status storage unavailable:', error); }
+      const statusObserver = new MutationObserver(() => {
+        try { window.localStorage.setItem('whatif_narrative_status', status.textContent || ''); }
+        catch (error) { console.warn('Narrative status storage unavailable:', error); }
+      });
+      statusObserver.observe(status, {childList:true, characterData:true, subtree:true});
 
       window.addEventListener('error', (event) => {
         status.classList.remove('busy');
