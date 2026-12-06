@@ -854,5 +854,96 @@
       $('renderStatus').textContent = 'Menampilkan video MP4 terakhir yang tersimpan di browser ini.';
     }
   </script>
+
+  <script>
+    // Independent safety handler: keeps narrative generation usable even if an earlier page script fails.
+    (() => {
+      const button = document.getElementById('generateNarrative');
+      const status = document.getElementById('status');
+      const byId = (id) => document.getElementById(id);
+      if (!button || !status) return;
+
+      window.addEventListener('error', (event) => {
+        status.classList.remove('busy');
+        status.textContent = 'Kesalahan JavaScript halaman: ' + (event.message || 'skrip gagal dijalankan') +
+          (event.filename ? ' (' + event.filename.split('/').pop() + ':' + event.lineno + ')' : '');
+      });
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event.reason;
+        status.classList.remove('busy');
+        status.textContent = 'Proses halaman gagal: ' + (reason && reason.message ? reason.message : String(reason));
+      });
+
+      button.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const idea = (byId('idea')?.value || '').trim();
+        const duration = Number(byId('duration')?.value);
+        if (!idea) {
+          status.classList.remove('busy');
+          status.textContent = 'Tulis ide video terlebih dahulu.';
+          byId('idea')?.focus();
+          return;
+        }
+        if (!Number.isFinite(duration) || duration < 15 || duration > 600) {
+          status.classList.remove('busy');
+          status.textContent = 'Durasi harus antara 15 sampai 600 detik.';
+          byId('duration')?.focus();
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = 'Sedang membuat narasi...';
+        status.classList.add('busy');
+        status.textContent = 'Menghubungi workflow Activepieces. Narasi lama tetap aman selama proses berlangsung.';
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 90000);
+
+        try {
+          const response = await fetch('https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              idea,
+              duration,
+              format: byId('format')?.value || '',
+              resolution: byId('resolution')?.value || '',
+              voice: byId('voice')?.value || ''
+            }),
+            signal: controller.signal
+          });
+          const result = await response.text();
+          if (!response.ok) throw new Error('Activepieces merespons dengan HTTP ' + response.status + '. ' + result.slice(0, 300));
+          if (!result.trim()) throw new Error('Workflow selesai tetapi tidak mengirim isi narasi.');
+          const scriptField = byId('script');
+          if (!scriptField) throw new Error('Kolom narasi tidak ditemukan pada halaman.');
+          scriptField.value = result.trim();
+          scriptField.dispatchEvent(new Event('input', {bubbles: true}));
+          if (byId('storyboard')) {
+            byId('storyboard').value = '';
+            byId('storyboard').dispatchEvent(new Event('input', {bubbles: true}));
+          }
+          status.classList.remove('busy');
+          status.textContent = 'Berhasil. Narasi baru diterima dari workflow Activepieces. Narasi lama telah digantikan oleh hasil baru.';
+          scriptField.focus();
+        } catch (error) {
+          status.classList.remove('busy');
+          if (error && error.name === 'AbortError') {
+            status.textContent = 'Tidak ada jawaban setelah 90 detik. Narasi lama tetap aman. Periksa riwayat workflow WHAT IF — Generate Narrative di Activepieces.';
+          } else if (error instanceof TypeError) {
+            status.textContent = 'Gagal menghubungi Activepieces (kemungkinan koneksi atau CORS). Narasi lama tetap aman. Detail: ' + error.message;
+          } else {
+            status.textContent = 'Workflow narasi gagal: ' + (error && error.message ? error.message : String(error)) + ' Narasi lama tetap aman.';
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          button.disabled = false;
+          button.textContent = 'Buat narasi dengan AI';
+        }
+      }, true);
+    })();
+  </script>
+
 </body>
 </html>
