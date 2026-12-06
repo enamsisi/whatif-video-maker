@@ -159,7 +159,7 @@
       <div class="notice">Setiap adegan menggunakan satu gambar ilustrasi lengkap dari storyboard. Tahap berikutnya menggerakkan gambar sesuai aksi adegan, lalu menggabungkan seluruh klip dengan voice-over menjadi satu video.</div>
       <p class="hint">Tahap animasi akan menggunakan gambar lengkap per adegan sebagai sumber. Setelah animasi tersedia, semua klip akan digabungkan dengan voice-over menjadi satu video.</p>
       <div class="status" id="assemblyReadiness">Memeriksa gambar dan voice-over...</div>
-      <div class="status">Video akhir akan dirakit dari klip animasi setiap adegan dan voice-over secara otomatis. Tidak perlu mengunggah klip satu per satu.</div>
+      <div class="status">Video dirakit bersama voice-over, lalu sistem mencoba menghasilkan MP4 otomatis. Jika browser hanya merekam WebM, halaman akan mengonversinya ke MP4.</div>
       <div id="motionClipFiles" hidden></div>
       <div id="motionClipList" hidden></div>
       <div class="actions"><button id="assembleVideo" type="button" disabled>Rakit video otomatis</button></div>
@@ -1139,6 +1139,31 @@
         });
       }
     }
+    async function convertWebmToMp4(webmBlob){
+      $('renderStatus').textContent='Video selesai dirakit. Menyiapkan konversi otomatis ke MP4...';
+      const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+      const { toBlobURL } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
+      const ffmpeg = new FFmpeg();
+      const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+      ffmpeg.on('progress',({progress})=>{
+        const percent=Math.max(0,Math.min(100,Math.round(progress*100)));
+        $('renderStatus').textContent='Mengonversi WebM ke MP4... '+percent+'%';
+        $('assemblyProgress').style.width=percent+'%';
+      });
+      $('renderStatus').textContent='Mengunduh mesin konversi MP4 (pertama kali bisa agak lama)...';
+      await ffmpeg.load({
+        coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
+        wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
+      });
+      $('renderStatus').textContent='Mengonversi video ke MP4. Jangan tutup halaman...';
+      await ffmpeg.writeFile('what-if-source.webm',new Uint8Array(await webmBlob.arrayBuffer()));
+      await ffmpeg.exec(['-i','what-if-source.webm','-c:v','libx264','-preset','ultrafast','-crf','27','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','what-if-video.mp4']);
+      const data=await ffmpeg.readFile('what-if-video.mp4');
+      await ffmpeg.deleteFile('what-if-source.webm');
+      await ffmpeg.deleteFile('what-if-video.mp4');
+      ffmpeg.terminate();
+      return new Blob([data.buffer],{type:'video/mp4'});
+    }
     $('assembleVideo').addEventListener('click',async()=>{
       if(assemblyState.running)return;
       const images=JSON.parse(safeStorage.getItem('whatif_last_images')||'[]'),voiceUrl=safeStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
@@ -1156,8 +1181,8 @@
         const canvas=$('assemblyCanvas'),stream=canvas.captureStream(24),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
         if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
         audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
-        const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-        if(!mime)throw new Error('Browser tidak mendukung perekaman WebM.');
+        const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+        if(!mime)throw new Error('Browser tidak mendukung perekaman video MP4 maupun WebM.');
         const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
         recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
         const stopped=new Promise(resolve=>recorder.onstop=resolve);recorder.start(1000);await audioElement.play();
@@ -1168,10 +1193,22 @@
           await playAssemblyScene(item,item.duration,cursor,audioDuration);cursor+=item.duration;
         }
         audioElement.pause();recorder.stop();await stopped;
-        const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
+        let finalBlob=new Blob(chunks,{type:recorder.mimeType||mime});
+        let finalName='what-if-video.mp4';
+        if(finalBlob.type.includes('webm')){
+          try{
+            finalBlob=await convertWebmToMp4(finalBlob);
+          }catch(conversionError){
+            console.warn('Konversi MP4 gagal; WebM tetap disediakan:',conversionError);
+            finalName='what-if-video.webm';
+            $('renderStatus').textContent='Konversi MP4 belum berhasil: '+(conversionError.message||conversionError)+'. Video WebM tetap tersedia untuk diunduh.';
+          }
+        }
+        const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
-        $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download='what-if-video.webm';$('videoDownload').style.display='inline-block';
-        $('renderStatus').textContent='Video selesai dirakit. Tekan Unduh video hasil rakitan.';$('assemblyProgress').style.width='100%';
+        $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download=finalName;$('videoDownload').style.display='inline-block';
+        if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh.';
+        $('assemblyProgress').style.width='100%';
       }catch(error){
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
