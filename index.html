@@ -188,7 +188,7 @@
     const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj';
     const STORYBOARD_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
     const IMAGE_BACKEND_URL = IDEAS_WEBHOOK_URL;
-    const VOICEOVER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/eJFEk1aTAFUFVCp2zDkgv/sync';
+    const VOICEOVER_BACKEND_URL = IDEAS_WEBHOOK_URL;
     const RENDER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/ko6v1boP9eMMxYiPUljBO/sync';
     const RENDER_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/haIhOtG2WADIEzWmUZSqC/sync';
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
@@ -883,37 +883,145 @@
       }
       saveDraft();
       const button = $('generateVoiceOver');
-      button.disabled = true;
-      button.textContent = 'Sedang membuat suara...';
-      $('voiceStatus').textContent = 'Mengirim narasi ke Gemini. Proses ini dapat memerlukan beberapa saat.';
-      $('voicePlayer').style.display = 'none';
-      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('voice-' + Date.now()));
-      try {
-        const response = await fetch(VOICEOVER_WEBHOOK_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({narration, job_id: jobId})
-        });
-        const responseText = await response.text();
-        if(!response.ok) throw new Error('Server voice-over merespons dengan status ' + response.status + '.');
-        let result;
-        try { result = JSON.parse(responseText); }
-        catch { throw new Error('Server voice-over belum mengembalikan data audio. Respons: ' + responseText.slice(0, 180)); }
-        const payload = result?.body ?? result?.data ?? result;
-        const audioUrl = payload?.audio_url ?? payload?.result?.audio_url;
-        if(!audioUrl) throw new Error(payload?.message || 'URL audio tidak ditemukan pada respons server.');
-        safeStorage.setItem('whatif_last_voice_url', audioUrl);
-        restoreSavedVoiceOver();
-        $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
-        safeStorage.setItem('whatif_last_voice_job', jobId);
-        refreshAssemblerStatus();
-      } catch(error) {
-        $('voiceStatus').textContent = error instanceof TypeError
-          ? 'Tidak dapat terhubung ke server voice-over. Periksa koneksi atau akses webhook.'
-          : (error.message || 'Terjadi kesalahan saat membuat voice-over.');
-      } finally {
+      const startedAt = Date.now();
+      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('voice-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
+      let pollTimer = null;
+      let pollScript = null;
+      let iframe = null;
+      let form = null;
+      let callbackName = null;
+      let settled = false;
+
+      const cleanup = () => {
+        if(pollTimer) clearTimeout(pollTimer);
+        if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+        if(callbackName){
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+          callbackName = null;
+        }
+        if(form && form.parentNode) form.parentNode.removeChild(form);
+        if(iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      };
+      const finishFailure = (message) => {
+        if(settled) return;
+        settled = true;
+        const elapsed = Math.round((Date.now() - startedAt) / 1000);
+        $('voiceStatus').textContent = 'GAGAL setelah ' + elapsed + ' detik — ' + message;
+        safeStorage.removeItem('whatif_active_voice_job');
+        cleanup();
         button.disabled = false;
         button.textContent = 'Buat voice-over';
+      };
+
+      button.disabled = true;
+      button.textContent = 'Sedang membuat suara...';
+      $('voiceStatus').textContent = 'Tahap 1/3 — Mengirim narasi ke Google Apps Script...';
+      $('voicePlayer').pause();
+      $('voicePlayer').removeAttribute('src');
+      $('voicePlayer').load();
+      $('voicePlayer').style.display = 'none';
+      $('voiceDownload').removeAttribute('href');
+      $('voiceDownload').style.display = 'none';
+      safeStorage.removeItem('whatif_last_voice_url');
+      safeStorage.removeItem('whatif_last_voice_job');
+      safeStorage.setItem('whatif_active_voice_job', jobId);
+      refreshAssemblerStatus();
+
+      try {
+        iframe = document.createElement('iframe');
+        iframe.name = 'whatifVoiceFrame_' + jobId;
+        iframe.style.display = 'none';
+        document.body.appendChild(iframe);
+
+        form = document.createElement('form');
+        form.method = 'POST';
+        form.action = VOICEOVER_BACKEND_URL;
+        form.target = iframe.name;
+        form.style.display = 'none';
+
+        const payload = {
+          type: 'voiceoverStart',
+          jobId,
+          narration,
+          voiceStyle: $('voice').value || 'energetic'
+        };
+        const payloadInput = document.createElement('input');
+        payloadInput.type = 'hidden';
+        payloadInput.name = 'payload';
+        payloadInput.value = JSON.stringify(payload);
+        form.appendChild(payloadInput);
+        document.body.appendChild(form);
+        form.submit();
+
+        $('voiceStatus').textContent = 'Tahap 2/3 — Gemini sedang mengubah narasi menjadi audio WAV...';
+
+        const poll = () => {
+          if(settled) return;
+          callbackName = '__whatifVoicePoll_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          window[callbackName] = (payload) => {
+            if(settled) return;
+            try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+            callbackName = null;
+            if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+            pollScript = null;
+
+            if(payload && payload.status === 'completed' && payload.audio_url){
+              settled = true;
+              safeStorage.setItem('whatif_last_voice_url', payload.audio_url);
+              safeStorage.setItem('whatif_last_voice_job', jobId);
+              safeStorage.removeItem('whatif_active_voice_job');
+              restoreSavedVoiceOver();
+              const elapsed = Math.round((Date.now() - startedAt) / 1000);
+              $('voiceStatus').textContent = 'Selesai — voice-over berhasil dibuat oleh Gemini, disimpan di R2 (' + elapsed + ' detik). Tekan putar untuk mendengarkan.';
+              refreshAssemblerStatus();
+              cleanup();
+              button.disabled = false;
+              button.textContent = 'Buat voice-over';
+              return;
+            }
+            if(payload && payload.status === 'failed'){
+              finishFailure(payload.error || 'Pembuatan voice-over gagal tanpa pesan kesalahan.');
+              return;
+            }
+            if(payload && payload.ok === false && payload.status !== 'processing'){
+              finishFailure(payload.error || 'Apps Script tidak dapat membaca status voice-over.');
+              return;
+            }
+            $('voiceStatus').textContent = 'Tahap 2/3 — Gemini sedang membuat suara. Menunggu hasil audio...';
+            if(Date.now() - startedAt > 7 * 60 * 1000){
+              finishFailure('Batas waktu 7 menit tercapai. Periksa riwayat eksekusi Apps Script sebelum mencoba ulang.');
+              return;
+            }
+            pollTimer = setTimeout(poll, 2000);
+          };
+
+          pollScript = document.createElement('script');
+          pollScript.src = VOICEOVER_BACKEND_URL + '?' + new URLSearchParams({
+            action: 'voiceoverStatus',
+            jobId,
+            callback: callbackName,
+            _: String(Date.now())
+          }).toString();
+          pollScript.onerror = () => {
+            if(settled) return;
+            if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+            pollScript = null;
+            if(Date.now() - startedAt > 60000){
+              finishFailure('Tidak dapat membaca status pekerjaan dari Apps Script selama 60 detik. Periksa URL deployment dan akses web app.');
+              return;
+            }
+            pollTimer = setTimeout(poll, 3000);
+          };
+          pollScript.onload = () => {
+            if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
+            pollScript = null;
+          };
+          document.head.appendChild(pollScript);
+        };
+
+        pollTimer = setTimeout(poll, 1500);
+      } catch(error) {
+        finishFailure(error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan pembuatan voice-over.');
       }
     });
 
