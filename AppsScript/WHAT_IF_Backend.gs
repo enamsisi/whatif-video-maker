@@ -488,7 +488,7 @@ function processImageJobStep_(jobId) {
     const scene = job.scenes[job.nextIndex];
     const prompt = createImagePrompt_(scene, job.format);
     const imageBase64 = generateFluxImage_(prompt, scene.scene);
-    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".png";
+    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".jpg";
     uploadImageToR2_(imageBase64, objectKey);
 
     job.images.push({
@@ -571,8 +571,6 @@ function generateFluxImage_(prompt, sceneNumber) {
   const token = getScriptProperty_("CLOUDFLARE_API_TOKEN");
   const url = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + FLUX_MODEL;
 
-  // Buat multipart body beserta boundary secara eksplisit agar Apps Script
-  // tidak mengirim Content-Type tanpa boundary yang dibutuhkan Cloudflare.
   const boundary = "----WHATIF" + Utilities.getUuid().replace(/-/g, "");
   const fields = {
     prompt: String(prompt || ""),
@@ -590,31 +588,55 @@ function generateFluxImage_(prompt, sceneNumber) {
     );
   });
   parts.push("--" + boundary + "--\r\n");
-  const multipartBody = parts.join("");
 
   const response = UrlFetchApp.fetch(url, {
     method: "post",
     headers: { Authorization: "Bearer " + token },
     contentType: "multipart/form-data; boundary=" + boundary,
-    payload: multipartBody,
+    payload: parts.join(""),
     muteHttpExceptions: true
   });
 
   const status = response.getResponseCode();
+  const bytes = response.getContent();
   const body = response.getContentText();
-  let data;
-  try { data = JSON.parse(body); } catch (_) {
-    throw new Error("Respons FLUX bukan JSON (HTTP " + status + "): " + body.slice(0, 500));
+  if (status < 200 || status >= 300) {
+    let detail = body.slice(0, 500);
+    try {
+      const errorData = JSON.parse(body);
+      if (errorData.errors && errorData.errors.length) {
+        detail = errorData.errors.map(function (item) { return item.message; }).join("; ");
+      }
+    } catch (_) {}
+    throw new Error("Cloudflare FLUX gagal (HTTP " + status + "): " + detail);
   }
-  if (status < 200 || status >= 300 || data.success === false) {
-    const message = data.errors && data.errors.length ? data.errors.map(item => item.message).join("; ") : "HTTP " + status;
-    throw new Error("Cloudflare FLUX gagal: " + message);
-  }
-  const image = data.result && data.result.image ? data.result.image : "";
-  if (!image) throw new Error("FLUX tidak mengembalikan data gambar.");
-  return image;
-}
 
+  // Workers AI dapat mengembalikan JSON berisi base64 atau bytes gambar langsung.
+  if (body) {
+    try {
+      const data = JSON.parse(body);
+      const image = data.result && data.result.image ? data.result.image :
+        (data.image ? data.image : "");
+      if (image) return image;
+      if (data.success === false) {
+        const message = data.errors && data.errors.length
+          ? data.errors.map(function (item) { return item.message; }).join("; ")
+          : "Cloudflare menolak permintaan.";
+        throw new Error("Cloudflare FLUX gagal: " + message);
+      }
+    } catch (error) {
+      if (String(error.message || "").indexOf("Cloudflare FLUX gagal:") === 0) throw error;
+      // Bukan JSON: lanjutkan dan perlakukan respons sebagai file gambar biner.
+    }
+  }
+
+  if (!bytes || !bytes.length) {
+    const headers = response.getHeaders();
+    const contentType = headers["Content-Type"] || headers["content-type"] || "tidak diketahui";
+    throw new Error("FLUX memberi HTTP 200 tetapi data gambar kosong (Content-Type: " + contentType + ").");
+  }
+  return Utilities.base64Encode(bytes);
+}
 function uploadImageToR2_(base64Image, objectKey) {
   const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
   const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");
@@ -648,7 +670,7 @@ function uploadImageToR2_(base64Image, objectKey) {
 
   const response = UrlFetchApp.fetch(endpoint, {
     method: "put",
-    contentType: "image/png",
+    contentType: "image/jpeg",
     payload: payload,
     headers: {
       Authorization: authorization,
