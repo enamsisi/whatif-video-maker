@@ -203,6 +203,8 @@
         const saved = safeStorage.getItem('whatif_'+key);
         if(saved !== null && key !== 'style') $(key).value = saved;
       }
+      // Restore narrative approval only when it belongs to the saved, non-empty script.
+      scriptApproved = safeStorage.getItem('whatif_script_approved') === 'true' && !!$('script').value.trim();
       // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
       $('style').value = '2d_illustration';
       safeStorage.setItem('whatif_style', '2d_illustration');
@@ -436,6 +438,7 @@
         if(!narrative.trim()) throw new Error('AI mengirim narasi kosong. Coba lagi.');
         $('script').value = narrative.trim();
         scriptApproved = false;
+        safeStorage.removeItem('whatif_script_approved');
         storyboardApproved = false;
         $('storyboard').value = '';
         saveDraft();
@@ -458,6 +461,7 @@
     });
     $('script').addEventListener('input', () => {
       scriptApproved = false;
+      safeStorage.removeItem('whatif_script_approved');
       storyboardApproved = false;
       saveDraft();
       $('generateVoiceOver').disabled = !$('script').value.trim();
@@ -657,6 +661,7 @@
       // Every narration approval requests a fresh storyboard, regardless of old storyboard content.
       if (safeStorage.getItem('whatif_active_storyboard_job')) {
         scriptApproved = true;
+        safeStorage.setItem('whatif_script_approved', 'true');
         $('generateVoiceOver').disabled = false;
         $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
         $('status').textContent = 'Narasi disetujui.';
@@ -664,6 +669,7 @@
         return;
       }
       scriptApproved = true;
+      safeStorage.setItem('whatif_script_approved', 'true');
       storyboardApproved = false;
       $('generateVoiceOver').disabled = false;
       $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
