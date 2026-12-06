@@ -246,27 +246,52 @@
       const gallery = $('sceneGallery');
       gallery.replaceChildren();
       images.forEach((scene, index) => {
+        const sceneNumber = scene.scene || index + 1;
         const card = document.createElement('article');
         card.className = 'scene-card';
-        const img = document.createElement('img');
-        img.src = scene.public_url;
-        img.alt = 'Ilustrasi adegan ' + (scene.scene || index + 1);
-        img.loading = 'lazy';
-        img.onerror = () => {
-          img.style.display = 'none';
-          const error = document.createElement('p');
-          error.className = 'hint';
-          error.textContent = 'Gambar tersimpan, tetapi URL publik Cloudflare R2 tidak dapat diakses. Periksa R2 > bucket whatif-images > Settings > Public Development URL; status akses harus Allowed.';
-          card.insertBefore(error, title);
-        };
         const title = document.createElement('strong');
-        title.textContent = 'Adegan ' + (scene.scene || index + 1);
-        const download = document.createElement('a');
-        download.href = scene.public_url;
-        download.target = '_blank';
-        download.rel = 'noopener';
-        download.textContent = 'Buka / unduh gambar';
-        card.append(img, title, download);
+        title.textContent = 'Adegan ' + sceneNumber;
+        const previews = document.createElement('div');
+        previews.className = 'scene-previews';
+
+        const addPreview = (label, url) => {
+          const preview = document.createElement('div');
+          preview.className = 'scene-preview';
+          const heading = document.createElement('span');
+          heading.className = 'scene-preview-label';
+          heading.textContent = label;
+          preview.appendChild(heading);
+
+          if (!url) {
+            const missing = document.createElement('p');
+            missing.className = 'hint';
+            missing.textContent = 'Belum tersedia pada hasil gambar ini.';
+            preview.appendChild(missing);
+          } else {
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = label + ' adegan ' + sceneNumber;
+            img.loading = 'lazy';
+            img.onerror = () => {
+              img.style.display = 'none';
+              const error = document.createElement('p');
+              error.className = 'hint';
+              error.textContent = 'Preview tidak dapat dimuat. Periksa URL publik R2.';
+              preview.insertBefore(error, link);
+            };
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = 'Buka / unduh';
+            preview.append(img, link);
+          }
+          previews.appendChild(preview);
+        };
+
+        addPreview('Background', scene.background_url || scene.public_url);
+        addPreview('Subject', scene.subject_url);
+        card.append(title, previews);
         gallery.appendChild(card);
       });
     }
