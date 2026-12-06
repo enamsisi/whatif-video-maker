@@ -22,6 +22,18 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.TEXT);
   }
 
+  if (action === "imageStatus") {
+    const jobId = String(params.jobId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
+      return jsonp_(callback, { ok: false, status: "failed", error: "ID pekerjaan gambar tidak valid." });
+    }
+    try {
+      return jsonp_(callback, processImageJobStep_(jobId));
+    } catch (imageError) {
+      return jsonp_(callback, { ok: false, status: "failed", error: imageError.message || "Gagal memproses gambar." });
+    }
+  }
+
   if (action === "storyboardStatus") {
     const jobId = String(params.jobId || "");
     if (!/^sb_[0-9]+_[0-9]+$/.test(jobId)) {
@@ -138,6 +150,30 @@ function doPost(e) {
       }
 
       return ContentService.createTextOutput("STORYBOARD_JOB_RECEIVED")
+        .setMimeType(ContentService.MimeType.TEXT);
+    }
+
+    if (body.type === "imageStart") {
+      const jobId = String(body.jobId || "");
+      const storyboard = String(body.storyboard || "").trim();
+      const format = String(body.format || "9:16");
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
+      if (!storyboard) throw new Error("Storyboard masih kosong.");
+      if (storyboard.length > 90000) throw new Error("Storyboard terlalu besar untuk antrean gambar.");
+      const scenes = parseStoryboardScenes_(storyboard);
+      if (!scenes.length) throw new Error("Tidak ditemukan unit gambar berformat ADEGAN pada storyboard.");
+      const job = {
+        ok: true,
+        jobId: jobId,
+        status: "processing",
+        format: format,
+        scenes: scenes,
+        nextIndex: 0,
+        images: [],
+        createdAt: new Date().toISOString()
+      };
+      CacheService.getScriptCache().put(IMAGE_JOB_PREFIX + jobId, JSON.stringify(job), 21600);
+      return ContentService.createTextOutput("IMAGE_JOB_RECEIVED")
         .setMimeType(ContentService.MimeType.TEXT);
     }
 
@@ -405,4 +441,231 @@ ATURAN KELUARAN:
 
   if (!output) throw new Error("Gemini tidak menghasilkan storyboard.");
   return output;
+}
+
+
+const IMAGE_JOB_PREFIX = "whatif_image_job_";
+const FLUX_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+
+function parseStoryboardScenes_(storyboard) {
+  const text = String(storyboard || "").replace(/\r/g, "");
+  const matches = text.match(/(?:^|\n)\s*ADEGAN\s+\d+\s*\|\s*DURASI\s*:[^\n]*(?:\n|$)[\s\S]*?(?=\n\s*ADEGAN\s+\d+\s*\||$)/gi) || [];
+  return matches.map((block, index) => {
+    const numberMatch = block.match(/ADEGAN\s+(\d+)/i);
+    const durationMatch = block.match(/DURASI\s*:\s*([0-9]+(?:[.,][0-9]+)?)/i);
+    return {
+      scene: numberMatch ? Number(numberMatch[1]) : index + 1,
+      duration_seconds: durationMatch ? Number(durationMatch[1].replace(",", ".")) : 5,
+      storyboard: block.trim()
+    };
+  }).filter(scene => scene.storyboard);
+}
+
+function processImageJobStep_(jobId) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = IMAGE_JOB_PREFIX + jobId;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) {
+    const busyJob = cache.get(cacheKey);
+    return busyJob ? JSON.parse(busyJob) : { ok: false, status: "failed", error: "Pekerjaan gambar tidak ditemukan." };
+  }
+
+  try {
+    const cached = cache.get(cacheKey);
+    if (!cached) return { ok: false, status: "failed", error: "Pekerjaan gambar tidak ditemukan atau masa penyimpanannya habis." };
+    const job = JSON.parse(cached);
+
+    if (job.status === "completed" || job.status === "failed") return job;
+
+    if (job.nextIndex >= job.scenes.length) {
+      job.status = "completed";
+      cache.put(cacheKey, JSON.stringify(job), 21600);
+      return job;
+    }
+
+    const scene = job.scenes[job.nextIndex];
+    const prompt = createImagePrompt_(scene, job.format);
+    const imageBase64 = generateFluxImage_(prompt, scene.scene);
+    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".png";
+    uploadImageToR2_(imageBase64, objectKey);
+
+    job.images.push({
+      scene: scene.scene,
+      duration_seconds: scene.duration_seconds,
+      public_url: getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/$/, "") + "/" + objectKey
+    });
+    job.nextIndex += 1;
+    job.status = job.nextIndex >= job.scenes.length ? "completed" : "processing";
+    job.updatedAt = new Date().toISOString();
+    cache.put(cacheKey, JSON.stringify(job), 21600);
+    return job;
+  } catch (error) {
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      const job = JSON.parse(cached);
+      job.status = "failed";
+      job.error = error.message || "Pembuatan gambar gagal.";
+      job.failedScene = job.scenes && job.scenes[job.nextIndex] ? job.scenes[job.nextIndex].scene : null;
+      cache.put(cacheKey, JSON.stringify(job), 21600);
+      return job;
+    }
+    throw error;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function createImagePrompt_(scene, format) {
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  const prompt = `
+Ubah storyboard berikut menjadi SATU prompt gambar yang lengkap dan spesifik untuk model pembuat gambar.
+Jangan menambah fakta, objek, karakter, atau kejadian yang tidak disebutkan dalam storyboard.
+Gambar harus secara langsung menjelaskan isi narasi terkait, bukan sekadar suasana umum.
+
+IDENTITAS VISUAL WAJIB DAN KONSISTEN:
+- Ilustrasi 2D editorial edukatif, seperti halaman-halaman dari satu buku gambar/ensiklopedia lama yang sama.
+- Background selalu kertas tua berwarna krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut.
+- Outline bersih, tegas, konsisten; bentuk proporsional; pewarnaan halus; detail cukup; bayangan 2D lembut.
+- Palet warna hangat dan harmonis tetapi objek tetap kaya warna, jelas, dan mudah dibedakan.
+- Pertahankan gaya ilustrator, ketebalan garis, teknik pewarnaan, tekstur, pencahayaan, dan tampilan kertas yang sama pada setiap gambar.
+- Jika karakter atau objek yang sama muncul lagi, pertahankan desain dan ciri visualnya.
+- Satu ilustrasi utuh, bukan kolase, bukan panel, bukan sprite, bukan foto, bukan 3D.
+- Komposisi portrait 9:16 jika format ${format} adalah 9:16; jika format lain, ikuti rasio ${format}.
+- Tidak ada teks, huruf, angka, label, watermark, atau logo.
+- Tidak ada gerakan, blur gerak, kamera, zoom, atau pan. Ini satu gambar statis.
+- Narator adalah voice-over dan tidak boleh tampil sebagai karakter.
+
+KELUARAN:
+Hanya satu paragraf prompt gambar berbahasa Inggris. Jelaskan subjek, tindakan/kondisi statis, detail visual penting, susunan komposisi, dan latar kertas tua. Jangan sertakan komentar atau label.
+
+STORYBOARD:
+${scene.storyboard}
+`;
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { "x-goog-api-key": apiKey },
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.25, maxOutputTokens: 900 }
+    }),
+    muteHttpExceptions: true
+  });
+  const data = JSON.parse(response.getContentText());
+  if (response.getResponseCode() !== 200) {
+    throw new Error(data.error && data.error.message ? data.error.message : "Gemini gagal menyusun prompt gambar.");
+  }
+  const output = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim()
+    : "";
+  if (!output) throw new Error("Gemini tidak menghasilkan prompt untuk adegan " + scene.scene + ".");
+  return output;
+}
+
+function generateFluxImage_(prompt, sceneNumber) {
+  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
+  const token = getScriptProperty_("CLOUDFLARE_API_TOKEN");
+  const url = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + FLUX_MODEL;
+
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    headers: { Authorization: "Bearer " + token },
+    contentType: "multipart/form-data",
+    payload: {
+      prompt: prompt,
+      width: "768",
+      height: "1344",
+      guidance: "4",
+      seed: String(4200 + Number(sceneNumber || 1))
+    },
+    muteHttpExceptions: true
+  });
+
+  const status = response.getResponseCode();
+  const body = response.getContentText();
+  let data;
+  try { data = JSON.parse(body); } catch (_) {
+    throw new Error("Respons FLUX bukan JSON (HTTP " + status + ").");
+  }
+  if (status < 200 || status >= 300 || data.success === false) {
+    const message = data.errors && data.errors.length ? data.errors.map(item => item.message).join("; ") : "HTTP " + status;
+    throw new Error("Cloudflare FLUX gagal: " + message);
+  }
+  const image = data.result && data.result.image ? data.result.image : "";
+  if (!image) throw new Error("FLUX tidak mengembalikan data gambar.");
+  return image;
+}
+
+function uploadImageToR2_(base64Image, objectKey) {
+  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
+  const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");
+  const secretKey = getScriptProperty_("R2_SECRET_ACCESS_KEY");
+  const bucket = getScriptProperty_("R2_BUCKET_NAME");
+  const region = getScriptProperty_("R2_REGION") || "auto";
+  const host = accountId + ".r2.cloudflarestorage.com";
+  const payload = Utilities.base64Decode(base64Image);
+  const payloadHash = sha256Hex_(payload);
+  const now = new Date();
+  const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
+  const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+  const canonicalUri = "/" + awsEncode_(bucket) + "/" + String(objectKey).split("/").map(awsEncode_).join("/");
+  const canonicalHeaders = "host:" + host + "\n" +
+    "x-amz-content-sha256:" + payloadHash + "\n" +
+    "x-amz-date:" + amzDate + "\n";
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
+    canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
+  const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
+  const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
+    credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+  const kDate = hmacSha256_(Utilities.newBlob(dateStamp).getBytes(), Utilities.newBlob("AWS4" + secretKey).getBytes());
+  const kRegion = hmacSha256_(Utilities.newBlob(region).getBytes(), kDate);
+  const kService = hmacSha256_(Utilities.newBlob("s3").getBytes(), kRegion);
+  const kSigning = hmacSha256_(Utilities.newBlob("aws4_request").getBytes(), kService);
+  const signature = bytesToHex_(hmacSha256_(Utilities.newBlob(stringToSign).getBytes(), kSigning));
+  const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
+    ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+  const endpoint = "https://" + host + canonicalUri;
+
+  const response = UrlFetchApp.fetch(endpoint, {
+    method: "put",
+    contentType: "image/png",
+    payload: payload,
+    headers: {
+      Authorization: authorization,
+      "x-amz-date": amzDate,
+      "x-amz-content-sha256": payloadHash
+    },
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  if (status < 200 || status >= 300) {
+    throw new Error("Upload R2 gagal (HTTP " + status + "): " + response.getContentText().slice(0, 500));
+  }
+}
+
+function getScriptProperty_(name) {
+  const value = PropertiesService.getScriptProperties().getProperty(name);
+  if (!value) throw new Error("Script Property " + name + " belum tersedia.");
+  return value.trim();
+}
+
+function sha256Hex_(bytes) {
+  return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
+}
+
+function hmacSha256_(value, key) {
+  return Utilities.computeHmacSha256Signature(value, key);
+}
+
+function bytesToHex_(bytes) {
+  return bytes.map(byte => ("0" + ((byte + 256) % 256).toString(16)).slice(-2)).join("");
+}
+
+function awsEncode_(value) {
+  return encodeURIComponent(String(value)).replace(/[!'()*]/g, character =>
+    "%" + character.charCodeAt(0).toString(16).toUpperCase()
+  );
 }
