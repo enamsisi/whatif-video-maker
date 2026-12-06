@@ -116,6 +116,12 @@
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
       <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
+      </div>
+      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
+      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
+      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
       <p class="hint">Saat narasi disetujui, storyboard langsung dibuat otomatis. Voice-over tetap bisa dibuat setelah narasi disetujui.</p>
     </section>
 
@@ -142,17 +148,6 @@
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
       <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
-    </section>
-
-    <section class="panel">
-      <h2>06 — Voice-over narasi</h2>
-      <div class="notice">Setelah narasi disetujui, buat suara berbahasa Indonesia. Audio akan disimpan di Cloudflare R2 dan bisa diputar di sini.</div>
-      <div class="actions">
-        <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
-      </div>
-      <div class="status" id="voiceStatus" role="status" aria-live="polite">Setujui narasi terlebih dahulu.</div>
-      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
-      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
     </section>
 
     <section class="panel">
