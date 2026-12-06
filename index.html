@@ -344,8 +344,6 @@
       if(Array.isArray(parsedSceneImages)) savedSceneImages = parsedSceneImages;
     } catch {}
     const imagesToShow = savedSceneImages.length ? savedSceneImages : RECOVERABLE_IMAGES;
-    renderSceneImages(imagesToShow);
-    $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
     $('generateIdeas').addEventListener('click', async () => {
       const button = $('generateIdeas');
       const result = $('ideasResult');
@@ -740,6 +738,9 @@
     });
 
     const assemblyState = { clips: [], running: false, lastUrl: null };
+    // Render saved images only after assemblyState exists; renderSceneImages calls refreshAssemblerStatus().
+    renderSceneImages(imagesToShow);
+    $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
     function readStoryboardScenes(){
       const raw = $('storyboard').value || '';
       const blocks = raw.split(/(?=^ADEGAN\s+\d+\s*\|)/m).filter(x => /^ADEGAN\s+\d+/m.test(x));
