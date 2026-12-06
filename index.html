@@ -783,7 +783,10 @@
             }
             if(payload.status === 'failed'){
               const sceneInfo = payload.failedScene ? ' pada adegan ' + payload.failedScene : '';
-              fail((payload.error || 'Pembuatan gambar gagal tanpa pesan kesalahan.') + sceneInfo);
+              const diagnostic = payload.promptDiagnostic && payload.promptDiagnostic.prompt
+                ? '\n\nPrompt bahasa Inggris yang dikirim ke FLUX:\n' + payload.promptDiagnostic.prompt
+                : '';
+              fail((payload.error || 'Pembuatan gambar gagal tanpa pesan kesalahan.') + sceneInfo + diagnostic);
               return;
             }
             const done = Array.isArray(payload.images) ? payload.images.length : 0;
