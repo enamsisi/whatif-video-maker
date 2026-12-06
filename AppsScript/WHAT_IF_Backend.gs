@@ -413,6 +413,10 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Sudut pandang orang ketiga. Narator hanya berupa suara voice-over dan tidak boleh tampil sebagai karakter.
 - Jangan menampilkan teks, label, judul, watermark, logo, atau tulisan acak di dalam ilustrasi.
 - Jika narasi menyebut jabatan, profesi, merek generik, atau identitas melalui tulisan, gambarkan maknanya melalui bentuk objek, pakaian, atau konteks visual; jangan meminta model menulis label.
+- Gunakan bahasa visual yang sederhana dan sehari-hari. Ubah istilah abstrak, singkatan, jabatan, atau ungkapan menjadi gambaran yang bisa langsung dilihat.
+- Profesi dan jabatan boleh ditampilkan secara langsung. Tunjukkan melalui orang, pakaian kerja, peralatan, kegiatan, dan tempat kerja yang relevan; jangan menghindari profesi hanya karena namanya.
+- Contoh: "CEO" dapat digambarkan sebagai seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" sebagai seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menjelaskan makna.
+- Pilih deskripsi yang mudah dipahami model gambar. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa penjelasan bentuk atau tindakan yang terlihat.
 - Pilih penggambaran netral, informatif, dan tidak grafis untuk topik yang berpotensi sensitif. Jangan menambahkan detail sensitif yang tidak disebutkan narasi.
 - Objek dan situasi sehari-hari yang wajar (misalnya kendaraan, furnitur, makanan, tempat kerja, dan benda rumah tangga) tetap boleh digambarkan secara langsung; jangan menghindarinya hanya karena nama atau kategorinya.
 
@@ -582,6 +586,10 @@ function createImagePrompt_(scene, format) {
 Ubah storyboard berikut menjadi SATU prompt gambar yang lengkap dan spesifik untuk model pembuat gambar.
 Jangan menambah fakta, objek, karakter, atau kejadian yang tidak disebutkan dalam storyboard.
 Gambar harus secara langsung menjelaskan isi narasi terkait, bukan sekadar suasana umum.
+Gunakan bahasa sederhana, konkret, dan mudah dibayangkan. Terjemahkan istilah abstrak, singkatan, jabatan, profesi, dan ungkapan sehari-hari menjadi deskripsi visual yang jelas.
+Profesi dan jabatan boleh digambarkan secara langsung melalui orang, pakaian kerja, peralatan, aktivitas, dan lingkungan kerja yang relevan. Jangan menghindari profesi hanya karena nama atau bidang pekerjaannya.
+Contoh: "CEO" menjadi seseorang yang duduk di kursi eksekutif di ruang kantor; "rebahan" menjadi seseorang yang berbaring santai di sofa. Jangan mengandalkan tulisan atau label untuk menyampaikan makna.
+Jelaskan apa yang terlihat, siapa atau apa subjeknya, tindakan atau posisinya, dan susunan objeknya. Hindari istilah rumit, metafora yang tidak dijelaskan, dan kata abstrak tanpa bentuk visual yang nyata.
 
 IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Ilustrasi 2D editorial edukatif, seperti halaman-halaman dari satu buku gambar/ensiklopedia lama yang sama.
