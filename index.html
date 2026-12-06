@@ -346,19 +346,17 @@
     const activeStoryboardJob = localStorage.getItem('whatif_active_storyboard_job');
     if(activeStoryboardJob) resumeStoryboardJob(activeStoryboardJob);
     for(const key of keys) $(key).addEventListener('input', saveDraft);
-    const resumeJobId = new URLSearchParams(window.location.search).get('job_id')
-      || localStorage.getItem('whatif_active_image_job')
-      || localStorage.getItem('whatif_last_image_job');
-    if(resumeJobId === RECOVERABLE_JOB_ID) {
-      renderSceneImages(RECOVERABLE_IMAGES);
-      localStorage.removeItem('whatif_active_image_job');
-      localStorage.setItem('whatif_last_image_job', RECOVERABLE_JOB_ID);
-      $('imageStatus').textContent = '8 gambar sudah tersedia di Cloudflare R2. Tidak ada proses pembuatan gambar yang berjalan.';
-    } else if(resumeJobId) {
-      localStorage.setItem('whatif_last_image_job', resumeJobId);
-      localStorage.setItem('whatif_active_image_job', resumeJobId);
-      resumeImageJob(resumeJobId);
-    }
+    // Never resume image polling automatically on page load.
+    // Show the last saved gallery (or the known R2 images) without contacting the job-status endpoint.
+    localStorage.removeItem('whatif_active_image_job');
+    let savedSceneImages = [];
+    try {
+      const parsedSceneImages = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
+      if(Array.isArray(parsedSceneImages)) savedSceneImages = parsedSceneImages;
+    } catch {}
+    const imagesToShow = savedSceneImages.length ? savedSceneImages : RECOVERABLE_IMAGES;
+    renderSceneImages(imagesToShow);
+    $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
     $('generateIdeas').addEventListener('click', async () => {
       const button = $('generateIdeas');
       const result = $('ideasResult');
