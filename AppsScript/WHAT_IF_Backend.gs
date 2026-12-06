@@ -309,7 +309,7 @@ function generateStoryboard(script, duration, format, resolution) {
   if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
 
   const prompt = `
-Buat STORYBOARD VISUAL untuk video edukasi WHAT IF? berbahasa Indonesia. Tugas utama: membaca seluruh narasi, memahami alur gagasan, lalu menentukan GAMBAR-GAMBAR yang benar-benar diperlukan untuk menjelaskan cerita. Jangan membagi narasi berdasarkan jumlah kalimat atau durasi tetap.
+Buat RANGKAIAN ILUSTRASI untuk video edukasi WHAT IF? berdasarkan narasi lengkap di bawah. Tugasmu adalah mengubah setiap bagian informasi yang diceritakan menjadi gambar ilustrasi yang secara langsung memperlihatkan isi penjelasan tersebut. Ini BUKAN storyboard film dan BUKAN daftar adegan dramatis.
 
 NARASI LENGKAP:
 ${script}
@@ -318,65 +318,65 @@ DURASI TARGET VIDEO: ${duration} detik
 FORMAT: ${format}
 RESOLUSI: ${resolution}
 
-KONSEP VISUAL WHAT IF:
-- Ilustrasi digital 2D modern bergaya editorial, bukan 3D, bukan fotorealistik, bukan anime, dan bukan gaya chibi.
-- Outline bersih, tegas, jelas, konsisten ketebalannya.
-- Bentuk sederhana, mudah dikenali, proporsional, ekspresif. Anatomi karakter dan skala objek harus wajar.
-- Gunakan outline rapi seperlunya, pewarnaan bersih, gradasi dan bayangan 2D yang halus.
-- Pilih palet warna yang menarik, harmonis, kaya namun terkontrol; gunakan kontras warna untuk menonjolkan subjek utama.
-- Palet warna konsisten antar gambar; hindari perubahan gaya.
-- Latar ilustrasi 2D relevan dan cukup detail, bukan putih kosong.
-- Jaga konsistensi desain karakter berulang: wajah, rambut, pakaian, warna, aksesori, proporsi.
-- Komposisi mudah dibaca dengan subjek utama jelas.
-- Ikuti format yang diminta; untuk 9:16 gunakan portrait.
-- Sudut pandang orang ketiga. Narator hanya berupa voice-over; jangan tampilkan narator, presenter, host, atau karakter yang berbicara ke kamera.
-- Jangan meniru merek, logo, atau karakter berhak cipta.
+IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
+- Semua gambar harus terlihat seperti halaman-halaman dari SATU BUKU ILUSTRASI EDUKATIF yang sama.
+- Latar utama selalu berupa kertas tua/vintage paper: krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut dan tidak mengganggu keterbacaan. Nuansa seperti sedang melihat ilustrasi di dalam buku gambar lama.
+- Pertahankan tampilan halaman kertas yang sama pada seluruh gambar. Jangan berganti menjadi latar putih polos, latar foto, latar sinematik, atau latar digital modern.
+- Ilustrasi 2D editorial edukatif dengan gambar tangan yang rapi: outline bersih dan konsisten, bentuk proporsional, pewarnaan halus, detail cukup, dan bayangan 2D lembut.
+- Gunakan palet warna terbatas yang harmonis dan sedikit hangat agar cocok dengan kertas tua. Warna objek tetap jelas dan mudah dibedakan; jangan membuat semua objek cokelat atau kusam.
+- Jaga ketebalan garis, teknik pewarnaan, tingkat detail, tekstur, pencahayaan, dan nuansa warna tetap sama dari gambar pertama sampai terakhir.
+- Hasil harus terasa seperti ilustrasi dalam ensiklopedia atau buku pengetahuan bergambar yang dibuat oleh satu ilustrator, bukan kumpulan gambar dari sumber atau gaya berbeda.
+- Jika karakter, makhluk, benda, atau lokasi yang sama muncul lagi, pertahankan ciri visual dan desainnya. Sebutkan kembali ciri pentingnya secara konsisten pada deskripsi gambar berikutnya.
+- Gambar harus berupa ilustrasi utuh dengan latar halaman yang menyatu. Bukan kolase panel, bukan kumpulan ikon terpisah, bukan sprite, dan bukan objek 3D.
+- Format ${format}; jika 9:16, susun ilustrasi secara portrait dan pastikan subjek utama tetap terlihat utuh.
+- Sudut pandang orang ketiga. Narator hanya berupa suara voice-over dan tidak boleh tampil sebagai karakter.
+- Jangan menampilkan teks, label, judul, watermark, logo, atau tulisan acak di dalam ilustrasi, kecuali informasi tertulis memang mutlak diperlukan untuk menjelaskan materi.
 
-ATURAN MENENTUKAN JUMLAH GAMBAR — SANGAT PENTING:
-- Baca dan pahami seluruh narasi dari awal sampai akhir sebelum menentukan storyboard.
-- Satu gambar mewakili satu UNIT GAGASAN VISUAL, bukan otomatis satu kalimat dan bukan satu durasi tetap.
-- Jika beberapa kalimat pendek masih menjelaskan gagasan, situasi, tempat, dan momen yang sama, GABUNGKAN menjadi satu gambar.
-- Jika satu kalimat panjang memuat beberapa kejadian, perubahan situasi, lokasi, atau gagasan yang secara visual perlu ditampilkan terpisah, PECAH menjadi beberapa gambar.
-- Buat gambar baru hanya ketika ada kebutuhan visual yang jelas: perubahan gagasan, aksi/peristiwa penting, tempat, waktu, skala, atau akibat yang perlu diperlihatkan.
-- Jangan membuat gambar baru hanya karena narasi berganti kalimat.
-- Jangan menggabungkan bagian narasi yang membutuhkan visual berbeda hanya demi mengurangi jumlah gambar.
-- Tidak ada target jumlah gambar tetap. Jangan memaksakan 8–10 gambar atau jumlah tertentu. Video 60 detik bisa membutuhkan sedikit atau banyak gambar tergantung isi narasi.
-- Pastikan seluruh narasi tercakup berurutan, tanpa bagian hilang, diulang, diringkas, atau dipindahkan.
-- Field NARASI setiap gambar harus berisi kutipan persis dan berurutan dari naskah sumber. Gabungan beberapa kalimat diperbolehkan jika masih satu unit gagasan visual.
-- Durasi setiap gambar mengikuti banyaknya narasi yang ditempelkan pada gambar itu dan kecepatan baca wajar. Gunakan estimasi yang totalnya mendekati durasi target. Jangan membagi rata secara otomatis. Durasi final nantinya akan diselaraskan dengan voice-over.
+PRINSIP UTAMA: GAMBAR HARUS MEMPERLIHATKAN APA YANG SEDANG DICERITAKAN:
+- Setiap gambar wajib menggambarkan objek, proses, hubungan sebab-akibat, tempat, atau dampak yang benar-benar disebutkan dalam bagian narasi terkait.
+- Jangan hanya menggambarkan suasana umum, orang yang sedang berpikir, orang yang sedang berbicara, atau pemandangan dekoratif jika itu tidak menjelaskan isi narasi.
+- Pilih visual yang paling informatif dan konkret. Jika narasi menjelaskan proses di dalam tubuh, bumi, mesin, atau benda, gambarkan proses atau bagian dalamnya dengan cara ilustratif yang mudah dipahami.
+- Jika narasi menyebut angka, perbandingan, perubahan, atau akibat, visualisasikan informasi tersebut secara relevan tanpa mengarang data baru.
+- Jangan menambahkan objek, peristiwa, karakter, atau akibat yang tidak didukung oleh narasi.
+- Satu gambar boleh memuat beberapa elemen jika semuanya menjelaskan satu gagasan yang sama. Jangan memaksakan satu gambar untuk materi yang membutuhkan penjelasan visual berbeda.
 
-ARAH PRODUKSI GAMBAR DAN GERAKAN:
-- Setiap unit storyboard menghasilkan SATU ilustrasi 2D utuh, bukan kumpulan sprite, bukan background terpisah, dan bukan layer objek.
-- Ilustrasi harus sudah memiliki komposisi, karakter, objek, dan latar yang lengkap serta menarik ketika diam.
-- Jangan mengandalkan gerakan karakter atau objek yang tidak akan dibuat. Gambar harus tetap menyampaikan inti gagasan tanpa animasi objek.
-- Animasi tahap berikutnya hanya menggunakan gerakan kamera pada gambar utuh: zoom in/out, pan/slide kiri-kanan-atas-bawah, atau kamera diam.
-- Pilih gerakan kamera yang membantu fokus visual dan alur narasi. Jangan memberi gerakan kamera hanya sebagai hiasan.
-- Jangan meminta AI memisahkan objek, membuat rig, atau menghasilkan video.
-- Hindari komposisi terlalu lebar atau terlalu jauh; sisakan ruang yang cukup agar pan/zoom tidak memotong subjek penting.
-- Tentukan titik fokus kamera dan arah gerakan dengan jelas.
+ATURAN MEMBAGI NARASI MENJADI GAMBAR:
+- Baca dan pahami seluruh narasi dari awal sampai akhir sebelum menyusun gambar.
+- Bagi narasi menjadi bagian-bagian pendek yang masing-masing dapat dijelaskan dengan satu ilustrasi utuh.
+- Tentukan pembagian berdasarkan informasi yang disampaikan dan kebutuhan visual, bukan pergantian adegan film, lokasi dramatis, atau jumlah kalimat.
+- Beberapa kalimat boleh digabung jika semuanya menjelaskan objek, proses, atau gagasan visual yang sama.
+- Pecah bagian panjang ketika terdapat beberapa fakta, tahapan proses, objek, atau akibat berbeda yang lebih jelas jika ditampilkan dalam gambar terpisah.
+- Durasi setiap gambar dihitung dari panjang bagian narasi yang diwakilinya dengan kecepatan baca voice-over Bahasa Indonesia yang wajar. Jangan membagi durasi rata secara otomatis.
+- MAKSIMAL DURASI SATU GAMBAR ADALAH 5 DETIK. Tidak boleh ada gambar berdurasi lebih dari 5 detik.
+- Jika bagian narasi membutuhkan lebih dari 5 detik untuk dibacakan, pecah menjadi beberapa gambar yang masing-masing menjelaskan bagian informasi secara berurutan.
+- Bagian pendek boleh memiliki durasi kurang dari 5 detik. Jangan memperpanjang gambar hanya untuk memenuhi batas maksimal.
+- Sebagai perkiraan awal, gunakan sekitar 2–3 kata per detik, lalu sesuaikan berdasarkan jeda dan kepadatan informasi. Pastikan seluruh kutipan narasi tercakup berurutan tanpa terlewat atau diulang.
+- Total durasi seluruh gambar harus mendekati durasi target ${duration} detik. Utamakan kecocokan dengan narasi dan batas maksimal 5 detik per gambar; jangan mengarang atau menghilangkan bagian narasi demi mengejar total.
+- Field NARASI harus berisi kutipan persis dari naskah sumber. Jika seluruh kutipan gambar disambungkan, hasilnya harus sama dengan narasi sumber dari awal sampai akhir.
 
-FORMAT WAJIB SETIAP GAMBAR:
+GERAKAN DAN KAMERA:
+- Gambar adalah ilustrasi statis. Tidak diperlukan gerakan karakter, gerakan objek, animasi, gerakan kamera, zoom, atau pan.
+- Isi field KAMERA dengan: none.
+- Isi field GERAKAN dengan kode: none.
+- Jangan menulis instruksi gerakan apa pun di dalam deskripsi VISUAL.
+
+FORMAT WAJIB SETIAP GAMBAR (PERTAHANKAN NAMA FIELD INI UNTUK KOMPATIBILITAS SISTEM):
 ADEGAN 1 | DURASI: ... detik
 NARASI: kutipan persis dari naskah yang diwakili gambar ini
-GAGASAN_VISUAL: inti gagasan yang harus dipahami penonton
-VISUAL: deskripsi lengkap ilustrasi 2D utuh, subjek, ekspresi/pose, objek, latar, dan hubungan antar elemen
-KOMPOSISI: jenis shot, sudut pandang, posisi subjek, ruang kosong, dan titik fokus
-KAMERA: instruksi gerakan kamera yang akan diterapkan pada gambar utuh
-GERAKAN: tepat satu kode: zoomIn, zoomOut, slideLeft, slideRight, slideUp, slideDown, none
-LINGKUNGAN: lokasi, latar, waktu, suasana, dan elemen pendukung.
+GAGASAN_VISUAL: informasi utama yang harus dipahami penonton
+VISUAL: deskripsi lengkap ilustrasi 2D yang secara langsung memperlihatkan isi narasi, termasuk objek/proses, bentuk, detail penting, dan latar kertas tua
+KOMPOSISI: susunan ilustrasi pada halaman, posisi subjek, dan titik fokus
+KAMERA: none
+GERAKAN: none
+LINGKUNGAN: latar atau konteks yang relevan, tetap menyatu dengan tampilan halaman kertas tua
 
-PANDUAN DURASI:
-- Perkirakan durasi berdasarkan panjang kutipan narasi pada gambar dengan kecepatan voice-over dokumenter yang wajar.
-- Tambahkan waktu visual singkat jika gambar perlu ditahan agar informasi terbaca.
-- Jangan membuat semua gambar berdurasi sama.
-- Jumlah durasi seluruh gambar harus mendekati durasi target, tetapi jangan mengorbankan cakupan narasi atau logika visual.
-
-KELUARAN:
+ATURAN KELUARAN:
 - Keluarkan storyboard saja tanpa pembuka atau penutup.
-- Gunakan format field di atas secara konsisten untuk setiap gambar.
-- Nomor ADEGAN berurutan mulai dari 1. Setiap ADEGAN adalah satu unit gambar, bukan pembagian kalimat atau durasi tetap.
-- Pastikan kutipan NARASI seluruh gambar jika disambungkan kembali sama persis dengan narasi sumber, dari awal sampai akhir.
-- Jangan menyertakan prompt video AI, aksi gerak karakter, atau objek yang harus dianimasikan.
+- Nomori gambar berurutan mulai dari ADEGAN 1. Label ADEGAN dipertahankan hanya agar sistem lama tetap kompatibel; maknanya adalah satu unit gambar ilustrasi, bukan adegan film.
+- Setiap gambar harus bisa dibuat secara mandiri dan tetap terlihat sebagai bagian dari buku ilustrasi yang sama.
+- Jangan membuat gerakan kamera, animasi, atau aksi yang tidak bisa ditampilkan oleh gambar statis.
+- Jangan mengubah urutan narasi. Jangan menambah, meringkas, mengulang, atau menghilangkan kutipan narasi.
+- Pastikan gambar benar-benar menjelaskan apa yang sedang dikatakan narator, bukan sekadar gambar dekoratif.
 `;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
