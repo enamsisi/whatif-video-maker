@@ -622,11 +622,11 @@ function uploadImageToR2_(base64Image, objectKey) {
   const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
   const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
     credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
-  const kDate = hmacSha256_(Utilities.newBlob(dateStamp).getBytes(), Utilities.newBlob("AWS4" + secretKey).getBytes());
-  const kRegion = hmacSha256_(Utilities.newBlob(region).getBytes(), kDate);
-  const kService = hmacSha256_(Utilities.newBlob("s3").getBytes(), kRegion);
-  const kSigning = hmacSha256_(Utilities.newBlob("aws4_request").getBytes(), kService);
-  const signature = bytesToHex_(hmacSha256_(Utilities.newBlob(stringToSign).getBytes(), kSigning));
+  const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
+  const kRegion = hmacSha256_(region, kDate);
+  const kService = hmacSha256_("s3", kRegion);
+  const kSigning = hmacSha256_("aws4_request", kService);
+  const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
   const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
     ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
   const endpoint = "https://" + host + canonicalUri;
