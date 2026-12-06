@@ -488,10 +488,11 @@
       }
 
       const approveButton = $('approveScript');
-      const statusElement = $('storyboardStatus');
+      const statusElement = $('scriptApprovalStatus');
       approveButton.disabled = true;
       approveButton.textContent = 'Membuat storyboard...';
       statusElement.classList.add('busy');
+      statusElement.textContent = 'Narasi disetujui. Gemini sedang menyusun storyboard 2D. Mohon tunggu, proses ini dapat memerlukan beberapa menit.';
       setStoryboardStatus('Narasi disetujui. Gemini sedang menyusun storyboard 2D. Mohon tunggu, proses ini dapat memerlukan beberapa menit.');
       // Give the mobile browser a chance to paint the loading indicator before the request starts.
       await new Promise(resolve => requestAnimationFrame(resolve));
@@ -550,10 +551,14 @@
         storyboardApproved = false;
         safeStorage.removeItem('whatif_active_storyboard_job');
         saveDraft();
-        setStoryboardStatus('Storyboard berhasil dibuat melalui Google Apps Script dan Gemini. Periksa dan edit setiap adegan sebelum menyetujuinya.');
+        const successMessage = 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.';
+        statusElement.textContent = successMessage;
+        setStoryboardStatus(successMessage);
         $('storyboard').focus();
       } catch(error) {
-        setStoryboardStatus('Pembuatan storyboard gagal: ' + (error && error.message ? error.message : String(error)));
+        const errorMessage = 'Pembuatan storyboard gagal: ' + (error && error.message ? error.message : String(error));
+        statusElement.textContent = errorMessage;
+        setStoryboardStatus(errorMessage);
       } finally {
         cleanup();
         statusElement.classList.remove('busy');
