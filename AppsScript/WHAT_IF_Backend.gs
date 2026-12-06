@@ -159,7 +159,7 @@ function doPost(e) {
       const format = String(body.format || "9:16");
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
       if (!storyboard) throw new Error("Storyboard masih kosong.");
-      if (storyboard.length > 90000) throw new Error("Storyboard terlalu besar untuk antrean gambar.");
+      if (storyboard.length > 70000) throw new Error("Storyboard terlalu besar untuk antrean gambar (maksimal 70.000 karakter).");
       const scenes = parseStoryboardScenes_(storyboard);
       if (!scenes.length) throw new Error("Tidak ditemukan unit gambar berformat ADEGAN pada storyboard.");
       const job = {
@@ -172,7 +172,9 @@ function doPost(e) {
         images: [],
         createdAt: new Date().toISOString()
       };
-      CacheService.getScriptCache().put(IMAGE_JOB_PREFIX + jobId, JSON.stringify(job), 21600);
+      const serializedJob = JSON.stringify(job);
+      if (serializedJob.length > 95000) throw new Error("Data antrean gambar terlalu besar untuk penyimpanan sementara.");
+      CacheService.getScriptCache().put(IMAGE_JOB_PREFIX + jobId, serializedJob, 21600);
       return ContentService.createTextOutput("IMAGE_JOB_RECEIVED")
         .setMimeType(ContentService.MimeType.TEXT);
     }
@@ -467,7 +469,7 @@ function processImageJobStep_(jobId) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) {
     const busyJob = cache.get(cacheKey);
-    return busyJob ? JSON.parse(busyJob) : { ok: false, status: "failed", error: "Pekerjaan gambar tidak ditemukan." };
+    return busyJob ? imageJobPublic_(JSON.parse(busyJob)) : { ok: false, status: "failed", error: "Pekerjaan gambar tidak ditemukan." };
   }
 
   try {
@@ -475,12 +477,12 @@ function processImageJobStep_(jobId) {
     if (!cached) return { ok: false, status: "failed", error: "Pekerjaan gambar tidak ditemukan atau masa penyimpanannya habis." };
     const job = JSON.parse(cached);
 
-    if (job.status === "completed" || job.status === "failed") return job;
+    if (job.status === "completed" || job.status === "failed") return imageJobPublic_(job);
 
     if (job.nextIndex >= job.scenes.length) {
       job.status = "completed";
       cache.put(cacheKey, JSON.stringify(job), 21600);
-      return job;
+      return imageJobPublic_(job);
     }
 
     const scene = job.scenes[job.nextIndex];
@@ -498,7 +500,7 @@ function processImageJobStep_(jobId) {
     job.status = job.nextIndex >= job.scenes.length ? "completed" : "processing";
     job.updatedAt = new Date().toISOString();
     cache.put(cacheKey, JSON.stringify(job), 21600);
-    return job;
+    return imageJobPublic_(job);
   } catch (error) {
     const cached = cache.get(cacheKey);
     if (cached) {
@@ -507,7 +509,7 @@ function processImageJobStep_(jobId) {
       job.error = error.message || "Pembuatan gambar gagal.";
       job.failedScene = job.scenes && job.scenes[job.nextIndex] ? job.scenes[job.nextIndex].scene : null;
       cache.put(cacheKey, JSON.stringify(job), 21600);
-      return job;
+      return imageJobPublic_(job);
     }
     throw error;
   } finally {
@@ -616,7 +618,7 @@ function uploadImageToR2_(base64Image, objectKey) {
     "x-amz-date:" + amzDate + "\n";
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
   const canonicalRequest = "PUT\n" + canonicalUri + "\n\n" +
-    canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
+    canonicalHeaders + signedHeaders + "\n" + payloadHash;
   const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
   const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
     credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
@@ -644,6 +646,19 @@ function uploadImageToR2_(base64Image, objectKey) {
   if (status < 200 || status >= 300) {
     throw new Error("Upload R2 gagal (HTTP " + status + "): " + response.getContentText().slice(0, 500));
   }
+}
+
+function imageJobPublic_(job) {
+  return {
+    ok: true,
+    jobId: job.jobId,
+    status: job.status,
+    total: job.scenes ? job.scenes.length : 0,
+    completed: job.nextIndex || 0,
+    images: job.images || [],
+    error: job.error || "",
+    failedScene: job.failedScene || null
+  };
 }
 
 function getScriptProperty_(name) {
