@@ -349,13 +349,14 @@
     const resumeJobId = new URLSearchParams(window.location.search).get('job_id')
       || localStorage.getItem('whatif_active_image_job')
       || localStorage.getItem('whatif_last_image_job');
-    if(resumeJobId) {
+    if(resumeJobId === RECOVERABLE_JOB_ID) {
+      renderSceneImages(RECOVERABLE_IMAGES);
+      localStorage.removeItem('whatif_active_image_job');
+      localStorage.setItem('whatif_last_image_job', RECOVERABLE_JOB_ID);
+      $('imageStatus').textContent = '8 gambar sudah tersedia di Cloudflare R2. Tidak ada proses pembuatan gambar yang berjalan.';
+    } else if(resumeJobId) {
       localStorage.setItem('whatif_last_image_job', resumeJobId);
       localStorage.setItem('whatif_active_image_job', resumeJobId);
-      if(resumeJobId === RECOVERABLE_JOB_ID) {
-        renderSceneImages(RECOVERABLE_IMAGES);
-        $('imageStatus').textContent = 'Menampilkan 8 gambar yang sudah tersimpan di Cloudflare R2. Sedang menyinkronkan status pekerjaan...';
-      }
       resumeImageJob(resumeJobId);
     }
     $('generateIdeas').addEventListener('click', async () => {
