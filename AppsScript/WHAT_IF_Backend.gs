@@ -404,6 +404,11 @@ IDENTITAS VISUAL WAJIB — KUNCI GAYA UNTUK SEMUA GAMBAR:
 - Latar utama selalu berupa kertas tua/vintage paper: krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut dan tidak mengganggu keterbacaan. Nuansa seperti sedang melihat ilustrasi di dalam buku gambar lama.
 - Pertahankan tampilan halaman kertas yang sama pada seluruh gambar. Jangan berganti menjadi latar putih polos, latar foto, latar sinematik, atau latar digital modern.
 - Ilustrasi 2D editorial edukatif dengan gambar tangan yang rapi: outline bersih dan konsisten, bentuk proporsional, pewarnaan halus, detail cukup, dan bayangan 2D lembut.
+- Buat gambar terasa HIDUP dan ekspresif, bukan seperti ikon datar atau ilustrasi katalog yang kaku. Gunakan pose tubuh alami dan komunikatif, gestur jelas, ekspresi wajah sesuai emosi narasi, serta interaksi manusia dengan benda yang masuk akal.
+- Untuk momen penting, pilih satu momen visual yang kuat: sudut tubuh sedikit dinamis, objek utama terlihat jelas, dan komposisi memiliki kedalaman melalui foreground, subjek utama, dan latar.
+- Gunakan pencahayaan ilustratif lebih tegas: highlight hangat, bayangan 2D lebih kaya, kontras terang-gelap terkontrol, serta aksen warna pada objek penting. Tetap seperti ilustrasi 2D yang dilukis tangan di buku tua, bukan foto, 3D, atau poster film.
+- Ekspresi dan dramatisasi harus berasal dari kejadian yang benar-benar disebut narasi. Jangan menambahkan ledakan, efek ajaib, gerakan ekstrem, atau emosi berlebihan yang tidak didukung cerita.
+- Hindari pose kaku menghadap kamera, senyum generik, dan susunan objek seperti katalog. Perlihatkan hubungan dan reaksi antar-subjek bila memang ada dalam narasi.
 - Gunakan palet warna terbatas yang harmonis dan sedikit hangat agar cocok dengan kertas tua. Warna objek tetap jelas dan mudah dibedakan; jangan membuat semua objek cokelat atau kusam.
 - Jaga ketebalan garis, teknik pewarnaan, tingkat detail, tekstur, pencahayaan, dan nuansa warna tetap sama dari gambar pertama sampai terakhir.
 - Hasil harus terasa seperti ilustrasi dalam ensiklopedia atau buku pengetahuan bergambar yang dibuat oleh satu ilustrator, bukan kumpulan gambar dari sumber atau gaya berbeda.
@@ -614,6 +619,10 @@ IDENTITAS VISUAL WAJIB DAN KONSISTEN:
 - Ilustrasi 2D editorial edukatif, seperti halaman-halaman dari satu buku gambar/ensiklopedia lama yang sama.
 - Background selalu kertas tua berwarna krem kekuningan, tekstur serat kertas halus, sedikit noda usia yang sangat lembut.
 - Outline bersih, tegas, konsisten; bentuk proporsional; pewarnaan halus; detail cukup; bayangan 2D lembut.
+- Buat ilustrasi terasa hidup dan ekspresif: gunakan gestur tubuh alami, pose komunikatif, ekspresi wajah sesuai narasi, dan interaksi jelas antara manusia dengan objek.
+- Untuk momen penting, gunakan komposisi dinamis yang tetap mudah dibaca, kedalaman foreground-tengah-latar, pencahayaan hangat terarah, highlight, bayangan 2D lebih kaya, dan kontras warna terkontrol.
+- Hindari pose kaku, senyum generik, dan susunan seperti katalog. Jangan menambah efek dramatis atau emosi yang tidak disebutkan dalam storyboard.
+- Tetap pertahankan ilustrasi 2D editorial buku tua; bukan foto, bukan 3D, bukan poster film.
 - Palet warna hangat dan harmonis tetapi objek tetap kaya warna, jelas, dan mudah dibedakan.
 - Pertahankan gaya ilustrator, ketebalan garis, teknik pewarnaan, tekstur, pencahayaan, dan tampilan kertas yang sama pada setiap gambar.
 - Jika karakter atau objek yang sama muncul lagi, pertahankan desain dan ciri visualnya.
