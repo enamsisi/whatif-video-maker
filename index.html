@@ -68,7 +68,6 @@
         <button class="secondary" id="generateIdeas" type="button">Generate Ide</button>
         <button id="generateNarrative" type="button">Buat narasi dengan AI</button>
       </div>
-      <div class="status" id="status" role="status" aria-live="polite">Narasi terakhir tetap tersimpan. Tekan tombol untuk membuat narasi baru.</div>
       <div id="ideasResult" class="notice" style="display:none;margin-top:14px"></div>
       <p class="hint">Target produksi: satu video selesai per hari. Tidak perlu membuat banyak video atau mengejar durasi tertentu.</p>
       <p class="hint">Klik Generate Ide untuk meminta 5 ide baru. Pilih salah satu untuk mengisi kolom ide, lalu buat narasinya.</p>
@@ -115,6 +114,7 @@
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
         <button id="approveScript" type="button">Setujui narasi</button>
       </div>
+      <div class="status" id="status" role="status" aria-live="polite">Narasi terakhir tetap tersimpan. Tekan tombol untuk membuat narasi baru.</div>
       <div class="actions">
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
       </div>
@@ -269,8 +269,25 @@
         gallery.appendChild(card);
       });
     }
+    function restoreSavedVoiceOver() {
+      const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
+      if (!savedVoiceUrl) return false;
+      const player = $('voicePlayer');
+      player.src = savedVoiceUrl;
+      player.style.display = 'block';
+      player.load();
+      const download = $('voiceDownload');
+      download.href = savedVoiceUrl;
+      download.style.display = 'inline-block';
+      $('voiceStatus').textContent = 'Voice-over terakhir dimuat dari penyimpanan browser. Tekan putar untuk mendengarkan.';
+      player.addEventListener('error', () => {
+        $('voiceStatus').textContent = 'Data voice-over masih tersimpan, tetapi file audio tidak dapat dimuat dari alamat penyimpanannya.';
+      }, {once:true});
+      return true;
+    }
     // Image jobs are never resumed or polled automatically.
     loadDraft();
+    restoreSavedVoiceOver();
     $('generateVoiceOver').disabled = !$('script').value.trim();
     $('voiceStatus').textContent = $('script').value.trim()
       ? 'Narasi tersimpan dimuat. Kamu bisa langsung membuat voice-over.'
@@ -680,12 +697,9 @@
         const payload = result?.body ?? result?.data ?? result;
         const audioUrl = payload?.audio_url ?? payload?.result?.audio_url;
         if(!audioUrl) throw new Error(payload?.message || 'URL audio tidak ditemukan pada respons server.');
-        $('voicePlayer').src = audioUrl;
-        $('voicePlayer').style.display = 'block';
-        $('voiceDownload').href = audioUrl;
-        $('voiceDownload').style.display = 'inline-block';
-        $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
         safeStorage.setItem('whatif_last_voice_url', audioUrl);
+        restoreSavedVoiceOver();
+        $('voiceStatus').textContent = 'Voice-over berhasil dibuat dan disimpan. Tekan tombol putar untuk mendengarkan.';
         safeStorage.setItem('whatif_last_voice_job', jobId);
         refreshAssemblerStatus();
       } catch(error) {
@@ -833,15 +847,7 @@
       : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.');
     refreshAssemblerStatus();
 
-    const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
-    if(savedVoiceUrl) {
-      $('voicePlayer').src = savedVoiceUrl;
-      $('voicePlayer').style.display = 'block';
-      $('voiceDownload').href = savedVoiceUrl;
-      $('voiceDownload').style.display = 'inline-block';
-      $('voiceStatus').textContent = 'Menampilkan voice-over terakhir yang tersimpan di browser ini.';
-      refreshAssemblerStatus();
-    }
+    refreshAssemblerStatus();
     const savedVideoUrl = safeStorage.getItem('whatif_last_video_url');
     if(savedVideoUrl) {
       $('videoPlayer').src = savedVideoUrl;
