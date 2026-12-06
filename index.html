@@ -487,7 +487,14 @@
         return;
       }
 
-      setStoryboardStatus('Narasi disetujui. Mengirim narasi ke Google Apps Script dan Gemini untuk menyusun storyboard 2D.');
+      const approveButton = $('approveScript');
+      const statusElement = $('storyboardStatus');
+      approveButton.disabled = true;
+      approveButton.textContent = 'Membuat storyboard...';
+      statusElement.classList.add('busy');
+      setStoryboardStatus('Narasi disetujui. Gemini sedang menyusun storyboard 2D. Mohon tunggu, proses ini dapat memerlukan beberapa menit.');
+      // Give the mobile browser a chance to paint the loading indicator before the request starts.
+      await new Promise(resolve => requestAnimationFrame(resolve));
       const backendUrl = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
       const callbackName = '__whatifStoryboard_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
       let scriptTag;
@@ -549,6 +556,9 @@
         setStoryboardStatus('Pembuatan storyboard gagal: ' + (error && error.message ? error.message : String(error)));
       } finally {
         cleanup();
+        statusElement.classList.remove('busy');
+        approveButton.disabled = false;
+        approveButton.textContent = 'Setujui narasi';
       }
     }
     $('storyboard').addEventListener('input', () => {
