@@ -478,49 +478,6 @@
       saveDraft();
       $('status').textContent = 'Edit narasi tersimpan di browser ini.';
     });
-    $('prepareMotionPrompts').addEventListener('click', () => {
-      const raw = $('storyboard').value.trim();
-      if(!raw || !storyboardApproved) {
-        $('motionStatus').textContent = 'Buat dan setujui storyboard terlebih dahulu.';
-        return;
-      }
-      const blocks = raw.split(/(?=^ADEGAN\s+\d+\s*\|)/m).filter(x => /^ADEGAN\s+\d+/m.test(x));
-      const candidates = blocks.map(block => {
-        const scene = (block.match(/^ADEGAN\s+(\d+)/m) || [])[1] || '?';
-        const type = (block.match(/^TIPE_VISUAL:\s*(VIDEO_AI|STILL)/mi) || [])[1] || 'STILL';
-        const match = block.match(/^PROMPT_VIDEO_AI:\s*([\s\S]*?)(?=\n[A-Z_]+:|$)/mi);
-        return {scene,type,prompt:match ? match[1].trim() : ''};
-      }).filter(x => x.type === 'VIDEO_AI' && x.prompt);
-      const selected = candidates.slice(0,4);
-      const gallery = $('motionPromptGallery');
-      gallery.replaceChildren();
-      if(!selected.length) {
-        $('motionStatus').textContent = 'Storyboard belum memiliki prompt klip video. Buat ulang storyboard setelah memilih gaya visual.';
-        return;
-      }
-      selected.forEach((item,index) => {
-        const card = document.createElement('div');
-        card.className = 'scene-card';
-        const title = document.createElement('strong');
-        title.textContent = 'Klip ' + (index+1) + ' · Adegan ' + item.scene;
-        const prompt = document.createElement('textarea');
-        prompt.value = item.prompt;
-        prompt.rows = 5;
-        prompt.style.minHeight = '120px';
-        const copy = document.createElement('button');
-        copy.type = 'button';
-        copy.className = 'secondary';
-        copy.textContent = 'Salin prompt';
-        copy.addEventListener('click', async () => {
-          await navigator.clipboard.writeText(prompt.value);
-          copy.textContent = 'Tersalin';
-        });
-        card.append(title,prompt,copy);
-        gallery.appendChild(card);
-      });
-      $('motionStatus').textContent = selected.length + ' prompt klip siap. Buat klip 4–8 detik di Google Flow, lalu unduh hasilnya.';
-    });
-
     $('generateStoryboard').addEventListener('click', async () => {
       const script = $('script').value.trim();
       if(!script){
@@ -892,6 +849,11 @@
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
     });
+    const savedImages = JSON.parse(localStorage.getItem('whatif_last_images') || '[]');
+    renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
+    $('imageStatus').textContent = savedImages.length
+      ? savedImages.length + ' gambar terakhir dimuat kembali dari penyimpanan browser.'
+      : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.';
     refreshAssemblerStatus();
 
     const savedVoiceUrl = localStorage.getItem('whatif_last_voice_url');
