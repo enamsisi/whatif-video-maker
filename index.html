@@ -890,14 +890,14 @@
   </script>
 
   <script>
-    // Independent safety handler: keeps narrative generation usable even if an earlier page script fails.
+    // Independent safety handler: sends narrative requests to the Google Apps Script backend.
     (() => {
       const button = document.getElementById('generateNarrative');
       const status = document.getElementById('status');
       const byId = (id) => document.getElementById(id);
+      const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
       if (!button || !status) return;
 
-      // Restore the last narrative status and persist every subsequent status update.
       try {
         const savedStatus = window.localStorage.getItem('whatif_narrative_status');
         if (savedStatus) status.textContent = savedStatus;
@@ -941,26 +941,59 @@
         button.disabled = true;
         button.textContent = 'Sedang membuat narasi...';
         status.classList.add('busy');
-        status.textContent = 'Menghubungi workflow Activepieces. Narasi lama tetap aman selama proses berlangsung.';
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 90000);
+        status.textContent = 'Menghubungi Google Apps Script dan Gemini. Narasi lama tetap aman selama proses berlangsung.';
+
+        const callbackName = '__whatifNarrative_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        let scriptTag;
+        let timeoutId;
+        let settled = false;
+
+        const cleanup = () => {
+          if (timeoutId) clearTimeout(timeoutId);
+          if (scriptTag && scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        };
 
         try {
-          const response = await fetch('https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
+          const result = await new Promise((resolve, reject) => {
+            window[callbackName] = (payload) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (!payload || payload.ok !== true || !payload.text) {
+                reject(new Error(payload && payload.error ? payload.error : 'Backend tidak mengirim narasi.'));
+              } else {
+                resolve(payload.text);
+              }
+            };
+
+            const params = new URLSearchParams({
+              action: 'narrative',
+              callback: callbackName,
               idea,
-              duration,
-              format: byId('format')?.value || '',
-              resolution: byId('resolution')?.value || '',
-              voice: byId('voice')?.value || ''
-            }),
-            signal: controller.signal
+              duration: String(duration),
+              format: byId('format')?.value || '9:16',
+              resolution: byId('resolution')?.value || '1080x1920',
+              voice: byId('voice')?.value || 'energetic'
+            });
+
+            scriptTag = document.createElement('script');
+            scriptTag.src = BACKEND_URL + '?' + params.toString();
+            scriptTag.onerror = () => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              reject(new Error('Tidak dapat memuat respons Google Apps Script.'));
+            };
+            timeoutId = setTimeout(() => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              reject(new Error('Waktu tunggu habis setelah 180 detik.'));
+            }, 180000);
+            document.head.appendChild(scriptTag);
           });
-          const result = await response.text();
-          if (!response.ok) throw new Error('Activepieces merespons dengan HTTP ' + response.status + '. ' + result.slice(0, 300));
-          if (!result.trim()) throw new Error('Workflow selesai tetapi tidak mengirim isi narasi.');
+
           const scriptField = byId('script');
           if (!scriptField) throw new Error('Kolom narasi tidak ditemukan pada halaman.');
           scriptField.value = result.trim();
@@ -970,19 +1003,13 @@
             byId('storyboard').dispatchEvent(new Event('input', {bubbles: true}));
           }
           status.classList.remove('busy');
-          status.textContent = 'Berhasil. Narasi baru diterima dari workflow Activepieces. Narasi lama telah digantikan oleh hasil baru.';
+          status.textContent = 'Berhasil. Narasi baru diterima dari Google Apps Script dan Gemini. Narasi lama telah digantikan oleh hasil baru.';
           scriptField.focus();
         } catch (error) {
           status.classList.remove('busy');
-          if (error && error.name === 'AbortError') {
-            status.textContent = 'Tidak ada jawaban setelah 90 detik. Narasi lama tetap aman. Periksa riwayat workflow WHAT IF — Generate Narrative di Activepieces.';
-          } else if (error instanceof TypeError) {
-            status.textContent = 'Gagal menghubungi Activepieces (kemungkinan koneksi atau CORS). Narasi lama tetap aman. Detail: ' + error.message;
-          } else {
-            status.textContent = 'Workflow narasi gagal: ' + (error && error.message ? error.message : String(error)) + ' Narasi lama tetap aman.';
-          }
+          status.textContent = 'Pembuatan narasi gagal: ' + (error && error.message ? error.message : String(error)) + ' Narasi lama tetap aman.';
         } finally {
-          clearTimeout(timeoutId);
+          cleanup();
           button.disabled = false;
           button.textContent = 'Buat narasi dengan AI';
         }
