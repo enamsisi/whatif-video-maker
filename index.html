@@ -970,8 +970,18 @@
       const missing=scenes.filter(scene=>!images.some(img=>Number(img.scene)===scene.scene&&img.public_url));
       const ready=!!voice&&scenes.length>0&&images.length>0&&missing.length===0;
       const node=$('assemblyReadiness');if(!node)return;
-      node.textContent=ready?'Siap: '+images.length+' gambar dan voice-over tersedia otomatis. '+scenes.filter(x=>x.type==='VIDEO_AI').length+' adegan direncanakan untuk klip bergerak.':'Menunggu hasil otomatis. Gambar: '+images.length+' · Voice-over: '+(voice?'tersedia':'belum tersedia')+' · Adegan tanpa gambar: '+missing.map(x=>x.scene).join(', ');
+      if(ready){
+        node.textContent='Siap dirakit: '+images.length+' gambar, '+scenes.length+' adegan, dan voice-over tersedia.';
+      }else{
+        const reasons=[];
+        if(!scenes.length)reasons.push('storyboard belum terbaca');
+        if(!images.length)reasons.push('gambar belum tersedia');
+        if(voice===null||voice==='')reasons.push('voice-over belum tersedia');
+        if(missing.length)reasons.push('gambar belum ada untuk adegan '+missing.map(x=>x.scene).join(', '));
+        node.textContent='Belum bisa dirakit: '+reasons.join('; ')+'.';
+      }
       $('assembleVideo').disabled=!ready||assemblyState.running;
+      $('assembleVideo').textContent=assemblyState.running?'Sedang merakit video...':'Rakit video otomatis';
     }
     function renderMotionClipList(){
       const node=$('motionClipList');node.replaceChildren();
@@ -1169,8 +1179,8 @@
       ? savedImages.length + ' gambar terakhir dimuat kembali dari penyimpanan browser.'
       : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.');
     refreshAssemblerStatus();
-
-    refreshAssemblerStatus();
+    // Never restore an old conversion error as if it were the current run's status.
+    $('renderStatus').textContent='Siap untuk merakit video. Status konversi sebelumnya tidak dipakai ulang.';
     const savedVideoUrl = safeStorage.getItem('whatif_last_video_url');
     if(savedVideoUrl) {
       $('videoPlayer').src = savedVideoUrl;
@@ -1191,7 +1201,7 @@
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
-      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','animationStatus','renderStatus'];
+      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','animationStatus'];
       persistentStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
