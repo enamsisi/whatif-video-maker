@@ -1293,8 +1293,18 @@
         const element = document.getElementById(id);
         if (!element) return;
         try {
-          const saved = window.localStorage.getItem('whatif_status_' + id);
-          if (saved !== null) element.textContent = saved;
+          const storageKey = 'whatif_status_' + id;
+          const saved = window.localStorage.getItem(storageKey);
+          // A voice-over polling message cannot be resumed after a page reload.
+          // Do not restore an old "Tahap..." message, or its spinner would run forever.
+          const staleVoiceProgress = id === 'voiceStatus' && saved !== null &&
+            /sedang|membuat|menunggu|menghubungi|menyiapkan|memproses|mengirim|tahap [0-9]+\\//i.test(saved);
+          if (staleVoiceProgress) {
+            window.localStorage.removeItem(storageKey);
+            element.classList.remove('busy');
+          } else if (saved !== null) {
+            element.textContent = saved;
+          }
         } catch (error) { console.warn('Status restore unavailable for ' + id, error); }
         const observer = new MutationObserver(() => {
           try { window.localStorage.setItem('whatif_status_' + id, element.textContent || ''); }
