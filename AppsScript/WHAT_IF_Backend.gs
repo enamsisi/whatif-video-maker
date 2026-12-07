@@ -630,7 +630,7 @@ function processImageJobStep_(jobId) {
     job.images.push({
       scene: scene.scene,
       duration_seconds: scene.duration_seconds,
-      public_url: getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/$/, "") + "/" + objectKey
+      public_url: getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/$/, "") + "/" + objectKey + "?v=" + encodeURIComponent(jobId)
     });
     job.nextIndex += 1;
     job.status = job.nextIndex >= job.scenes.length ? "completed" : "processing";
@@ -1016,7 +1016,7 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
   const encodedKey = objectKey.split("/").map(function (part) {
     return encodeURIComponent(part);
   }).join("/");
-  return publicBase + "/" + encodedKey;
+  return publicBase + "/" + encodedKey + "?v=" + encodeURIComponent(jobId);
 }
 
 function uploadBytesToR2_(payload, objectKey, contentType) {
