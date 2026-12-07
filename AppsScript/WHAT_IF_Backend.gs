@@ -197,8 +197,7 @@ function doPost(e) {
     }
 
     if (body.type === "imageStart") {
-      const jobId = String(body.jobId || "");      const storyboard = String(body.storyboard || "").trim();
-      const format = String(body.format || "9:16");
+      const jobId = String(body.jobId || "");      const storyboard = String(body.storyboard || "").trim();      const format = String(body.format || "9:16");
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
       if (!storyboard) throw new Error("Storyboard masih kosong.");
       if (storyboard.length > 70000) throw new Error("Storyboard terlalu besar untuk antrean gambar (maksimal 70.000 karakter).");
@@ -384,8 +383,7 @@ Narator hanya berupa suara voice-over dan tidak tampil sebagai karakter.
   return output;
 }
 function generateStoryboard(script, duration, format, resolution) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
-  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
 
   const prompt = `
 TUGAS:
@@ -560,7 +558,25 @@ function processImageJobStep_(jobId) {
       generatedAt: new Date().toISOString()
     };
     cache.put(cacheKey, JSON.stringify(job), 21600);
-    const imageBase64 = generateFluxImage_(prompt, scene.scene);
+    let imageBase64;
+    try {
+      imageBase64 = generateFluxImage_(prompt, scene.scene);
+    } catch (imageError) {
+      // Beberapa prompt netral dapat salah ditandai oleh filter. Susun ulang sekali
+      // dengan bahasa yang lebih sederhana tanpa mengubah isi storyboard.
+      if (!/output has been flagged|choose another prompt/i.test(String(imageError.message || ""))) {
+        throw imageError;
+      }
+      const revisedPrompt = rewriteFlaggedImagePrompt_(scene, prompt);
+      job.lastPromptDiagnostic = {
+        scene: scene.scene,
+        prompt: String(revisedPrompt || "").slice(0, 3500),
+        rewrittenAfterFlag: true,
+        generatedAt: new Date().toISOString()
+      };
+      cache.put(cacheKey, JSON.stringify(job), 21600);
+      imageBase64 = generateFluxImage_(revisedPrompt, scene.scene);
+    }
     const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".jpg";
     uploadImageToR2_(imageBase64, objectKey);
 
@@ -572,8 +588,7 @@ function processImageJobStep_(jobId) {
     job.nextIndex += 1;
     job.status = job.nextIndex >= job.scenes.length ? "completed" : "processing";
     job.updatedAt = new Date().toISOString();
-    cache.put(cacheKey, JSON.stringify(job), 21600);
-    return imageJobPublic_(job);
+    cache.put(cacheKey, JSON.stringify(job), 21600);    return imageJobPublic_(job);
   } catch (error) {
     const cached = cache.get(cacheKey);
     if (cached) {
@@ -670,6 +685,55 @@ ${scene.storyboard}
   return output;
 }
 
+function rewriteFlaggedImagePrompt_(scene, originalPrompt) {
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk penyusunan ulang prompt.");
+
+  const prompt = `
+Tulis ulang prompt gambar berikut menjadi versi yang lebih sederhana, netral, dan lugas untuk ilustrasi edukasi sehari-hari.
+
+Tujuan:
+- Pertahankan seluruh makna storyboard, objek utama, jumlah objek, kondisi, hubungan posisi, tulisan, angka, dan konteks.
+- Jangan menghapus informasi penting atau mengubah maksud adegan.
+- Gunakan kata-kata deskriptif biasa dan spesifik. Hindari kata sifat berlebihan, suasana dramatis, atau frasa yang tidak diperlukan untuk menggambar adegan.
+- Gambarkan situasi biasa secara apa adanya. Jangan menambahkan orang, tindakan, konflik, bahaya, kerusakan, atau unsur lain yang tidak ada di storyboard.
+- Pertahankan gaya ilustrasi 2D editorial edukatif di atas kertas tua krem, dengan outline bersih dan warna yang jelas.
+- Teks yang diminta harus dipertahankan persis, termasuk ejaan dan bahasanya.
+- Jangan menambahkan peringatan, penjelasan, atau kata-kata tentang kebijakan/filter.
+- Keluarkan hanya satu paragraf prompt gambar berbahasa Inggris.
+
+STORYBOARD ASLI:
+${scene.storyboard}
+
+PROMPT SEBELUMNYA:
+${originalPrompt}
+`;
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { "x-goog-api-key": apiKey },
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 900 }
+    }),
+    muteHttpExceptions: true
+  });
+  const data = JSON.parse(response.getContentText());
+  if (response.getResponseCode() !== 200) {
+    throw new Error(data.error && data.error.message
+      ? data.error.message
+      : "Gemini gagal menyederhanakan prompt adegan " + scene.scene + ".");
+  }
+  const output = data.candidates && data.candidates[0] &&
+    data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim()
+    : "";
+  if (!output) throw new Error("Gemini tidak menghasilkan prompt revisi untuk adegan " + scene.scene + ".");
+  return output;
+}
+
 function generateFluxImage_(prompt, sceneNumber) {
   const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
   const token = getScriptProperty_("CLOUDFLARE_API_TOKEN");
@@ -762,8 +826,7 @@ function generateFluxImage_(prompt, sceneNumber) {
         throw new Error("Cloudflare FLUX gagal: " + message);
       }
     } catch (error) {
-      if (String(error.message || "").indexOf("Cloudflare FLUX gagal:") === 0) throw error;
-      // Bukan JSON: lanjutkan dan perlakukan respons sebagai file gambar biner.
+      if (String(error.message || "").indexOf("Cloudflare FLUX gagal:") === 0) throw error;      // Bukan JSON: lanjutkan dan perlakukan respons sebagai file gambar biner.
     }
   }
 
@@ -998,23 +1061,3 @@ function uploadBytesToR2_(payload, objectKey, contentType) {
     } catch (fetchError) {
       lastNetworkError = fetchError;
       if (attempt < maxAttempts) {
-        Utilities.sleep(attempt * 2500);
-        continue;
-      }
-      throw new Error("R2 tidak dapat dijangkau setelah " + maxAttempts +
-        " percobaan upload audio: " +
-        (lastNetworkError && lastNetworkError.message ? lastNetworkError.message : "kesalahan koneksi tidak diketahui"));
-    }
-
-    const uploadStatus = uploadResponse.getResponseCode();
-    if (uploadStatus >= 200 && uploadStatus < 300) return;
-    const detail = uploadResponse.getContentText().slice(0, 500);
-    if (uploadStatus >= 500 && attempt < maxAttempts) {
-      Utilities.sleep(attempt * 2500);
-      continue;
-    }
-    throw new Error("Upload audio ke R2 gagal (HTTP " + uploadStatus + "): " + detail);
-  }
-}
-
-function imageJobPublic_(job) {
