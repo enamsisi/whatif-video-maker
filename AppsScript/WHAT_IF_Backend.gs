@@ -389,16 +389,16 @@ function generateStoryboard(script, duration, format, resolution) {
   const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
 
-  const prompt = \`
+  const prompt = `
 TUGAS:
 Ubah narasi lengkap berikut menjadi rangkaian UNIT VISUAL untuk video edukasi WHAT IF. Storyboard adalah instruksi untuk membuat gambar, BUKAN naskah narasi dan BUKAN daftar adegan film. Fokus hanya pada apa yang harus terlihat di setiap gambar, bagaimana susunannya, dan berapa lama gambar ditampilkan.
 
 NARASI SUMBER (HANYA UNTUK MEMAHAMI ISI, URUTAN, DAN DURASI):
-\${script}
+${script}
 
-DURASI TARGET VIDEO: \${duration} detik
-FORMAT: \${format}
-RESOLUSI: \${resolution}
+DURASI TARGET VIDEO: ${duration} detik
+FORMAT: ${format}
+RESOLUSI: ${resolution}
 
 PRINSIP PEMBAGIAN VISUAL:
 - Baca dan pahami seluruh narasi terlebih dahulu.
@@ -415,7 +415,7 @@ DURASI GAMBAR:
 - Tentukan durasi berdasarkan bagian audio yang secara alami diwakili oleh gambar tersebut, panjang informasi, dan kepadatan visualnya.
 - Gambar boleh singkat saat informasi berubah cepat, dan boleh bertahan lebih lama saat penonton perlu waktu memahami diagram, proses, atau komposisi yang lebih padat.
 - Jangan menggunakan durasi seragam untuk semua gambar. Jangan memaksakan batas maksimal tetap dan jangan mengejar jumlah gambar tertentu.
-- Total durasi seluruh gambar harus mendekati \${duration} detik dan mencakup keseluruhan narasi. Gunakan angka detik yang wajar, boleh desimal bila diperlukan.
+- Total durasi seluruh gambar harus mendekati ${duration} detik dan mencakup keseluruhan narasi. Gunakan angka detik yang wajar, boleh desimal bila diperlukan.
 - Narasi sumber hanya dipakai secara internal untuk menentukan isi dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi di storyboard.
 
 IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
@@ -434,7 +434,7 @@ IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
 - Jaga palet warna, tekstur kertas, gaya garis, teknik pewarnaan, dan kualitas ilustrasi tetap konsisten dari gambar pertama hingga terakhir.
 - Jika karakter, benda, pakaian, atau lokasi yang sama muncul kembali, pertahankan desain dan ciri visualnya.
 - Hasil harus berupa satu ilustrasi utuh, bukan kolase, bukan split panel, bukan kumpulan ikon, bukan sprite, bukan foto, dan bukan objek 3D.
-- Ikuti format \${format}. Untuk 9:16, susun komposisi portrait. Untuk 16:9, susun komposisi landscape. Pastikan fokus utama terbaca dalam rasio yang dipilih.
+- Ikuti format ${format}. Untuk 9:16, susun komposisi portrait. Untuk 16:9, susun komposisi landscape. Pastikan fokus utama terbaca dalam rasio yang dipilih.
 - Narator hanya berupa suara voice-over dan tidak boleh ditampilkan sebagai karakter.
 
 KETERANGAN DAN TULISAN DI DALAM ILUSTRASI:
@@ -471,7 +471,7 @@ ATURAN OUTPUT:
 - Jangan mengisi KAMERA atau GERAKAN. Gambar akan berupa ilustrasi statis.
 - Jangan menambahkan panel, kolase, atau beberapa gambar dalam satu adegan.
 - Pastikan setiap adegan dapat dipahami sebagai instruksi visual mandiri dan tetap konsisten dengan identitas visual WHAT IF.
-\`;
+`;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
     MODEL + ":generateContent";
@@ -583,7 +583,7 @@ function processImageJobStep_(jobId) {
 
 function createImagePrompt_(scene, format) {
   const apiKey = getScriptProperty_("GEMINI_API_KEY");
-  const prompt = \`
+  const prompt = `
 Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris untuk model pembuat gambar.
 
 TUGAS UTAMA:
@@ -625,8 +625,8 @@ OUTPUT:
 Return only one complete English image prompt as a single paragraph. Describe the exact subject, visible action or static condition, important object details, composition, environment, contextual text if any, and the consistent aged cream paper identity. Do not include headings, analysis, or commentary.
 
 STORYBOARD UNIT:
-\${scene.storyboard}
-\`;
+${scene.storyboard}
+`;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
   const response = UrlFetchApp.fetch(url, {
