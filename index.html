@@ -1298,7 +1298,7 @@
           // A voice-over polling message cannot be resumed after a page reload.
           // Do not restore an old "Tahap..." message, or its spinner would run forever.
           const staleVoiceProgress = id === 'voiceStatus' && saved !== null &&
-            /sedang|membuat|menunggu|menghubungi|menyiapkan|memproses|mengirim|tahap [0-9]+\\//i.test(saved);
+            /^Tahap\\s+\\d+/i.test(saved);
           if (staleVoiceProgress) {
             window.localStorage.removeItem(storageKey);
             element.classList.remove('busy');
