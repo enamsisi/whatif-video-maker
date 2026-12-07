@@ -556,7 +556,7 @@ ATURAN OUTPUT:
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
     MODEL + ":generateContent";
 
-  const response = UrlFetchApp.fetch(url, {
+  const requestOptions = {
     method: "post",
     contentType: "application/json",
     headers: { "x-goog-api-key": apiKey },
@@ -565,9 +565,36 @@ ATURAN OUTPUT:
       generationConfig: { temperature: 0.3, maxOutputTokens: 9000 }
     }),
     muteHttpExceptions: true
-  });
+  };
 
-  const data = JSON.parse(response.getContentText());
+  // Ulangi otomatis hanya untuk gangguan sementara dari Gemini.
+  let response;
+  let data;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    response = UrlFetchApp.fetch(url, requestOptions);
+    const responseText = response.getContentText();
+    try {
+      data = JSON.parse(responseText);
+    } catch (parseError) {
+      data = {};
+    }
+
+    const statusCode = response.getResponseCode();
+    if (statusCode === 200) break;
+
+    const errorMessage = data.error && data.error.message
+      ? data.error.message
+      : "Permintaan Gemini gagal (HTTP " + statusCode + ").";
+    const temporaryFailure = [429, 500, 502, 503, 504].indexOf(statusCode) !== -1 ||
+      /high demand|overloaded|temporarily unavailable|try again later/i.test(errorMessage);
+
+    if (!temporaryFailure || attempt === 3) {
+      throw new Error(errorMessage);
+    }
+
+    Utilities.sleep(attempt === 1 ? 2000 : 4000);
+  }
+
   if (response.getResponseCode() !== 200) {
     throw new Error(data.error && data.error.message ? data.error.message : "Permintaan Gemini gagal.");
   }
