@@ -637,10 +637,15 @@ function processImageJobStep_(jobId) {
 }
 
 function buildDirectFluxPrompt_(scene, format) {
-  const safeAreaGuidance = getImageSafeAreaGuidance_(format);
+  const ratio = String(format || "9:16");
+  const safeAreaGuidance = ratio === "16:9"
+    ? "Untuk format landscape 16:9, letakkan semua subjek dan detail penting di area horizontal tengah. Bagian atas dan bawah boleh berisi latar pendukung. Sisakan sekitar 15% bagian bawah untuk subtitle."
+    : ratio === "1:1"
+      ? "Untuk format persegi 1:1, letakkan semua subjek dan detail penting di area tengah sekitar 80%. Sisakan sekitar 15% bagian bawah untuk subtitle."
+      : "Untuk format portrait 9:16, letakkan semua subjek dan detail penting di area vertikal tengah. Sisi kiri dan kanan hanya berisi latar pendukung. Sisakan sekitar 18% bagian bawah untuk subtitle.";
   const storyboard = String(scene && scene.storyboard || "")
-    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
-    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\s*SEGMENT_VO\s*:[^\n]*(?:\n|$)/gim, "")
+    .replace(/^\s*NARASI\s*:[^\n]*(?:\n|$)/gim, "")
     .trim();
 
   // Instruksi gaya dan komposisi ditulis langsung dalam Bahasa Indonesia.
@@ -657,7 +662,7 @@ function buildDirectFluxPrompt_(scene, format) {
     "AREA AMAN: " + safeAreaGuidance,
     "STORYBOARD (Bahasa Indonesia):",
     storyboard
-  ].join("\\n");
+  ].join("\n");
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
