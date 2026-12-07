@@ -400,23 +400,23 @@ DURASI TARGET VIDEO: ${duration} detik
 FORMAT: ${format}
 RESOLUSI: ${resolution}
 
-PRINSIP PEMBAGIAN VISUAL:
-- Baca dan pahami seluruh narasi terlebih dahulu.
-- Pecah narasi berdasarkan informasi yang benar-benar perlu dilihat penonton, bukan berdasarkan jumlah kalimat, paragraf, atau target jumlah gambar.
-- Satu kalimat boleh menghasilkan satu, beberapa, atau banyak gambar jika memuat beberapa objek, contoh, fakta, proses, tahapan, atau akibat yang berbeda.
-- Beberapa kalimat boleh digabung menjadi satu gambar jika semuanya menjelaskan satu gagasan atau proses visual yang sama.
-- Pisahkan contoh berbeda jika masing-masing lebih jelas bila ditampilkan sendiri. Jangan menjejalkan banyak contoh ke satu gambar.
-- Setiap gambar harus punya satu fokus visual utama dan menjelaskan informasi yang spesifik. Jangan membuat gambar pengisi, dekoratif, atau sekadar orang sedang berpikir jika tidak membantu penjelasan.
-- Jangan memaksakan jumlah gambar per menit atau per 30 detik. Akurasi, kejelasan, dan kebutuhan visual menentukan jumlah gambar.
+PRINSIP PEMETAAN NARASI MENJADI GAMBAR:
+- Pahami seluruh narasi, lalu petakan setiap informasi yang disampaikan menjadi rangkaian gambar ilustrasi penjelas yang berurutan.
+- Satu narasi utuh dapat menghasilkan banyak gambar. Jangan membatasi satu narasi, paragraf, atau kalimat menjadi satu gambar.
+- Ganti gambar setiap kali narator berpindah ke objek, contoh, fakta, angka, tempat, proses, tahapan, perbandingan, atau akibat lain yang lebih jelas jika divisualisasikan tersendiri.
+- Perpindahan gambar boleh cepat dan cukup sering, seperti video explainer ilustratif yang terus mengganti visual mengikuti penjelasan narator. Sebagai acuan ritme, sekitar 10 gambar dalam 30 detik boleh digunakan bila isi narasi memang memiliki cukup banyak informasi visual; ini bukan target wajib atau batas tetap.
+- Satu informasi dapat membutuhkan beberapa gambar berurutan untuk menjelaskan detail yang berbeda. Sebaliknya, satu gambar boleh mewakili beberapa kalimat jika semuanya membahas objek atau informasi visual yang sama.
+- Jangan menjejalkan banyak objek atau contoh berbeda ke satu gambar hanya untuk mengurangi jumlah gambar.
+- Setiap gambar harus langsung menjelaskan bagian narasi yang sedang terdengar. Jangan membuat gambar pengisi, dekoratif, suasana umum, atau orang berpikir jika tidak menjelaskan isi narasi.
 - Jangan menambahkan fakta, angka, objek, peristiwa, karakter, atau akibat yang tidak didukung narasi.
-- Pastikan seluruh gagasan penting dalam narasi terwakili secara berurutan. Jangan mengubah makna atau urutan penjelasan.
+- Pertahankan urutan informasi sesuai narasi. Pastikan semua informasi penting terwakili dan tidak ada bagian penting yang terlewat.
 
-DURASI GAMBAR:
-- Tentukan durasi berdasarkan bagian audio yang secara alami diwakili oleh gambar tersebut, panjang informasi, dan kepadatan visualnya.
-- Gambar boleh singkat saat informasi berubah cepat, dan boleh bertahan lebih lama saat penonton perlu waktu memahami diagram, proses, atau komposisi yang lebih padat.
-- Jangan menggunakan durasi seragam untuk semua gambar. Jangan memaksakan batas maksimal tetap dan jangan mengejar jumlah gambar tertentu.
+DURASI TAMPIL GAMBAR:
+- Durasi setiap gambar mengikuti panjang bagian audio yang dijelaskannya. Perpindahan boleh cepat ketika informasi narasi berubah cepat.
+- Jangan menahan satu gambar terlalu lama jika narator sudah membahas informasi atau objek berikutnya.
+- Gunakan durasi yang bervariasi dan alami; jangan memaksakan durasi seragam, jumlah gambar tetap, atau batas maksimal detik yang kaku.
 - Total durasi seluruh gambar harus mendekati ${duration} detik dan mencakup keseluruhan narasi. Gunakan angka detik yang wajar, boleh desimal bila diperlukan.
-- Narasi sumber hanya dipakai secara internal untuk menentukan isi dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi di storyboard.
+- Narasi sumber hanya dipakai secara internal untuk menentukan isi, urutan, dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi sebagai subtitle atau naskah di storyboard.
 
 IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
 - Semua gambar merupakan bagian dari satu buku ilustrasi edukatif yang sama.
@@ -454,23 +454,22 @@ AKURASI BENTUK DAN HUBUNGAN OBJEK:
 - Jangan memotong objek utama dengan cara yang membuatnya sulit dikenali. Pemotongan alami pada objek pendukung atau lingkungan diperbolehkan jika komposisi membutuhkannya.
 
 FORMAT OUTPUT WAJIB:
-Gunakan format berikut untuk setiap unit visual. Jangan menambahkan field NARASI atau mengulang kalimat narator.
+Gunakan format sederhana berikut untuk setiap gambar. Tidak perlu membuat frame, shot list, storyboard film, atau field teknis kamera.
 
-ADEGAN 1 | DURASI: 2.5 detik
-GAGASAN_VISUAL: inti informasi yang harus dipahami penonton secara singkat
-VISUAL: deskripsi konkret tentang apa yang terlihat; subjek utama, tindakan/kondisi, objek, ekspresi, dan detail relevan
-KOMPOSISI: sudut pandang, posisi, ukuran relatif, fokus, dan susunan objek dalam frame
-DETAIL_PENTING: label, tulisan, nominal, angka, warna, ciri bentuk, atau detail faktual yang wajib terlihat; tulis "tidak ada" jika tidak diperlukan
-LINGKUNGAN: tempat atau konteks visual; jelaskan bagaimana lingkungan mengisi frame dan bagaimana latar/tekstur kertas cream tua tetap menjadi identitas gambar
+GAMBAR 1 | DURASI: 2.5 detik
+INTI_INFORMASI: informasi spesifik dari narasi yang sedang dijelaskan
+VISUAL: deskripsi konkret dan langsung tentang ilustrasi yang harus terlihat; objek/subjek, kondisi atau tindakan, hubungan antarobjek, serta detail yang membantu penonton memahami penjelasan
+TEKS_PENDUKUNG: tulisan singkat yang perlu muncul di dalam ilustrasi untuk menjelaskan atau mengidentifikasi objek/informasi, termasuk label, nama, angka, nominal, tanggal, satuan, atau istilah; tulis "tidak ada" jika tidak diperlukan
+LATAR: tempat/konteks yang relevan dan bagaimana tekstur kertas tua krem menjadi identitas dasar gambar
 
 ATURAN OUTPUT:
-- Keluarkan storyboard saja, tanpa pembuka, penutup, penjelasan proses, atau teks narasi.
-- Nomori setiap unit secara berurutan mulai dari ADEGAN 1.
-- Satu ADEGAN berarti satu gambar statis yang akan dibuat secara terpisah.
+- Keluarkan daftar gambar saja, tanpa pembuka, penutup, penjelasan proses, atau teks narasi.
+- Nomori setiap gambar secara berurutan mulai dari GAMBAR 1.
+- Satu GAMBAR berarti satu ilustrasi statis terpisah yang akan dibuat sebagai file gambar tersendiri.
 - Jangan menulis kutipan narasi, kalimat voice-over, atau ringkasan narasi pada field mana pun.
-- Jangan mengisi KAMERA atau GERAKAN. Gambar akan berupa ilustrasi statis.
-- Jangan menambahkan panel, kolase, atau beberapa gambar dalam satu adegan.
-- Pastikan setiap adegan dapat dipahami sebagai instruksi visual mandiri dan tetap konsisten dengan identitas visual WHAT IF.
+- Tidak perlu menentukan frame, gerakan kamera, transisi, atau animasi. Semua hasil adalah ilustrasi statis; perpindahan visual dilakukan dengan mengganti gambar.
+- Jangan membuat kolase, split panel, atau menggabungkan beberapa ilustrasi terpisah dalam satu gambar.
+- Setiap gambar harus langsung berkaitan dengan informasi yang sedang disampaikan narator dan tetap konsisten dengan identitas visual WHAT IF.
 `;
 
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -506,9 +505,9 @@ const FLUX_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 
 function parseStoryboardScenes_(storyboard) {
   const text = String(storyboard || "").replace(/\r/g, "");
-  const matches = text.match(/(?:^|\n)\s*ADEGAN\s+\d+\s*\|\s*DURASI\s*:[^\n]*(?:\n|$)[\s\S]*?(?=\n\s*ADEGAN\s+\d+\s*\||$)/gi) || [];
+  const matches = text.match(/(?:^|\n)\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|\s*DURASI\s*:[^\n]*(?:\n|$)[\s\S]*?(?=\n\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\||$)/gi) || [];
   return matches.map((block, index) => {
-    const numberMatch = block.match(/ADEGAN\s+(\d+)/i);
+    const numberMatch = block.match(/(?:GAMBAR|ADEGAN)\s+(\d+)/i);
     const durationMatch = block.match(/DURASI\s*:\s*([0-9]+(?:[.,][0-9]+)?)/i);
     return {
       scene: numberMatch ? Number(numberMatch[1]) : index + 1,
