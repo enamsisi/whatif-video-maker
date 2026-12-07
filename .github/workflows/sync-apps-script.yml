@@ -1,0 +1,41 @@
+name: Sync WHAT IF Apps Script
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "AppsScript/**"
+      - ".github/workflows/sync-apps-script.yml"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Restore clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          mkdir -p "$HOME"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          test -s "$HOME/.clasprc.json"
+
+      - name: Push Apps Script source
+        working-directory: AppsScript
+        run: clasp push --force
+
+      - name: Update existing Web App deployment
+        working-directory: AppsScript
+        run: clasp deploy --deploymentId "AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN" --description "GitHub sync ${{ github.sha }}"
