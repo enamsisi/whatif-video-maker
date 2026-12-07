@@ -1152,31 +1152,56 @@
       $('renderStatus').textContent='Video selesai dirakit. Menyiapkan konversi otomatis ke MP4...';
       const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
       const { FFmpeg } = await import(packageBase+'/index.js');
-      const { toBlobURL } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
       const ffmpeg = new FFmpeg();
-      const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+      const cdnBases=[
+        {name:'jsDelivr',worker:'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd'},
+        {name:'unpkg',worker:'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd'}
+      ];
       let classWorkerBlobURL='';
+      let coreBlobURL='';
+      let wasmBlobURL='';
       ffmpeg.on('log',({message})=>{if(message){$('renderStatus').textContent='Konversi MP4: '+message.trim().slice(0,150);}});
       ffmpeg.on('progress',({progress})=>{const percent=Math.max(0,Math.min(100,Math.round(progress*100)));if(percent>0){$('renderStatus').textContent='Mengonversi WebM ke MP4... '+percent+'%';$('assemblyProgress').style.width=percent+'%';}});
-      $('renderStatus').textContent='Menyiapkan worker konversi MP4...';
-      const workerResponse=await fetch(packageBase+'/worker.js',{mode:'cors'});
-      if(!workerResponse.ok)throw new Error('Worker FFmpeg gagal diunduh (HTTP '+workerResponse.status+').');
-      let workerSource=await workerResponse.text();
-      workerSource=workerSource.replaceAll('"./','"'+packageBase+'/').replaceAll("'./","'"+packageBase+"/");
-      classWorkerBlobURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
       const withTimeout=(promise,ms,label)=>new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>{ffmpeg.terminate();reject(new Error(label));},ms);
         promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
       });
+      let loaded=false;
+      const loadErrors=[];
       try{
-        $('renderStatus').textContent='Mengunduh mesin konversi MP4 (batas waktu 2 menit)...';
-        await withTimeout(ffmpeg.load({
-          classWorkerURL:classWorkerBlobURL,
-          coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
-          wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
-        }),120000,'Pemuatan mesin MP4 macet lebih dari 2 menit. WebM tetap tersedia.');
+        for(const cdn of cdnBases){
+          $('renderStatus').textContent='Menyiapkan mesin MP4 dari '+cdn.name+'...';
+          try{
+            const workerResponse=await fetch(cdn.worker+'/worker.js',{mode:'cors',cache:'no-store'});
+            if(!workerResponse.ok)throw new Error('worker HTTP '+workerResponse.status);
+            let workerSource=await workerResponse.text();
+            workerSource=workerSource.replaceAll('"./','"'+cdn.worker+'/').replaceAll("'./","'"+cdn.worker+"/");
+            classWorkerBlobURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+            const [coreResponse,wasmResponse]=await Promise.all([
+              fetch(cdn.core+'/ffmpeg-core.js',{mode:'cors',cache:'no-store'}),
+              fetch(cdn.core+'/ffmpeg-core.wasm',{mode:'cors',cache:'no-store'})
+            ]);
+            if(!coreResponse.ok||!wasmResponse.ok)throw new Error('file mesin gagal diunduh (JS '+coreResponse.status+', WASM '+wasmResponse.status+')');
+            coreBlobURL=URL.createObjectURL(new Blob([await coreResponse.arrayBuffer()],{type:'text/javascript'}));
+            wasmBlobURL=URL.createObjectURL(new Blob([await wasmResponse.arrayBuffer()],{type:'application/wasm'}));
+            $('renderStatus').textContent='Memuat mesin konversi MP4 dari '+cdn.name+' (maksimal 2 menit)...';
+            await withTimeout(ffmpeg.load({classWorkerURL:classWorkerBlobURL,coreURL:coreBlobURL,wasmURL:wasmBlobURL}),120000,'Pemuatan mesin MP4 macet lebih dari 2 menit.');
+            loaded=true;
+            break;
+          }catch(loadError){
+            loadErrors.push(cdn.name+': '+(loadError.message||loadError));
+            if(classWorkerBlobURL)URL.revokeObjectURL(classWorkerBlobURL);
+            if(coreBlobURL)URL.revokeObjectURL(coreBlobURL);
+            if(wasmBlobURL)URL.revokeObjectURL(wasmBlobURL);
+            classWorkerBlobURL='';coreBlobURL='';wasmBlobURL='';
+            try{ffmpeg.terminate();}catch(ignore){}
+          }
+        }
+        if(!loaded)throw new Error('Mesin FFmpeg gagal dimuat dari dua CDN. '+loadErrors.join(' | '));
       }finally{
         if(classWorkerBlobURL)URL.revokeObjectURL(classWorkerBlobURL);
+        if(coreBlobURL)URL.revokeObjectURL(coreBlobURL);
+        if(wasmBlobURL)URL.revokeObjectURL(wasmBlobURL);
       }
       $('renderStatus').textContent='Mengonversi video ke MP4 (batas waktu 5 menit)...';
       try{
@@ -1248,6 +1273,7 @@
           }catch(conversionError){
             console.warn('Konversi MP4 gagal; WebM tetap disediakan:',conversionError);
             finalName='what-if-video.webm';
+            $('renderStatus').classList.remove('busy');
             $('renderStatus').textContent='Konversi MP4 belum berhasil: '+(conversionError.message||conversionError)+'. Video WebM tetap tersedia untuk diunduh.';
           }
         }
@@ -1316,12 +1342,13 @@
       // Subtle activity indicator for every live progress line.
       const progressStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
       const progressPattern = /sedang|membuat|menunggu|menghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
+      const failurePattern = /gagal|belum berhasil|tidak berhasil|error|tetap tersedia untuk diunduh/i;
       progressStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
         const syncProgressAnimation = () => {
           const message = (element.textContent || '').trim();
-          const terminal = /^(GAGAL|Gagal|BERHASIL|Berhasil|SELESAI|Selesai|ERROR|Error)\b/i.test(message);
+          const terminal = /^(GAGAL|Gagal|BERHASIL|Berhasil|SELESAI|Selesai|ERROR|Error)\b/i.test(message) || failurePattern.test(message);
           const voiceReady = id === 'voiceStatus' && /^Narasi disetujui\./i.test(message);
           element.classList.toggle('busy', !terminal && !voiceReady && progressPattern.test(message));
         };
