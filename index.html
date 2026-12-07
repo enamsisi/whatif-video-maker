@@ -183,7 +183,7 @@
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
-    const APPS_SCRIPT_URL = 'https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnRC4zyTi0_2kkX7Acw7jolDvZgKhYj8K2sXzL1sWVOqvkcDxsG3aY2L9sjD9I4GGz3Oo5_eLK2Hkzfl6vlH7M7xW1-dt73RniE7IBsEcRangCkh8v-FwFnP-UaXfBbOnxOUjgrSpRLLo7e6EwpvbntWJBKVwgVDm9T88yiOam6JFYDkMkScpMBtjk56U-BLypdlVpXbv2SS6BAKJod_3YwyiO4B4nKdhN9ob_6NuKM-l8s5FIETdK6qMn2w7HR2pkqj3AXZkoC3_MVHx1Hc9kINYFZ2YQ&lib=M8xZoD5QG9_1K3gYmYXiTVKybqfb2rvhD';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9R1TASurmzjUdljneuEopIS8R_Z7rXPTzfxA_EY2Ee15Ns2-C_KUds_5YVxB9sPUy/exec';
     const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
@@ -409,7 +409,7 @@
         setStoryboardStatus(message);
       };
       const startedAt = Date.now();
-      const backendUrl = 'https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnRC4zyTi0_2kkX7Acw7jolDvZgKhYj8K2sXzL1sWVOqvkcDxsG3aY2L9sjD9I4GGz3Oo5_eLK2Hkzfl6vlH7M7xW1-dt73RniE7IBsEcRangCkh8v-FwFnP-UaXfBbOnxOUjgrSpRLLo7e6EwpvbntWJBKVwgVDm9T88yiOam6JFYDkMkScpMBtjk56U-BLypdlVpXbv2SS6BAKJod_3YwyiO4B4nKdhN9ob_6NuKM-l8s5FIETdK6qMn2w7HR2pkqj3AXZkoC3_MVHx1Hc9kINYFZ2YQ&lib=M8xZoD5QG9_1K3gYmYXiTVKybqfb2rvhD';
+      const backendUrl = 'https://script.google.com/macros/s/AKfycbw9R1TASurmzjUdljneuEopIS8R_Z7rXPTzfxA_EY2Ee15Ns2-C_KUds_5YVxB9sPUy/exec';
       const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
       let pollTimer = null;
       let overallTimeoutId = null;
@@ -500,7 +500,7 @@
             };
 
             pollScript = document.createElement('script');
-            pollScript.src = backendUrl + '&' + new URLSearchParams({
+            pollScript.src = backendUrl + '?' + new URLSearchParams({
               action: 'storyboardStatus',
               jobId,
               callback: callbackName
@@ -703,7 +703,7 @@
           };
 
           pollScript = document.createElement('script');
-          pollScript.src = IMAGE_BACKEND_URL + '&' + new URLSearchParams({
+          pollScript.src = IMAGE_BACKEND_URL + '?' + new URLSearchParams({
             action: 'imageStatus',
             jobId,
             callback: callbackName,
@@ -919,7 +919,7 @@
           };
 
           pollScript = document.createElement('script');
-          pollScript.src = VOICEOVER_BACKEND_URL + '&' + new URLSearchParams({
+          pollScript.src = VOICEOVER_BACKEND_URL + '?' + new URLSearchParams({
             action: 'voiceoverStatus',
             jobId,
             callback: callbackName,
@@ -1187,7 +1187,7 @@
       const button = document.getElementById('generateNarrative');
       const status = document.getElementById('narrativeStatus');
       const byId = (id) => document.getElementById(id);
-      const BACKEND_URL = 'https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnRC4zyTi0_2kkX7Acw7jolDvZgKhYj8K2sXzL1sWVOqvkcDxsG3aY2L9sjD9I4GGz3Oo5_eLK2Hkzfl6vlH7M7xW1-dt73RniE7IBsEcRangCkh8v-FwFnP-UaXfBbOnxOUjgrSpRLLo7e6EwpvbntWJBKVwgVDm9T88yiOam6JFYDkMkScpMBtjk56U-BLypdlVpXbv2SS6BAKJod_3YwyiO4B4nKdhN9ob_6NuKM-l8s5FIETdK6qMn2w7HR2pkqj3AXZkoC3_MVHx1Hc9kINYFZ2YQ&lib=M8xZoD5QG9_1K3gYmYXiTVKybqfb2rvhD';
+      const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbw9R1TASurmzjUdljneuEopIS8R_Z7rXPTzfxA_EY2Ee15Ns2-C_KUds_5YVxB9sPUy/exec';
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
@@ -1276,7 +1276,7 @@
             });
 
             scriptTag = document.createElement('script');
-            scriptTag.src = BACKEND_URL + '&' + params.toString();
+            scriptTag.src = BACKEND_URL + '?' + params.toString();
             scriptTag.onerror = () => {
               if (settled) return;
               settled = true;
