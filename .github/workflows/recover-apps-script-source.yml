@@ -48,3 +48,5 @@ jobs:
             git commit -m "Recover complete Apps Script source from live project"
             git push
           fi
+
+# Triggered after the recovery workflow is present on the default branch.
