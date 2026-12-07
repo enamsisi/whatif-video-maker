@@ -1,0 +1,50 @@
+name: Recover Apps Script source from live project
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/recover-apps-script-source.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Restore clasp credentials
+        env:
+          CLASPRC_JSON_B64: ${{ secrets.CLASPRC_JSON_B64 }}
+        run: |
+          mkdir -p "$HOME"
+          printf '%s' "$CLASPRC_JSON_B64" | base64 --decode > "$HOME/.clasprc.json"
+          node -e "JSON.parse(require('fs').readFileSync(process.env.HOME+'/.clasprc.json','utf8')); console.log('Credentials JSON valid')"
+
+      - name: Pull complete source from Apps Script
+        working-directory: AppsScript
+        run: clasp pull --force
+
+      - name: Commit recovered source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AppsScript
+          if git diff --cached --quiet; then
+            echo "Apps Script source already matches the repository."
+          else
+            git commit -m "Recover complete Apps Script source from live project"
+            git push
+          fi
