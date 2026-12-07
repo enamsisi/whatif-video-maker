@@ -6,50 +6,50 @@
   <meta name="theme-color" content="#10131b">
   <title>WHAT IF? Video Maker</title>
   <style>
-    :root{color-scheme:dark;--bg:#10131b;--panel:#191e2a;--muted:#aab2c3;--accent:#ff9d42;--line:#303849;--green:#75d6a0}
+    :root{color-scheme:dark;--bg:#eee5d2;--panel:#fbf6e9;--muted:#756b5c;--accent:#bd642e;--line:#d8cbb5;--green:#557b59}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#252c3b 0,#10131b 52%);color:#f5f6fa;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 18px}
+    body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#fff9e9 0,#eee5d2 58%,#e5d8c1 100%);color:#342d25;font:16px/1.55 Georgia,'Times New Roman',serif;padding:28px 18px}
     main{width:min(760px,100%);margin:0 auto}
-    .eyebrow{color:var(--accent);font-weight:750;letter-spacing:.16em;font-size:.78rem}
+    .eyebrow{color:var(--accent);font-family:system-ui,sans-serif;font-weight:800;letter-spacing:.16em;font-size:.75rem}
     h1{font-size:clamp(2.5rem,8vw,4.5rem);line-height:1;margin:12px 0}
     h1 span{color:var(--accent)}
     .intro{color:var(--muted);max-width:620px;margin:0 0 26px}
-    .panel{background:rgba(25,30,42,.96);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,26px);margin:16px 0;box-shadow:0 20px 60px #0003}
-    h2{font-size:1.1rem;margin:0 0 16px}
+    .panel{background:rgba(251,246,233,.94);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,26px);margin:16px 0;box-shadow:0 8px 24px #6d51301a}
+    h2{font-family:system-ui,sans-serif;font-size:1.05rem;letter-spacing:.015em;margin:0 0 16px;color:#49382a}
     label{display:block;font-weight:650;margin:0 0 8px}
-    textarea,input,select{width:100%;border:1px solid #3b465b;border-radius:12px;background:#101521;color:#fff;padding:13px;font:inherit;outline:none}
+    textarea,input,select{width:100%;border:1px solid #cdbda4;border-radius:10px;background:#fffdf7;color:#342d25;padding:13px;font:inherit;outline:none}
     textarea{min-height:115px;resize:vertical}
-    textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #ff9d4222}
+    textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #bd642e22}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
     .field{min-width:0}
     .hint,.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
-    button{border:0;border-radius:12px;background:var(--accent);color:#21160d;padding:13px 18px;font:700 1rem system-ui;cursor:pointer}
+    button{border:0;border-radius:10px;background:var(--accent);color:#fffaf0;padding:13px 18px;font:700 .96rem system-ui;cursor:pointer}
     button:hover{filter:brightness(1.08)}
-    button.secondary{background:#30394a;color:#f5f6fa;border:1px solid #465168}
+    button.secondary{background:#eee4d2;color:#49382a;border:1px solid #cdbda4}
     .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-    .status{margin-top:12px;min-height:22px;color:#ffd0a3;font-size:.9rem}
+    .status{margin-top:12px;min-height:22px;color:#87502f;font: .9rem/1.5 system-ui,sans-serif}
     .status.busy{display:flex;align-items:center;gap:9px}
     .status.busy:before{content:'';width:13px;height:13px;flex:0 0 13px;border:2px solid #80634a;border-top-color:#ffb477;border-radius:50%;animation:statusSpin .8s linear infinite}
     @keyframes statusSpin{to{transform:rotate(360deg)}}
     .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:18px}
-    .step{border:1px solid var(--line);border-radius:11px;padding:10px 6px;text-align:center;color:var(--muted);font-size:.82rem}
-    .step b{display:block;color:#fff;margin-bottom:3px}
-    .step.active{border-color:var(--accent);color:#ffd0a3}
-    .pill{display:inline-block;border:1px solid #465168;border-radius:99px;padding:4px 9px;color:#cbd3e2;font-size:.78rem;margin:0 5px 6px 0}
-    .notice{border-left:3px solid var(--accent);padding:10px 12px;background:#ff9d4210;border-radius:0 10px 10px 0;color:#d7deeb;font-size:.88rem}
+    .step{border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;color:var(--muted);font: .82rem system-ui,sans-serif}
+    .step b{display:block;color:#49382a;margin-bottom:3px}
+    .step.active{border-color:var(--accent);color:#87502f}
+    .pill{display:inline-block;border:1px solid #cdbda4;border-radius:99px;padding:4px 9px;color:#66513d;font: .78rem system-ui,sans-serif;margin:0 5px 6px 0}
+    .notice{border-left:3px solid var(--accent);padding:10px 12px;background:#bd642e0d;border-radius:0 9px 9px 0;color:#5e5142;font: .88rem/1.55 system-ui,sans-serif}
     .scene-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:16px}
-    .scene-card{background:#101521;border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+    .scene-card{background:#fffdf7;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
     .scene-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .scene-preview{min-width:0}
     .scene-preview-label{display:block;color:var(--muted);font-size:.78rem;font-weight:700;margin:2px 0 6px}
     .scene-preview img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:center}
     .scene-preview a{display:inline-block;margin-top:5px;font-size:.8rem}
-    .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:9px;background:#20283a}
+    .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:#e7dcc8}
     .scene-card strong{display:block;margin:8px 0 4px}
-    .scene-card a{color:#ffc18b;font-size:.9rem}
-    .video-result{width:100%;margin-top:14px;border-radius:12px;background:#000}
-    .video-download{display:inline-block;margin-top:10px;color:#ffc18b;font-weight:650}
-    footer{color:#7f899c;font-size:.8rem;text-align:center;margin:24px 0 8px}
+    .scene-card a{color:#9a4d27;font-size:.9rem}
+    .video-result{width:100%;margin-top:14px;border-radius:12px;background:#211b16}
+    .video-download{display:inline-block;margin-top:10px;color:#9a4d27;font-weight:700}
+    footer{color:#827563;font: .8rem system-ui,sans-serif;text-align:center;margin:24px 0 8px}
     @media(max-width:540px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}}
   </style>
 </head>
@@ -57,7 +57,7 @@
   <main>
     <div class="eyebrow">EDUKASI • EKSPERIMEN PIKIRAN</div>
     <h1>WHAT IF<span>?</span></h1>
-    <p class="intro">Masukkan satu pertanyaan. WHAT IF? mengubahnya menjadi storyboard, gambar per adegan, animasi, lalu satu video lengkap dengan narasi.</p>
+    <p class="intro">Masukkan satu pertanyaan. WHAT IF? mengubahnya menjadi narasi, storyboard, ilustrasi per adegan, lalu satu video lengkap dengan voice-over.</p>
 
     <section class="panel">
       <h2>01 — Ide video</h2>
@@ -145,19 +145,13 @@
       
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
       <div id="sceneGallery" class="scene-gallery"></div>
-      <p class="hint">Setiap gambar akan dianimasikan pada tahap berikutnya sesuai gerakan yang ditentukan storyboard.</p>
+      <p class="hint">Setiap ilustrasi menjadi visual statis untuk adegan terkait dan disusun mengikuti durasi segmen voice-over.</p>
     </section>
 
     <section class="panel">
-      <h2>07 — Animasi berdasarkan VO</h2>
-      <div class="notice">Setelah gambar seluruh adegan dan voice-over siap, setiap gambar dianimasikan mengikuti isi narasi, durasi, dan timing VO pada adegan tersebut. Pergantian gerakan mengikuti alur suara, bukan dibuat terpisah.</div>
-      <div class="status" id="animationStatus" role="status" aria-live="polite">Menunggu gambar dan voice-over seluruh adegan selesai dibuat.</div>
-    </section>
-
-    <section class="panel">
-      <h2>08 — Video akhir</h2>
-      <div class="notice">Setiap adegan menggunakan satu gambar ilustrasi lengkap dari storyboard. Tahap berikutnya menggerakkan gambar sesuai aksi adegan, lalu menggabungkan seluruh klip dengan voice-over menjadi satu video.</div>
-      <p class="hint">Tahap animasi akan menggunakan gambar lengkap per adegan sebagai sumber. Setelah animasi tersedia, semua klip akan digabungkan dengan voice-over menjadi satu video.</p>
+      <h2>07 — Video akhir</h2>
+      <div class="notice">Setiap adegan menggunakan satu ilustrasi lengkap dari storyboard. Gambar ditampilkan secara statis sesuai durasi segmen voice-over, dengan subtitle yang disusun terpisah dari pergantian gambar.</div>
+      <p class="hint">Sistem menggabungkan seluruh ilustrasi dan voice-over menjadi satu video, lalu mencoba menghasilkan MP4 otomatis.</p>
       <div class="status" id="assemblyReadiness">Memeriksa gambar dan voice-over...</div>
       <div class="status">Video dirakit bersama voice-over, lalu sistem mencoba menghasilkan MP4 otomatis. Jika browser hanya merekam WebM, halaman akan mengonversinya ke MP4.</div>
       <div id="motionClipFiles" hidden></div>
@@ -1273,7 +1267,7 @@
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
-      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','animationStatus'];
+      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus'];
       persistentStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
