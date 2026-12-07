@@ -1,4 +1,3 @@
-// Temporary sync trigger; workflow pulls the authoritative full source from Apps Script first.
 const MODEL = "gemini-3.5-flash-lite";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
 const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
@@ -1051,3 +1050,63 @@ function uploadBytesToR2_(payload, objectKey, contentType) {
     } catch (fetchError) {
       lastNetworkError = fetchError;
       if (attempt < maxAttempts) {
+        Utilities.sleep(attempt * 2500);
+        continue;
+      }
+      throw new Error("R2 tidak dapat dijangkau setelah " + maxAttempts +
+        " percobaan upload: " +
+        (lastNetworkError && lastNetworkError.message ? lastNetworkError.message : "kesalahan koneksi tidak diketahui"));
+    }
+
+    const uploadStatus = uploadResponse.getResponseCode();
+    if (uploadStatus >= 200 && uploadStatus < 300) return;
+    const detail = uploadResponse.getContentText().slice(0, 500);
+    if (uploadStatus >= 500 && attempt < maxAttempts) {
+      Utilities.sleep(attempt * 2500);
+      continue;
+    }
+    throw new Error("Upload audio ke R2 gagal (HTTP " + uploadStatus + "): " + detail);
+  }
+}
+
+function imageJobPublic_(job) {
+  const images = Array.isArray(job.images) ? job.images : [];
+  const scenes = Array.isArray(job.scenes) ? job.scenes : [];
+  return {
+    ok: job.ok !== false,
+    jobId: job.jobId || "",
+    status: job.status || "processing",
+    images: images,
+    total: scenes.length,
+    error: job.error || "",
+    failedScene: job.failedScene || null,
+    promptDiagnostic: job.failedPromptDiagnostic || null
+  };
+}
+
+function getScriptProperty_(name) {
+  return String(PropertiesService.getScriptProperties().getProperty(String(name)) || "").trim();
+}
+
+function sha256Hex_(value) {
+  const input = Array.isArray(value) ? value : Utilities.newBlob(String(value)).getBytes();
+  return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input));
+}
+
+function hmacSha256_(value, key) {
+  return Utilities.computeHmacSha256Signature(value, key);
+}
+
+function bytesToHex_(bytes) {
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += ("0" + ((bytes[i] + 256) % 256).toString(16)).slice(-2);
+  }
+  return hex;
+}
+
+function awsEncode_(value) {
+  return encodeURIComponent(String(value)).replace(/[!'()*]/g, function (character) {
+    return "%" + character.charCodeAt(0).toString(16).toUpperCase();
+  });
+}
