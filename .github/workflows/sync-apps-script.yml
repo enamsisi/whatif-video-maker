@@ -32,6 +32,20 @@ jobs:
           printf '%s' "$CLASPRC_JSON_B64" | base64 --decode > "$HOME/.clasprc.json"
           node -e "JSON.parse(require('fs').readFileSync(process.env.HOME+'/.clasprc.json','utf8')); console.log('Credentials JSON valid')"
 
+      - name: Recover complete source from the live Apps Script project
+        working-directory: AppsScript
+        run: clasp pull --force
+
+      - name: Save recovered source back to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AppsScript
+          if ! git diff --cached --quiet; then
+            git commit -m "Recover complete Apps Script source from live project"
+            git push
+          fi
+
       - name: Push Apps Script source
         working-directory: AppsScript
         run: clasp push --force
