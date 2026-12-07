@@ -197,8 +197,7 @@ function doPost(e) {
     }
 
     if (body.type === "imageStart") {
-      const jobId = String(body.jobId || "");
-      const storyboard = String(body.storyboard || "").trim();
+      const jobId = String(body.jobId || "");      const storyboard = String(body.storyboard || "").trim();
       const format = String(body.format || "9:16");
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
       if (!storyboard) throw new Error("Storyboard masih kosong.");
@@ -384,7 +383,6 @@ Narator hanya berupa suara voice-over dan tidak tampil sebagai karakter.
   if (!output) throw new Error("Gemini tidak menghasilkan narasi.");
   return output;
 }
-
 function generateStoryboard(script, duration, format, resolution) {
   const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
@@ -392,6 +390,19 @@ function generateStoryboard(script, duration, format, resolution) {
   const prompt = `
 TUGAS:
 Ubah narasi lengkap berikut menjadi rangkaian UNIT VISUAL untuk video edukasi WHAT IF. Storyboard adalah instruksi untuk membuat gambar, BUKAN naskah narasi dan BUKAN daftar adegan film. Fokus hanya pada apa yang harus terlihat di setiap gambar, bagaimana susunannya, dan berapa lama gambar ditampilkan.
+
+
+ATURAN BAHASA DAN PEMAHAMAN KONTEKS — PRIORITAS UTAMA:
+- Tulis seluruh storyboard dalam Bahasa Indonesia yang alami, jelas, ringkas, dan mudah dipahami. Hindari kalimat kaku seperti hasil terjemahan harfiah.
+- Pahami keseluruhan narasi terlebih dahulu: topik, subjek, konteks, urutan waktu, hubungan sebab-akibat, perbandingan, serta maksud setiap kalimat. Jangan menafsirkan kalimat secara terpisah dari konteksnya.
+- Pertahankan makna dan fakta narasi. Jangan mengubah subjek, penyebab, akibat, arah perubahan, kondisi, angka, satuan, atau tingkat kepastian.
+- Ubah makna narasi menjadi instruksi visual, bukan sekadar menyalin, memendekkan, atau memparafrasekan kalimat narator.
+- Gunakan nama objek yang spesifik dan lazim. Jika istilah memiliki beberapa arti, pilih arti yang benar berdasarkan konteks narasi.
+- Setiap VISUAL harus mudah dibayangkan sebagai satu gambar diam. Sebutkan subjek utama, objek yang benar-benar terlihat, kondisi atau tindakannya, posisi dan hubungan antarobjek, serta detail pembeda yang relevan.
+- Hindari deskripsi kabur seperti "sesuatu", "energi besar", "situasi kacau", atau "terlihat dramatis" jika objek atau perubahan sebenarnya dapat disebutkan secara konkret.
+- Untuk konsep abstrak atau proses yang tidak terlihat, gunakan diagram edukatif sederhana, grafik, potongan penampang, benda peraga, atau analogi visual hanya jika benar-benar mewakili konsep dalam narasi. Jangan mengubah analogi menjadi kejadian nyata.
+- Jangan menambahkan objek, karakter, kejadian, angka, atau akibat hanya agar gambar terlihat menarik. Detail visual tambahan hanya boleh digunakan jika membantu menjelaskan informasi tanpa mengubah maknanya.
+- Pastikan INTI_INFORMASI menyatakan gagasan/fakta yang sedang dijelaskan, bukan kutipan atau ringkasan panjang narasi.
 
 NARASI SUMBER (HANYA UNTUK MEMAHAMI ISI, URUTAN, DAN DURASI):
 ${script}
@@ -572,8 +583,7 @@ function processImageJobStep_(jobId) {
       job.failedScene = job.scenes && job.scenes[job.nextIndex] ? job.scenes[job.nextIndex].scene : null;
       job.failedPromptDiagnostic = job.lastPromptDiagnostic || null;
       cache.put(cacheKey, JSON.stringify(job), 21600);
-      return imageJobPublic_(job);
-    }
+      return imageJobPublic_(job);    }
     throw error;
   } finally {
     lock.releaseLock();
@@ -587,6 +597,17 @@ Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris u
 
 TUGAS UTAMA:
 Terjemahkan deskripsi visual menjadi instruksi gambar yang konkret, akurat, dan mudah dipahami model gambar. Pertahankan makna storyboard. Jangan menambah, mengganti, atau menghilangkan objek, angka, tulisan, karakter, tindakan, maupun hubungan sebab-akibat.
+
+
+CONTEXTUAL TRANSLATION — HIGHEST PRIORITY:
+- Read the entire Indonesian storyboard unit before translating. Understand the topic, subject, context, intended meaning, sequence, cause-and-effect, and what the viewer must learn from this image.
+- Translate the intended meaning into natural, precise English. Do not translate word by word or choose a literal dictionary meaning that names the wrong object in context.
+- Preserve the exact subject, facts, quantities, direction of change, physical condition, actions, and relationships between objects. Never reverse, exaggerate, simplify incorrectly, or reinterpret the storyboard.
+- Use INTI_INFORMASI as context to disambiguate the visual description; it is not text to print in the image.
+- Turn the visual description into clear drawing instructions: identify the main subject, visible condition or static action, important objects, their positions and physical relationships, and the relevant environment.
+- For abstract or invisible concepts, use a simple educational diagram, chart, cross-section, or physical analogy only when it accurately represents the concept described. Do not turn an analogy into a literal event.
+- Do not invent people, props, symbols, labels, events, causes, or consequences. If a detail is not specified and is not necessary to depict the scene, omit it rather than guessing.
+- Avoid vague wording. Name the actual object or visual change as specifically as the Indonesian storyboard supports.
 
 ATURAN LATAR DAN KOMPOSISI:
 - Identitas dasar seluruh gambar adalah kertas tua berwarna cream/krem kekuningan, dengan serat kertas halus dan noda usia yang sangat lembut.
@@ -762,8 +783,7 @@ function generateFluxImage_(prompt, sceneNumber) {
 }
 function uploadImageToR2_(base64Image, objectKey) {
   const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
-  const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");
-  const secretKey = getScriptProperty_("R2_SECRET_ACCESS_KEY");
+  const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");  const secretKey = getScriptProperty_("R2_SECRET_ACCESS_KEY");
   const bucket = getScriptProperty_("R2_BUCKET_NAME");
   const region = getScriptProperty_("R2_REGION") || "auto";
   const host = accountId + ".r2.cloudflarestorage.com";
@@ -998,41 +1018,3 @@ function uploadBytesToR2_(payload, objectKey, contentType) {
 }
 
 function imageJobPublic_(job) {
-  return {
-    ok: true,
-    jobId: job.jobId,
-    status: job.status,
-    total: job.scenes ? job.scenes.length : 0,
-    completed: job.nextIndex || 0,
-    images: job.images || [],
-    error: job.error || "",
-    failedScene: job.failedScene || null,
-    promptDiagnostic: job.status === "failed" ? (job.failedPromptDiagnostic || null) : null
-  };
-}
-
-function getScriptProperty_(name) {
-  const value = PropertiesService.getScriptProperties().getProperty(name);
-  if (!value) throw new Error("Script Property " + name + " belum tersedia.");
-  return value.trim();
-}
-
-function sha256Hex_(bytes) {
-  return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
-}
-
-function hmacSha256_(value, key) {
-  // Gunakan overload Byte[] + Byte[] agar tipe data konsisten di Apps Script.
-  const valueBytes = Utilities.newBlob(String(value)).getBytes();
-  return Utilities.computeHmacSha256Signature(valueBytes, key);
-}
-
-function bytesToHex_(bytes) {
-  return bytes.map(byte => ("0" + ((byte + 256) % 256).toString(16)).slice(-2)).join("");
-}
-
-function awsEncode_(value) {
-  return encodeURIComponent(String(value)).replace(/[!'()*]/g, character =>
-    "%" + character.charCodeAt(0).toString(16).toUpperCase()
-  );
-}
