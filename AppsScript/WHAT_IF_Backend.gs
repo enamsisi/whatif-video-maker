@@ -500,6 +500,7 @@ INTI_INFORMASI: informasi spesifik dari narasi yang sedang dijelaskan
 VISUAL: deskripsi konkret dan langsung tentang ilustrasi yang harus terlihat; objek/subjek, kondisi atau tindakan, hubungan antarobjek, serta detail yang membantu penonton memahami penjelasan
 TEKS_PENDUKUNG: tulisan singkat yang perlu muncul di dalam ilustrasi untuk menjelaskan atau mengidentifikasi objek/informasi, termasuk label, nama, angka, nominal, tanggal, satuan, atau istilah; tulis "tidak ada" jika tidak diperlukan
 LATAR: tempat/konteks yang relevan dan bagaimana tekstur kertas tua krem menjadi identitas dasar gambar
+AREA_AMAN: ${safeAreaGuidance}
 
 ATURAN OUTPUT:
 - Keluarkan daftar gambar saja, tanpa pembuka, penutup, penjelasan proses, atau teks narasi.
