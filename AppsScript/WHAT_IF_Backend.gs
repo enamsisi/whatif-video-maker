@@ -196,6 +196,32 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.TEXT);
     }
 
+    if (body.type === "imageResume") {
+      const jobId = String(body.jobId || "");
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(1000)) throw new Error("Pekerjaan gambar masih sedang berjalan. Tunggu sebentar lalu coba lanjutkan lagi.");
+      try {
+        const cache = CacheService.getScriptCache();
+        const cacheKey = IMAGE_JOB_PREFIX + jobId;
+        const cached = cache.get(cacheKey);
+        if (!cached) throw new Error("Data pekerjaan gambar sudah kedaluwarsa. Gambar yang sudah tersimpan di R2 tetap aman, tetapi antrean lama tidak dapat dilanjutkan.");
+        const job = JSON.parse(cached);
+        if (job.status === "completed") throw new Error("Semua adegan pada pekerjaan ini sudah selesai.");
+        if (!Array.isArray(job.scenes) || !job.scenes.length) throw new Error("Data adegan pada pekerjaan ini tidak lengkap.");
+        job.status = "processing";
+        delete job.error;
+        delete job.failedScene;
+        delete job.failedPromptDiagnostic;
+        job.updatedAt = new Date().toISOString();
+        cache.put(cacheKey, JSON.stringify(job), 21600);
+      } finally {
+        lock.releaseLock();
+      }
+      return ContentService.createTextOutput("IMAGE_JOB_RESUME_RECEIVED")
+        .setMimeType(ContentService.MimeType.TEXT);
+    }
+
     if (body.type === "imageStart") {
       const jobId = String(body.jobId || "");      const storyboard = String(body.storyboard || "").trim();      const format = String(body.format || "9:16");
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
