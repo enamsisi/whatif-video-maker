@@ -964,10 +964,12 @@
       });
     }
     function refreshAssemblerStatus(){
-      const images=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]', []);
+      const stored=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]', []);
+      const images=Array.isArray(stored)?stored:[];
       const voice=safeStorage.getItem('whatif_last_voice_url');
       const scenes=readStoryboardScenes();
-      const missing=scenes.filter(scene=>!images.some(img=>Number(img.scene)===scene.scene&&img.public_url));
+      const hasImage=scene=>images.some(img=>Number(img.scene)===scene.scene&&!!(img.public_url||img.background_url));
+      const missing=scenes.filter(scene=>!hasImage(scene));
       const ready=!!voice&&scenes.length>0&&images.length>0&&missing.length===0;
       const node=$('assemblyReadiness');if(!node)return;
       if(ready){
@@ -976,11 +978,12 @@
         const reasons=[];
         if(!scenes.length)reasons.push('storyboard belum terbaca');
         if(!images.length)reasons.push('gambar belum tersedia');
-        if(voice===null||voice==='')reasons.push('voice-over belum tersedia');
+        if(!voice)reasons.push('voice-over belum tersedia');
         if(missing.length)reasons.push('gambar belum ada untuk adegan '+missing.map(x=>x.scene).join(', '));
-        node.textContent='Belum bisa dirakit: '+reasons.join('; ')+'.';
+        node.textContent='Belum bisa dirakit: '+reasons.join('; ')+'. Tekan tombol untuk melihat pemeriksaan detail.';
       }
-      $('assembleVideo').disabled=!ready||assemblyState.running;
+      // Keep the button clickable so a missing prerequisite always produces a visible explanation.
+      $('assembleVideo').disabled=!!assemblyState.running;
       $('assembleVideo').textContent=assemblyState.running?'Sedang merakit video...':'Rakit video otomatis';
     }
     function renderMotionClipList(){
@@ -1126,9 +1129,24 @@
     }
     $('assembleVideo').addEventListener('click',async()=>{
       if(assemblyState.running)return;
-      const images=JSON.parse(safeStorage.getItem('whatif_last_images')||'[]'),voiceUrl=safeStorage.getItem('whatif_last_voice_url'),scenes=readStoryboardScenes();
-      if(!images.length||!voiceUrl||!scenes.length){refreshAssemblerStatus();return;}
-      const imageMap=new Map(images.map(x=>[Number(x.scene),x.public_url])),clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
+      $('renderStatus').textContent='Memeriksa bahan video sebelum perakitan...';
+      const parsedImages=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]', []);
+      const images=Array.isArray(parsedImages)?parsedImages:[];
+      const voiceUrl=safeStorage.getItem('whatif_last_voice_url');
+      const scenes=readStoryboardScenes();
+      const imageMap=new Map(images.map(x=>[Number(x.scene),x.public_url||x.background_url]).filter(x=>!!x[1]));
+      const missingScenes=scenes.filter(scene=>!imageMap.has(scene.scene));
+      const problems=[];
+      if(!scenes.length)problems.push('storyboard belum terbaca');
+      if(!voiceUrl)problems.push('voice-over belum tersedia');
+      if(!images.length)problems.push('daftar gambar kosong');
+      if(missingScenes.length)problems.push('gambar belum tersedia untuk adegan '+missingScenes.map(x=>x.scene).join(', '));
+      if(problems.length){
+        $('renderStatus').textContent='Belum bisa mulai: '+problems.join('; ')+'.';
+        refreshAssemblerStatus();
+        return;
+      }
+      const clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
       const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration,caption:scene.caption}));
       if(timeline.some(x=>!x.source)){$('renderStatus').textContent='Ada adegan yang belum memiliki gambar atau klip. Selesaikan pembuatan gambar dahulu.';return;}
       assemblyState.running=true;refreshAssemblerStatus();$('renderStatus').textContent='Mengambil voice-over dan gambar secara otomatis...';$('videoPlayer').style.display='none';$('videoDownload').style.display='none';
