@@ -670,8 +670,8 @@ function buildDirectFluxPrompt_(scene, format) {
       ? "1:1 persegi: subjek dan detail penting di area tengah 80%; sisakan 15% bawah untuk subtitle."
       : "9:16 portrait: subjek dan detail penting di tengah; sisi kiri-kanan hanya latar; sisakan 18% bawah untuk subtitle.";
   const storyboard = String(scene && scene.storyboard || "")
-    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
-    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\s*SEGMENT_VO\s*:[^\n]*(?:\n|$)/gim, "")
+    .replace(/^\s*NARASI\s*:[^\n]*(?:\n|$)/gim, "")
     .trim();
 
   // Prompt ringkas berbahasa Indonesia; storyboard tetap dikirim langsung ke FLUX.
@@ -684,7 +684,7 @@ function buildDirectFluxPrompt_(scene, format) {
     "AREA AMAN: " + safeAreaGuidance,
     "STORYBOARD (Bahasa Indonesia):",
     storyboard
-  ].join("\\n");
+  ].join("\n");
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
