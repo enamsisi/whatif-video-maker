@@ -665,30 +665,26 @@ function processImageJobStep_(jobId) {
 function buildDirectFluxPrompt_(scene, format) {
   const ratio = String(format || "9:16");
   const safeAreaGuidance = ratio === "16:9"
-    ? "Untuk format landscape 16:9, letakkan semua subjek dan detail penting di area horizontal tengah. Bagian atas dan bawah boleh berisi latar pendukung. Sisakan sekitar 15% bagian bawah untuk subtitle."
+    ? "16:9 landscape: subjek dan detail penting di tengah; sisakan 15% bawah untuk subtitle."
     : ratio === "1:1"
-      ? "Untuk format persegi 1:1, letakkan semua subjek dan detail penting di area tengah sekitar 80%. Sisakan sekitar 15% bagian bawah untuk subtitle."
-      : "Untuk format portrait 9:16, letakkan semua subjek dan detail penting di area vertikal tengah. Sisi kiri dan kanan hanya berisi latar pendukung. Sisakan sekitar 18% bagian bawah untuk subtitle.";
+      ? "1:1 persegi: subjek dan detail penting di area tengah 80%; sisakan 15% bawah untuk subtitle."
+      : "9:16 portrait: subjek dan detail penting di tengah; sisi kiri-kanan hanya latar; sisakan 18% bawah untuk subtitle.";
   const storyboard = String(scene && scene.storyboard || "")
-    .replace(/^\s*SEGMENT_VO\s*:[^\n]*(?:\n|$)/gim, "")
-    .replace(/^\s*NARASI\s*:[^\n]*(?:\n|$)/gim, "")
+    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
     .trim();
 
-  // Instruksi gaya dan komposisi ditulis langsung dalam Bahasa Indonesia.
-  // Isi storyboard tetap menjadi sumber utama adegan; tidak diterjemahkan oleh model lain.
+  // Prompt ringkas berbahasa Indonesia; storyboard tetap dikirim langsung ke FLUX.
   return [
-    "Buat satu ilustrasi edukasi 2D editorial berkualitas tinggi berdasarkan storyboard Bahasa Indonesia berikut.",
-    "GAMBARKAN isi storyboard secara tepat. Pertahankan subjek, objek, jumlah, bentuk, kondisi, posisi, hubungan, angka, satuan, dan sebab-akibat. Jangan menambah atau menghilangkan informasi penting.",
-    "GAYA VISUAL: ilustrasi 2D editorial edukatif seperti ilustrasi buku pengetahuan vintage; garis tegas dan rapi, bentuk serta proporsi akurat, pewarnaan tangan yang halus, warna kaya tetapi terkontrol, bayangan 2D jelas, pencahayaan hangat, kedalaman latar alami.",
-    "IDENTITAS VISUAL: latar kertas tua krem kekuningan dengan serat halus dan noda usia yang sangat lembut. Pertahankan warna objek yang jelas; jangan jadikan seluruh gambar cokelat atau monokrom.",
-    "KOMPOSISI: satu adegan utuh, statis, mudah dipahami dalam sekali lihat. Ikuti sudut pandang dan susunan storyboard. Jangan membuat kolase, panel komik, kumpulan ikon, atau beberapa adegan sekaligus.",
-    "AKURASI: jangan menambahkan orang, benda, simbol, tindakan, kerusakan, ekspresi, atau efek dramatis yang tidak diminta. Pastikan anatomi dan hubungan fisik antarobjek masuk akal.",
-    "TEKS: tampilkan hanya tulisan, label, angka, tanggal, dan satuan yang memang diminta storyboard. Salin persis; jangan membuat huruf acak, watermark, logo, atau teks dekoratif.",
-    "BATASAN: bukan foto realistis, bukan 3D, bukan clipart generik. Tanpa motion blur, gerakan kamera, zoom, pan, atau animasi.",
+    "Buat ilustrasi edukasi 2D editorial bergaya buku pengetahuan vintage.",
+    "Gambarkan storyboard secara tepat: pertahankan subjek, jumlah, bentuk, warna, kondisi, posisi, hubungan, angka, satuan, dan sebab-akibat. Jangan tambah atau hilangkan informasi penting.",
+    "Garis rapi, proporsi akurat, pewarnaan halus, warna kaya-terkontrol, bayangan 2D dan cahaya hangat. Latar kertas tua krem kekuningan bertekstur lembut; warna objek harus tetap jelas.",
+    "Satu adegan utuh dan statis; ikuti susunan storyboard. Jangan buat kolase, panel, atau adegan tambahan. Jangan tambahkan orang, benda, simbol, atau tindakan yang tidak diminta.",
+    "Tampilkan hanya teks yang diminta dan salin persis. Tanpa huruf acak, logo, watermark, teks dekoratif, fotorealisme, 3D, clipart, motion blur, gerakan kamera, atau animasi.",
     "AREA AMAN: " + safeAreaGuidance,
     "STORYBOARD (Bahasa Indonesia):",
     storyboard
-  ].join("\n");
+  ].join("\\n");
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
@@ -701,7 +697,7 @@ function generateFluxImage_(prompt, sceneNumber) {
   const promptText = String(prompt || "").trim();
   if (!promptText) throw new Error("Prompt gambar kosong pada adegan " + sceneNumber + ".");
   if (promptText.length > 2048) {
-    throw new Error("Prompt gambar adegan " + sceneNumber + " melebihi batas 2.048 karakter FLUX. Coba buat ulang storyboard agar deskripsinya lebih ringkas.");
+    throw new Error("Prompt adegan " + sceneNumber + " masih " + promptText.length + " karakter (batas FLUX 2.048). Ringkas deskripsi storyboard; instruksi visual otomatis sudah dipadatkan.");
   }
 
   const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
