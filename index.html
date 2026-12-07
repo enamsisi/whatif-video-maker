@@ -290,7 +290,8 @@
     // An interrupted browser session can be resumed explicitly without regenerating completed scenes.
     safeStorage.removeItem('whatif_active_image_job');
     const resumeImageButton = $('resumeImageGeneration');
-    const savedImageJobFailed = safeStorage.getItem('whatif_image_job_failed') === 'true';
+    const savedImageStatus = safeStorage.getItem('whatif_image_status') || '';
+    const savedImageJobFailed = safeStorage.getItem('whatif_image_job_failed') === 'true' || /^GAGAL/i.test(savedImageStatus);
     resumeImageButton.hidden = !(savedImageJobFailed && safeStorage.getItem('whatif_last_image_job'));
     let savedSceneImages = [];
     try {
