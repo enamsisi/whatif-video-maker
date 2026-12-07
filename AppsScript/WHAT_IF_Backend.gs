@@ -420,11 +420,16 @@ PRINSIP PEMETAAN NARASI MENJADI GAMBAR:
 - Jangan menambahkan fakta, angka, objek, peristiwa, karakter, atau akibat yang tidak didukung narasi.
 - Pertahankan urutan informasi sesuai narasi. Pastikan semua informasi penting terwakili dan tidak ada bagian penting yang terlewat.
 
-DURASI TAMPIL GAMBAR:
-- Durasi setiap gambar mengikuti panjang bagian audio yang dijelaskannya. Perpindahan boleh cepat ketika informasi narasi berubah cepat.
-- Jangan menahan satu gambar terlalu lama jika narator sudah membahas informasi atau objek berikutnya.
-- Gunakan durasi yang bervariasi dan alami; jangan memaksakan durasi seragam, jumlah gambar tetap, atau batas maksimal detik yang kaku.
-- Total durasi seluruh gambar harus mendekati ${duration} detik dan mencakup keseluruhan narasi. Gunakan angka detik yang wajar, boleh desimal bila diperlukan.
+DURASI TAMPIL GAMBAR DAN KESESUAIAN DENGAN UCAPAN — SANGAT PENTING:
+- Tentukan durasi dengan membaca narasi sumber secara berurutan dan membagi narasi menjadi bagian-bagian yang benar-benar dijelaskan oleh masing-masing gambar. Jangan menentukan durasi hanya dari kerumitan gambar atau jumlah gambar.
+- Perkirakan panjang bagian narasi untuk setiap gambar berdasarkan jumlah kata yang diucapkan, dengan acuan kecepatan voice-over Bahasa Indonesia sekitar 130–145 kata per menit (sekitar 2,2–2,4 kata per detik). Tambahkan sedikit kelonggaran untuk jeda alami atau kalimat yang perlu dicerna.
+- Durasi gambar harus sebanding dengan panjang bagian narasi yang dijelaskannya. Bagian pendek mendapat durasi lebih singkat; penjelasan panjang mendapat durasi lebih lama. Jangan membagi total durasi secara rata ke semua gambar.
+- Tentukan batas pergantian gambar pada perpindahan informasi yang jelas: saat narator mulai membahas objek, fakta, angka, contoh, tahapan, perbandingan, atau akibat berikutnya, gambar yang menjelaskannya harus mulai tampil. Jangan menampilkan gambar berikutnya terlalu awal atau mempertahankan gambar lama setelah pembahasan berpindah.
+- Satu gambar boleh mencakup beberapa kalimat berurutan hanya jika semuanya masih menjelaskan informasi visual yang sama. Jika narator berpindah ke informasi lain yang membutuhkan visual berbeda, buat gambar baru dan alokasikan durasinya untuk bagian narasi tersebut saja.
+- Hindari durasi ekstrem yang tidak didukung isi: jangan memberi gambar hanya sekitar satu detik kecuali memang ada informasi sangat singkat yang perlu ditunjukkan; jangan membiarkan satu gambar bertahan sangat lama jika narator sudah berpindah topik. Penjelasan kompleks boleh lebih lama selama gambar tetap relevan sepanjang penjelasan.
+- Hitung perkiraan durasi setiap bagian terlebih dahulu, lalu sesuaikan totalnya agar jumlah semua durasi mendekati ${duration} detik. Jika perlu penyesuaian, lakukan secara proporsional pada bagian-bagian yang relevan, bukan dengan menyamakan semua durasi.
+- Gunakan angka detik yang wajar dan boleh desimal. Pastikan semua bagian narasi dari awal hingga akhir terwakili, tanpa celah, tumpang tindih urutan, atau bagian penting yang tidak memiliki gambar.
+- Sebelum mengeluarkan hasil, periksa ulang secara berurutan: apakah setiap gambar sesuai dengan bagian narasi yang diwakilinya, apakah durasinya sebanding dengan panjang ucapan, dan apakah perpindahan terjadi ketika informasi yang dibahas berubah.
 - Narasi sumber hanya dipakai secara internal untuk menentukan isi, urutan, dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi sebagai subtitle atau naskah di storyboard.
 
 IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
