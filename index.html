@@ -1322,7 +1322,8 @@
         const syncProgressAnimation = () => {
           const message = (element.textContent || '').trim();
           const terminal = /^(GAGAL|Gagal|BERHASIL|Berhasil|SELESAI|Selesai|ERROR|Error)\b/i.test(message);
-          element.classList.toggle('busy', !terminal && progressPattern.test(message));
+          const voiceReady = id === 'voiceStatus' && /^Narasi disetujui\./i.test(message);
+          element.classList.toggle('busy', !terminal && !voiceReady && progressPattern.test(message));
         };
         syncProgressAnimation();
         new MutationObserver(syncProgressAnimation).observe(element, {childList:true, characterData:true, subtree:true});
