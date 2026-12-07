@@ -699,8 +699,8 @@ function optimizeFluxPrompt_(scene, format) {
       : "Portrait 9:16 composition. Keep all important subjects in the central vertical area; leave the bottom 18% visually quiet for subtitles.";
 
   const storyboard = String(scene && scene.storyboard || "")
-    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
-    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\s*SEGMENT_VO\s*:[^\n]*(?:\n|$)/gim, "")
+    .replace(/^\s*NARASI\s*:[^\n]*(?:\n|$)/gim, "")
     .trim();
   if (!storyboard) throw new Error("Storyboard adegan " + scene.scene + " kosong.");
 
