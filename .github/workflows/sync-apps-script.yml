@@ -41,6 +41,6 @@ jobs:
         run: clasp list-deployments
 
 
-      - name: Test deploy existing Web App (may change entry point type)
+      - name: Deploy automated backend (/exec)
         working-directory: AppsScript
-        run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "Test Web App deploy after sync"
+        run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "GitHub Actions backend sync"
