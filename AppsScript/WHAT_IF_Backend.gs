@@ -1043,7 +1043,10 @@ function sha256Hex_(value) {
 }
 
 function hmacSha256_(value, key) {
-  return Utilities.computeHmacSha256Signature(value, key);
+  // Apps Script HMAC overload expects matching byte-array inputs when the key is bytes.
+  const valueBytes = Array.isArray(value) ? value : Utilities.newBlob(String(value)).getBytes();
+  const keyBytes = Array.isArray(key) ? key : Utilities.newBlob(String(key)).getBytes();
+  return Utilities.computeHmacSha256Signature(valueBytes, keyBytes);
 }
 
 function bytesToHex_(bytes) {
