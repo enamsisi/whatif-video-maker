@@ -647,17 +647,15 @@ function processImageJobStep_(jobId) {
     }
 
     const scene = job.scenes[job.nextIndex];
-    const prompt = buildDirectFluxPrompt_(scene, job.format);
-    // Simpan storyboard dan prompt aktual agar kegagalan FLUX bisa ditelusuri.
-    // Disimpan pada job cache dan hanya dikembalikan sebagai diagnostik saat gagal.
+    // Optimalkan makna storyboard menjadi prompt visual Bahasa Inggris sebelum dikirim ke FLUX.
+    const prompt = optimizeFluxPrompt_(scene, job.format);
+    // Simpan prompt final yang benar-benar dikirim ke FLUX untuk diagnostik.
     job.lastPromptDiagnostic = {
       scene: scene.scene,
       prompt: String(prompt || "").slice(0, 3500),
       generatedAt: new Date().toISOString()
     };
     cache.put(cacheKey, JSON.stringify(job), 21600);
-    // Kirim prompt Bahasa Indonesia langsung ke Cloudflare FLUX.1 Schnell.
-    // Tidak ada panggilan Gemini untuk menerjemahkan atau menulis ulang prompt.
     const imageBase64 = generateFluxImage_(prompt, scene.scene);
     // Nama tetap: upload berikutnya menimpa gambar adegan yang sama di R2.
     const sceneFileName = "scene-" + String(scene.scene).padStart(2, "0") + ".jpg";
@@ -689,29 +687,73 @@ function processImageJobStep_(jobId) {
   }
 }
 
-function buildDirectFluxPrompt_(scene, format) {
-  const ratio = String(format || "9:16");
-  const safeAreaGuidance = ratio === "16:9"
-    ? "16:9 landscape: subjek dan detail penting di tengah; sisakan 15% bawah untuk subtitle."
-    : ratio === "1:1"
-      ? "1:1 persegi: subjek dan detail penting di area tengah 80%; sisakan 15% bawah untuk subtitle."
-      : "9:16 portrait: subjek dan detail penting di tengah; sisi kiri-kanan hanya latar; sisakan 18% bawah untuk subtitle.";
-  const storyboard = String(scene && scene.storyboard || "")
-    .replace(/^\s*SEGMENT_VO\s*:[^\n]*(?:\n|$)/gim, "")
-    .replace(/^\s*NARASI\s*:[^\n]*(?:\n|$)/gim, "")
-    .trim();
+function optimizeFluxPrompt_(scene, format) {
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk optimasi prompt gambar.");
 
-  // Prompt ringkas berbahasa Indonesia; storyboard tetap dikirim langsung ke FLUX.
-  return [
-    "Buat ilustrasi edukasi 2D editorial bergaya buku pengetahuan vintage.",
-    "Gambarkan storyboard secara tepat: pertahankan subjek, jumlah, bentuk, warna, kondisi, posisi, hubungan, angka, satuan, dan sebab-akibat. Jangan tambah atau hilangkan informasi penting.",
-    "Garis rapi, proporsi akurat, pewarnaan halus, warna kaya-terkontrol, bayangan 2D dan cahaya hangat. Latar kertas tua krem kekuningan bertekstur lembut; warna objek harus tetap jelas.",
-    "Satu adegan utuh dan statis; ikuti susunan storyboard. Jangan buat kolase, panel, atau adegan tambahan. Jangan tambahkan orang, benda, simbol, atau tindakan yang tidak diminta.",
-    "Tampilkan hanya teks yang diminta dan salin persis. Tanpa huruf acak, logo, watermark, teks dekoratif, fotorealisme, 3D, clipart, motion blur, gerakan kamera, atau animasi.",
-    "AREA AMAN: " + safeAreaGuidance,
-    "STORYBOARD (Bahasa Indonesia):",
-    storyboard
+  const ratio = String(format || "9:16");
+  const layout = ratio === "16:9"
+    ? "Landscape 16:9 composition. Keep all important subjects near the center; leave the bottom 15% visually quiet for subtitles."
+    : ratio === "1:1"
+      ? "Square 1:1 composition. Keep important subjects within the central 80%; leave the bottom 15% visually quiet."
+      : "Portrait 9:16 composition. Keep all important subjects in the central vertical area; leave the bottom 18% visually quiet for subtitles.";
+
+  const storyboard = String(scene && scene.storyboard || "")
+    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .trim();
+  if (!storyboard) throw new Error("Storyboard adegan " + scene.scene + " kosong.");
+
+  const instruction = [
+    "Convert the Indonesian visual storyboard below into ONE concise, precise English text-to-image prompt for FLUX.1 Schnell.",
+    "STRICT MEANING PRESERVATION:",
+    "- Understand the full scene and preserve its exact visual meaning.",
+    "- Preserve specified subjects, object counts, object types, appearance, condition, actions, positions, spatial relationships, quantities, numbers, and cause-and-effect.",
+    "- VISUAL is the primary description of what must appear. Use LATAR only for setting and atmosphere. Use AREA_AMAN only for composition.",
+    "- Include supporting text only when TEKS_PENDUKUNG explicitly requests readable text. If it says 'tidak ada', 'none', or equivalent, do not include text in the image.",
+    "- Do not invent, replace, omit, embellish, or reinterpret scene content. Never turn one scene into a comic, storyboard page, collage, grid, or multiple panels.",
+    "- Do not include narration, voice-over, scene labels, field names, explanations, or meta-instructions in the final prompt.",
+    "- If a detail is ambiguous, choose the most literal interpretation supported by the storyboard; do not add assumptions.",
+    "- Write natural, direct English visual description. Keep it concise and under 1300 characters.",
+    "FIXED ART DIRECTION — preserve this style in every image:",
+    "A refined 2D editorial educational illustration for a vintage illustrated knowledge book. Clean confident ink outlines, accurate natural proportions, carefully controlled rich colors, subtle 2D shading, warm gentle lighting, and a softly textured aged yellowish-cream paper background. Clearly illustrated, not photorealistic, not 3D.",
+    "COMPOSITION:",
+    layout,
+    "Create one complete, static illustration. Keep the main subject clearly centered and visually dominant. No decorative lettering, random text, logos, or watermarks.",
+    "INDONESIAN STORYBOARD:",
+    storyboard,
+    "Return ONLY the final English image prompt. No quotation marks or explanation."
   ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: { "x-goog-api-key": apiKey },
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: instruction }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 450 }
+      }),
+      muteHttpExceptions: true
+    });
+  } catch (error) {
+    throw new Error("Gagal mengoptimalkan prompt adegan " + scene.scene + ": " + (error.message || "koneksi Gemini bermasalah"));
+  }
+
+  let result = {};
+  try { result = JSON.parse(response.getContentText()); } catch (error) {}
+  if (response.getResponseCode() !== 200) {
+    const message = result.error && result.error.message ? result.error.message : "Gemini gagal mengoptimalkan prompt.";
+    throw new Error("Optimasi prompt adegan " + scene.scene + " gagal: " + message);
+  }
+  const output = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts
+    ? result.candidates[0].content.parts.map(function(part) { return part.text || ""; }).join("").trim()
+    : "";
+  if (!output) throw new Error("Gemini menghasilkan prompt kosong untuk adegan " + scene.scene + ".");
+  if (output.length > 1900) throw new Error("Prompt hasil optimasi adegan " + scene.scene + " terlalu panjang (" + output.length + " karakter).");
+  return output;
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
