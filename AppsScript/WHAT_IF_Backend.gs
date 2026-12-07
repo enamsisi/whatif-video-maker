@@ -622,7 +622,9 @@ function processImageJobStep_(jobId) {
       cache.put(cacheKey, JSON.stringify(job), 21600);
       imageBase64 = generateFluxImage_(revisedPrompt, scene.scene);
     }
-    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".jpg";
+    // Nama tetap: upload berikutnya menimpa gambar adegan yang sama di R2.
+    const sceneFileName = "scene-" + String(scene.scene).padStart(2, "0") + ".jpg";
+    const objectKey = "whatif-scenes/" + sceneFileName;
     uploadImageToR2_(imageBase64, objectKey);
 
     job.images.push({
@@ -1007,7 +1009,8 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
   const audioBytes = Utilities.base64Decode(audioBase64);
   if (!audioBytes || !audioBytes.length) throw new Error("Data audio WAV dari Gemini kosong.");
 
-  const objectKey = "whatif-audio/" + jobId + ".wav";
+  // Satu file voice-over tetap; setiap generasi baru menimpa audio sebelumnya.
+  const objectKey = "whatif-audio/voiceover.wav";
   uploadBytesToR2_(audioBytes, objectKey, "audio/wav");
   const publicBase = getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/+$/, "");
   const encodedKey = objectKey.split("/").map(function (part) {
