@@ -1,3 +1,4 @@
+// Temporary sync trigger; workflow pulls the authoritative full source from Apps Script first.
 const MODEL = "gemini-3.5-flash-lite";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
 const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
