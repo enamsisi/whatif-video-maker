@@ -14,7 +14,7 @@ function doGet(e) {
   const callback = params.callback || "";
 
   if (!action) {
-    return ContentService.createTextOutput("WHAT IF Backend aktif")
+    return ContentService.createTextOutput("WHAT IF Backend aktif — uji sinkronisasi")
       .setMimeType(ContentService.MimeType.TEXT);
   }
 
