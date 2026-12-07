@@ -838,6 +838,7 @@
         if(settled) return;
         settled = true;
         const elapsed = Math.round((Date.now() - startedAt) / 1000);
+        $('voiceStatus').classList.remove('busy');
         $('voiceStatus').textContent = 'GAGAL setelah ' + elapsed + ' detik — ' + message;
         safeStorage.removeItem('whatif_active_voice_job');
         cleanup();
@@ -908,6 +909,7 @@
               safeStorage.removeItem('whatif_active_voice_job');
               restoreSavedVoiceOver();
               const elapsed = Math.round((Date.now() - startedAt) / 1000);
+              $('voiceStatus').classList.remove('busy');
               $('voiceStatus').textContent = 'Selesai — voice-over berhasil dibuat oleh Gemini, disimpan di R2 (' + elapsed + ' detik). Tekan putar untuk mendengarkan.';
               refreshAssemblerStatus();
               cleanup();
