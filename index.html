@@ -1071,44 +1071,74 @@
         element.addEventListener(eventName,done,{once:true});element.addEventListener('error',fail,{once:true});
       });
     }
-    function buildSubtitleCues(narration,totalDuration){
+    function requestVoiceAlignment(audioUrl){
+      const cached=safeJsonParse(safeStorage.getItem('whatif_last_voice_alignment')||'null',null);
+      if(cached&&cached.audioUrl===audioUrl&&Array.isArray(cached.words)&&cached.words.length)return Promise.resolve(cached);
+      return new Promise((resolve,reject)=>{
+        const callbackName='whatifAlignment_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
+        const script=document.createElement('script');let settled=false;
+        const cleanup=()=>{if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callbackName]}catch(_){window[callbackName]=undefined}clearTimeout(timer)};
+        const finish=(error,value)=>{if(settled)return;settled=true;cleanup();if(error)reject(error);else resolve(value)};
+        window[callbackName]=(result)=>{
+          if(!result||!result.ok){finish(new Error(result&&result.error?result.error:'Pencocokan audio tidak menghasilkan timestamp.'));return}
+          if(!Array.isArray(result.words)||!result.words.length){finish(new Error('Timestamp kata dari Whisper kosong.'));return}
+          const alignment={audioUrl,words:result.words,text:result.text||'',provider:result.provider||'Cloudflare Whisper'};
+          safeStorage.setItem('whatif_last_voice_alignment',JSON.stringify(alignment));finish(null,alignment);
+        };
+        const timer=setTimeout(()=>finish(new Error('Pencocokan audio melewati batas waktu 120 detik.')),120000);
+        script.onerror=()=>finish(new Error('Tidak dapat menghubungi layanan pencocokan audio.'));
+        const params=new URLSearchParams({action:'voiceAlignment',audioUrl,callback:callbackName,_:String(Date.now())});
+        script.src=APPS_SCRIPT_URL+'?'+params.toString();document.head.appendChild(script);
+      });
+    }
+    function normalizeAlignmentToken(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+    function tokenEditDistance(a,b){
+      const previous=Array.from({length:b.length+1},(_,i)=>i);
+      for(let i=1;i<=a.length;i++){let diagonal=previous[0];previous[0]=i;for(let j=1;j<=b.length;j++){const old=previous[j];previous[j]=Math.min(previous[j]+1,previous[j-1]+1,diagonal+(a[i-1]===b[j-1]?0:1));diagonal=old}}
+      return previous[b.length];
+    }
+    function alignStoryboardTimeline(timeline,words,totalDuration){
+      const normalizedWords=words.map(item=>normalizeAlignmentToken(item.word));let cursor=0;const starts=[];
+      for(const scene of timeline){
+        const expected=String(scene.segmentVo||'').split(/\s+/).map(normalizeAlignmentToken).filter(Boolean);
+        if(!expected.length)return {ok:false,reason:'Ada adegan tanpa SEGMENT_VO.'};
+        let best=null;const searchEnd=Math.min(words.length,cursor+Math.max(24,expected.length*3));
+        for(let begin=cursor;begin<searchEnd;begin++){
+          const minLength=Math.max(1,expected.length-2),maxLength=Math.min(expected.length+2,words.length-begin);
+          for(let length=minLength;length<=maxLength;length++){
+            const actual=normalizedWords.slice(begin,begin+length),distance=tokenEditDistance(expected,actual);
+            const score=1-distance/Math.max(expected.length,length);
+            if(!best||score>best.score)best={begin,length,score};
+            if(score===1)break;
+          }
+          if(best&&best.score===1)break;
+        }
+        if(!best||best.score<0.62)return {ok:false,reason:'Sebagian SEGMENT_VO tidak cocok dengan hasil pembacaan audio.'};
+        starts.push(Number(words[best.begin].start));cursor=best.begin+best.length;
+      }
+      if(starts.some((value,index)=>!Number.isFinite(value)||value<0||(index>0&&value<=starts[index-1])||value>=totalDuration))return {ok:false,reason:'Urutan timestamp adegan tidak valid.'};
+      starts[0]=0;
+      timeline.forEach((scene,index)=>{scene.start=starts[index];scene.end=index===timeline.length-1?totalDuration:starts[index+1];scene.duration=Math.max(0.05,scene.end-scene.start)});
+      return {ok:true,method:'word-timestamps'};
+    }
+    function buildSubtitleCuesFromWords(words,totalDuration){
+      const valid=words.map(item=>({word:String(item.word||'').trim(),start:Number(item.start),end:Number(item.end)})).filter(item=>item.word&&Number.isFinite(item.start)&&Number.isFinite(item.end)&&item.end>item.start).sort((a,b)=>a.start-b.start);
+      const cues=[];let group=[];
+      const flush=()=>{if(!group.length)return;cues.push({text:group.map(item=>item.word).join(' '),start:group[0].start,end:Math.min(totalDuration,group[group.length-1].end)});group=[]};
+      valid.forEach(item=>{
+        const previous=group[group.length-1],gap=previous?item.start-previous.end:0,previousText=previous?previous.word:'',groupText=group.map(entry=>entry.word).join(' ');
+        const strongPause=/[.!?。！？]["'”’)]*$/.test(previousText),commaPause=/[,;:，；：]["'”’)]*$/.test(previousText);
+        if(previous&&(strongPause||gap>0.48||(commaPause&&(group.length>=4||groupText.length>48))))flush();
+        group.push(item);
+      });
+      flush();return cues.filter(cue=>cue.end>cue.start);
+    }
+    function buildEstimatedSubtitleCues(narration,totalDuration){
       const source=String(narration||'').replace(/\s+/g,' ').trim();
       if(!source||!Number.isFinite(totalDuration)||totalDuration<=0)return [];
-      const sentences=source.match(/[^.!?。！？]+[.!?。！？]?/g)||[source];
-      const chunks=[];
-      for(const sentenceRaw of sentences){
-        const sentence=sentenceRaw.trim();
-        if(!sentence)continue;
-        // Preserve natural spoken phrases first; commas and semicolons are preferred breakpoints.
-        const phrases=sentence.split(/(?<=[,;:，；：])\s*/).filter(Boolean);
-        for(const phraseRaw of phrases){
-          const phrase=phraseRaw.trim();
-          if(!phrase)continue;
-          const words=phrase.split(/\s+/);
-          // Aim for 3–5 words. Rebalance the final short fragment instead of leaving 1–2 words.
-          const count=Math.ceil(words.length/5);
-          const base=Math.floor(words.length/count);
-          const extra=words.length%count;
-          let offset=0;
-          for(let partIndex=0;partIndex<count;partIndex++){
-            const size=base+(partIndex<extra?1:0);
-            const part=words.slice(offset,offset+size).join(' ');
-            offset+=size;
-            if(part){
-              const endsPause=partIndex===count-1 && /[,;:，；：.!?。！？]$/.test(phrase);
-              const pauseWeight=endsPause?(/[.!?。！？]$/.test(phrase)?0.65:0.3):0;
-              chunks.push({text:part,weight:size+pauseWeight});
-            }
-          }
-        }
-      }
-      const totalWeight=chunks.reduce((sum,c)=>sum+c.weight,0)||1;
-      let cursor=0;
-      return chunks.map((chunk,index)=>{
-        const start=cursor;
-        cursor+=totalDuration*chunk.weight/totalWeight;
-        return {text:chunk.text,start,end:index===chunks.length-1?totalDuration:cursor};
-      });
+      const phrases=(source.match(/[^,;:，；：.!?。！？]+[,;:，；：.!?。！？]?/g)||[source]).map(x=>x.trim()).filter(Boolean);
+      const weights=phrases.map(phrase=>Math.max(1,phrase.split(/\s+/).length)),total=weights.reduce((sum,value)=>sum+value,0)||1;let cursor=0;
+      return phrases.map((phrase,index)=>{const start=cursor;cursor+=totalDuration*weights[index]/total;return {text:phrase,start,end:index===phrases.length-1?totalDuration:cursor}});
     }
     function subtitleAtTime(time){
       const cues=assemblyState.subtitleCues||[];
@@ -1260,13 +1290,22 @@
         const audioBlobUrl=await fetchMediaBlob(voiceUrl,'Voice-over');temporary.push(audioBlobUrl);
         const audioElement=new Audio(audioBlobUrl);audioElement.preload='auto';await mediaReady(audioElement,'loadedmetadata');
         const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
-        const segmentWeights=timeline.map(item=>{
-          const words=String(item.segmentVo||'').trim().split(/\s+/).filter(Boolean).length;
-          return words>0?words:item.duration;
-        });
-        const totalWeight=segmentWeights.reduce((sum,value)=>sum+value,0)||1;
-        timeline.forEach((item,index)=>item.duration=segmentWeights[index]/totalWeight*audioDuration);
-        assemblyState.subtitleCues=buildSubtitleCues($('script').value,audioDuration);
+        $('renderStatus').textContent='Mencocokkan kata dan adegan dengan waktu voice-over...';
+        let alignment=null,alignmentWarning='';
+        try{alignment=await requestVoiceAlignment(voiceUrl)}catch(alignmentError){alignmentWarning='Pencocokan audio tidak tersedia; video memakai perkiraan durasi cadangan. '+(alignmentError.message||alignmentError);console.warn(alignmentWarning)}
+        if(alignment){
+          const mapped=alignStoryboardTimeline(timeline,alignment.words,audioDuration);
+          if(!mapped.ok){
+            alignmentWarning='Timestamp kata tersedia, tetapi pemetaan gambar belum cocok sempurna ('+mapped.reason+'); durasi gambar memakai pembagian cadangan.';
+            const weights=timeline.map(item=>Math.max(1,String(item.segmentVo||'').split(/\s+/).filter(Boolean).length)),totalWeight=weights.reduce((sum,value)=>sum+value,0)||1;let position=0;
+            timeline.forEach((item,index)=>{item.start=position;item.duration=weights[index]/totalWeight*audioDuration;position+=item.duration;item.end=position});
+          }
+          assemblyState.subtitleCues=buildSubtitleCuesFromWords(alignment.words,audioDuration);
+        }else{
+          const weights=timeline.map(item=>Math.max(1,String(item.segmentVo||'').split(/\s+/).filter(Boolean).length)),totalWeight=weights.reduce((sum,value)=>sum+value,0)||1;let position=0;
+          timeline.forEach((item,index)=>{item.start=position;item.duration=weights[index]/totalWeight*audioDuration;position+=item.duration;item.end=position});
+          assemblyState.subtitleCues=buildEstimatedSubtitleCues($('script').value,audioDuration);
+        }
         const canvas=$('assemblyCanvas'),stream=canvas.captureStream(12),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
         if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
         audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
@@ -1279,7 +1318,7 @@
         for(let i=0;i<timeline.length;i++){
           const item=timeline[i];$('renderStatus').textContent='Merakit adegan '+item.scene+' dari '+timeline.length+'...';
           if(item.kind==='image'){const url=await fetchMediaBlob(item.source,'Gambar adegan '+item.scene);temporary.push(url);item.source=url;}
-          await playAssemblyScene(item,item.duration,cursor,audioDuration);cursor+=item.duration;
+          await playAssemblyScene(item,item.duration,Number.isFinite(item.start)?item.start:cursor,audioDuration);cursor+=item.duration;
         }
         audioElement.pause();recorder.stop();await stopped;
         let finalBlob=new Blob(chunks,{type:recorder.mimeType||mime});
@@ -1297,7 +1336,7 @@
         const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
         $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download=finalName;$('videoDownload').style.display='inline-block';
-        if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh.';
+        if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh.'+(alignmentWarning?' '+alignmentWarning:(alignment?' Sinkronisasi memakai timestamp kata dari voice-over.':''));
         $('assemblyProgress').style.width='100%';
       }catch(error){
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
