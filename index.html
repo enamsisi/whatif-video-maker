@@ -1079,10 +1079,27 @@
       for(const sentenceRaw of sentences){
         const sentence=sentenceRaw.trim();
         if(!sentence)continue;
-        const words=sentence.split(/\s+/);
-        for(let i=0;i<words.length;i+=7){
-          const part=words.slice(i,i+7).join(' ');
-          if(part)chunks.push({text:part,weight:words.slice(i,i+7).length+(i+7>=words.length&&/[.!?。！？]$/.test(sentence)?0.7:0)});
+        // Preserve natural spoken phrases first; commas and semicolons are preferred breakpoints.
+        const phrases=sentence.split(/(?<=[,;:，；：])\s*/).filter(Boolean);
+        for(const phraseRaw of phrases){
+          const phrase=phraseRaw.trim();
+          if(!phrase)continue;
+          const words=phrase.split(/\s+/);
+          // Aim for 3–5 words. Rebalance the final short fragment instead of leaving 1–2 words.
+          const count=Math.ceil(words.length/5);
+          const base=Math.floor(words.length/count);
+          const extra=words.length%count;
+          let offset=0;
+          for(let partIndex=0;partIndex<count;partIndex++){
+            const size=base+(partIndex<extra?1:0);
+            const part=words.slice(offset,offset+size).join(' ');
+            offset+=size;
+            if(part){
+              const endsPause=partIndex===count-1 && /[,;:，；：.!?。！？]$/.test(phrase);
+              const pauseWeight=endsPause?(/[.!?。！？]$/.test(phrase)?0.65:0.3):0;
+              chunks.push({text:part,weight:size+pauseWeight});
+            }
+          }
         }
       }
       const totalWeight=chunks.reduce((sum,c)=>sum+c.weight,0)||1;
