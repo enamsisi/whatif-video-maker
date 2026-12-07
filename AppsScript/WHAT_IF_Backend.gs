@@ -515,7 +515,6 @@ ATURAN OUTPUT:
 }
 
 const IMAGE_JOB_PREFIX = "whatif_image_job_";
-const FLUX_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
 function parseStoryboardScenes_(storyboard) {
   const text = String(storyboard || "").replace(/\r/g, "");
@@ -740,17 +739,16 @@ ${originalPrompt}
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
-  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
-  const apiToken = getScriptProperty_("CLOUDFLARE_API_TOKEN");
-  if (!accountId || !apiToken) {
-    throw new Error("CLOUDFLARE_ACCOUNT_ID atau CLOUDFLARE_API_TOKEN belum tersimpan di Apps Script.");
+  const apiToken = getScriptProperty_("OVH_AI_ENDPOINTS_ACCESS_TOKEN");
+  if (!apiToken) {
+    throw new Error("OVH_AI_ENDPOINTS_ACCESS_TOKEN belum tersimpan di Apps Script. Tambahkan API key OVHcloud AI Endpoints pada Script Properties.");
   }
 
-  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
-    encodeURIComponent(accountId) + "/ai/run/" + FLUX_MODEL;
+  // Endpoint khusus SDXL mengembalikan byte gambar langsung (JPEG).
+  const endpoint = "https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image";
   const requestBody = {
     prompt: String(prompt || ""),
-    steps: 4
+    negative_prompt: "photorealistic, 3D render, blurry, low quality, watermark, logo, random text"
   };
 
   let response;
@@ -758,48 +756,32 @@ function generateFluxImage_(prompt, sceneNumber) {
     response = UrlFetchApp.fetch(endpoint, {
       method: "post",
       contentType: "application/json",
-      headers: { Authorization: "Bearer " + apiToken },
+      headers: {
+        Authorization: "Bearer " + apiToken,
+        Accept: "application/octet-stream"
+      },
       payload: JSON.stringify(requestBody),
       muteHttpExceptions: true
     });
   } catch (fetchError) {
-    throw new Error("Cloudflare FLUX.1 Schnell tidak dapat dijangkau: " +
+    throw new Error("OVHcloud SDXL tidak dapat dijangkau: " +
       (fetchError && fetchError.message ? fetchError.message : "kesalahan koneksi"));
   }
 
   const status = response.getResponseCode();
-  const body = response.getContentText();
-  let data = {};
-  try { data = JSON.parse(body || "{}"); } catch (_) {}
-
-  if (status < 200 || status >= 300 || data.success === false) {
-    const cloudflareError = data.errors && data.errors.length
-      ? data.errors.map(item => item.message || item.code || "").filter(Boolean).join("; ")
-      : "";
-    const detail = cloudflareError || (data.error && data.error.message) ||
-      (data.message || body.slice(0, 700) || "Respons kosong");
-    throw new Error("Cloudflare FLUX.1 Schnell gagal (HTTP " + status +
+  if (status < 200 || status >= 300) {
+    const detail = response.getContentText().slice(0, 900) || "Respons kosong";
+    throw new Error("OVHcloud SDXL gagal (HTTP " + status +
       ") pada adegan " + sceneNumber + ": " + detail);
   }
 
-  const imageBase64 = data.result && data.result.image
-    ? data.result.image
-    : "";
-  if (!imageBase64) {
-    throw new Error("Cloudflare FLUX.1 Schnell tidak mengembalikan data gambar untuk adegan " +
-      sceneNumber + ". Respons: " + body.slice(0, 500));
+  const imageBytes = response.getContent();
+  if (!imageBytes || !imageBytes.length) {
+    throw new Error("OVHcloud SDXL tidak mengembalikan data gambar untuk adegan " + sceneNumber + ".");
   }
 
-  // FLUX.1 Schnell mengembalikan JPEG base64; file permanen tetap disimpan di R2.
-  try {
-    const imageBytes = Utilities.base64Decode(imageBase64);
-    if (!imageBytes || !imageBytes.length) throw new Error("data gambar kosong");
-  } catch (decodeError) {
-    throw new Error("Data gambar FLUX.1 Schnell tidak valid pada adegan " +
-      sceneNumber + ": " + (decodeError.message || decodeError));
-  }
-
-  return imageBase64;
+  // Pipeline R2 tetap menerima base64 dan menyimpan JPEG seperti sebelumnya.
+  return Utilities.base64Encode(imageBytes);
 }
 
 function uploadImageToR2_(base64Image, objectKey) {
