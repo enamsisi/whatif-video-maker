@@ -39,7 +39,4 @@ jobs:
       - name: List current Apps Script deployments
         working-directory: AppsScript
         run: clasp list-deployments
-
-      - name: Update existing Web App deployment
-        working-directory: AppsScript
-        run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "GitHub sync ${{ github.sha }}"
+         # Deployment Web App dilakukan manual di Apps Script agar jenis entry point WEB_APP tidak berubah.
