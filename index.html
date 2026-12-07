@@ -953,14 +953,18 @@
     renderSceneImages(imagesToShow);
     $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
     function readStoryboardScenes(){
-      const raw = $('storyboard').value || '';
-      const blocks = raw.split(/(?=^ADEGAN\s+\d+\s*\|)/m).filter(x => /^ADEGAN\s+\d+/m.test(x));
+      const raw = String($('storyboard').value || '').replace(/\r/g,'');
+      // Backend storyboard uses GAMBAR; accept ADEGAN too for older saved drafts.
+      const blocks = raw.split(/(?=^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|)/mi)
+        .filter(block => /^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|/mi.test(block));
       return blocks.map((block,index)=>{
-        const scene = Number((block.match(/^ADEGAN\s+(\d+)/m)||[])[1]||index+1);
-        const duration = Number(((block.match(/^ADEGAN\s+\d+\s*\|\s*DURASI:\s*(\d+(?:[.,]\d+)?)/mi)||[])[1]||'5').replace(',','.'));
-        const type = (block.match(/^TIPE_VISUAL:\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
-        const narration=(block.match(/^NARASI:\s*(.*)$/mi)||[])[1]||'';
-        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type,caption:narration.trim()};
+        const heading = block.match(/^\s*(?:GAMBAR|ADEGAN)\s+(\d+)\s*\|/mi);
+        const scene = Number(heading && heading[1] || index+1);
+        const durationMatch = block.match(/^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|\s*DURASI\s*:\s*(\d+(?:[.,]\d+)?)/mi);
+        const duration = Number((durationMatch && durationMatch[1] || '5').replace(',','.'));
+        const type = (block.match(/^TIPE_VISUAL\s*:\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
+        const caption = (block.match(/^INTI_INFORMASI\s*:\s*(.*)$/mi)||block.match(/^NARASI\s*:\s*(.*)$/mi)||[])[1]||'';
+        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type,caption:caption.trim()};
       });
     }
     function refreshAssemblerStatus(){
