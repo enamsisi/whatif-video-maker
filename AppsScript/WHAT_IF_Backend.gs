@@ -594,7 +594,7 @@ function processImageJobStep_(jobId) {
     }
 
     const scene = job.scenes[job.nextIndex];
-    const prompt = createImagePrompt_(scene, job.format);
+    const prompt = buildDirectFluxPrompt_(scene, job.format);
     // Simpan storyboard dan prompt aktual agar kegagalan FLUX bisa ditelusuri.
     // Disimpan pada job cache dan hanya dikembalikan sebagai diagnostik saat gagal.
     job.lastPromptDiagnostic = {
@@ -603,25 +603,9 @@ function processImageJobStep_(jobId) {
       generatedAt: new Date().toISOString()
     };
     cache.put(cacheKey, JSON.stringify(job), 21600);
-    let imageBase64;
-    try {
-      imageBase64 = generateFluxImage_(prompt, scene.scene);
-    } catch (imageError) {
-      // Beberapa prompt netral dapat salah ditandai oleh filter. Susun ulang sekali
-      // dengan bahasa yang lebih sederhana tanpa mengubah isi storyboard.
-      if (!/output has been flagged|choose another prompt/i.test(String(imageError.message || ""))) {
-        throw imageError;
-      }
-      const revisedPrompt = rewriteFlaggedImagePrompt_(scene, prompt);
-      job.lastPromptDiagnostic = {
-        scene: scene.scene,
-        prompt: String(revisedPrompt || "").slice(0, 3500),
-        rewrittenAfterFlag: true,
-        generatedAt: new Date().toISOString()
-      };
-      cache.put(cacheKey, JSON.stringify(job), 21600);
-      imageBase64 = generateFluxImage_(revisedPrompt, scene.scene);
-    }
+    // Kirim prompt Bahasa Indonesia langsung ke Cloudflare FLUX.1 Schnell.
+    // Tidak ada panggilan Gemini untuk menerjemahkan atau menulis ulang prompt.
+    const imageBase64 = generateFluxImage_(prompt, scene.scene);
     // Nama tetap: upload berikutnya menimpa gambar adegan yang sama di R2.
     const sceneFileName = "scene-" + String(scene.scene).padStart(2, "0") + ".jpg";
     const objectKey = "whatif-scenes/" + sceneFileName;
@@ -652,137 +636,28 @@ function processImageJobStep_(jobId) {
   }
 }
 
-function createImagePrompt_(scene, format) {
-  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+function buildDirectFluxPrompt_(scene, format) {
   const safeAreaGuidance = getImageSafeAreaGuidance_(format);
-  const prompt = `
-Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris untuk model pembuat gambar.
-Abaikan field SEGMENT_VO saat menyusun ilustrasi. Field itu hanya penanda sinkronisasi suara; jangan menggambar atau menampilkan kutipan narasi tersebut sebagai teks di dalam gambar kecuali kata/label yang sama memang diminta secara terpisah pada TEKS_PENDUKUNG.
+  const storyboard = String(scene && scene.storyboard || "")
+    .replace(/^\\s*SEGMENT_VO\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .replace(/^\\s*NARASI\\s*:[^\\n]*(?:\\n|$)/gim, "")
+    .trim();
 
-TUGAS UTAMA:
-Terjemahkan deskripsi visual menjadi instruksi gambar yang konkret, akurat, dan mudah dipahami model gambar. Pertahankan makna storyboard. Jangan menambah, mengganti, atau menghilangkan objek, angka, tulisan, karakter, tindakan, maupun hubungan sebab-akibat.
-
-
-CONTEXTUAL TRANSLATION — HIGHEST PRIORITY:
-- Read the entire Indonesian storyboard unit before translating. Understand the topic, subject, context, intended meaning, sequence, cause-and-effect, and what the viewer must learn from this image.
-- Translate the intended meaning into natural, precise English. Do not translate word by word or choose a literal dictionary meaning that names the wrong object in context.
-- Preserve the exact subject, facts, quantities, direction of change, physical condition, actions, and relationships between objects. Never reverse, exaggerate, simplify incorrectly, or reinterpret the storyboard.
-- Use INTI_INFORMASI as context to disambiguate the visual description; it is not text to print in the image.
-- Turn the visual description into clear drawing instructions: identify the main subject, visible condition or static action, important objects, their positions and physical relationships, and the relevant environment.
-- For abstract or invisible concepts, use a simple educational diagram, chart, cross-section, or physical analogy only when it accurately represents the concept described. Do not turn an analogy into a literal event.
-- Do not invent people, props, symbols, labels, events, causes, or consequences. If a detail is not specified and is not necessary to depict the scene, omit it rather than guessing.
-- Avoid vague wording. Name the actual object or visual change as specifically as the Indonesian storyboard supports.
-
-ATURAN LATAR DAN KOMPOSISI:
-- ${safeAreaGuidance}
-- Compose the entire scene specifically for the final video crop. Keep all essential objects, people, faces, hands, labels, numbers, and explanatory details inside the safe area. The outer crop zones may contain only expendable background.
-- Identitas dasar seluruh gambar adalah kertas tua berwarna cream/krem kekuningan, dengan serat kertas halus dan noda usia yang sangat lembut.
-- Tekstur dan nuansa kertas cream harus tetap terasa sebagai dasar visual. Jangan mengganti identitas ini menjadi foto, latar putih polos, atau latar digital modern.
-- Jangan memaksa semua objek menjadi benda kecil yang mengambang di tengah halaman kosong. Jika storyboard menggambarkan taman, jalan, ruangan, interior, gedung, atau lingkungan luas, ilustrasikan lingkungan itu secara utuh dan biarkan mengisi sebagian besar atau seluruh komposisi, sambil mempertahankan nuansa dan tekstur kertas tua.
-- Jika storyboard menggambarkan objek di atas meja, meja tidak harus terlihat seluruhnya. Tampilkan bagian meja yang cukup untuk menjelaskan posisi dan hubungan objek secara alami. Perabot pendukung boleh terpotong secara wajar oleh tepi frame; jangan membuatnya patah atau rusak.
-- Ikuti komposisi dan sudut pandang yang diminta storyboard. Satu fokus utama harus mudah dikenali dalam sekali lihat.
-- Jangan membuat kolase, split panel, bingkai komik, kumpulan ikon, atau beberapa adegan dalam satu gambar.
-
-GAYA ILUSTRASI WAJIB:
-- High-quality 2D editorial educational illustration, as if drawn by one skilled illustrator for a vintage knowledge book.
-- Clean, confident, consistent outlines; accurate shapes and proportions; refined hand-drawn coloring; purposeful details; rich but controlled 2D shadows.
-- Expressive, natural body language and facial expressions when people are present. Use clear gaze direction and believable interaction with objects.
-- Dynamic but readable composition, deliberate foreground and background depth, warm directional lighting, subtle highlights, and clear contrast.
-- Rich, distinct colors for important objects and subjects so they stand out against the warm cream paper. Do not make the entire illustration dull brown or monochrome.
-- Keep the same paper texture, line quality, coloring technique, warm visual identity, and illustration style across all scenes.
-- Static illustration only: no motion blur, camera movement, zoom, pan, or animation.
-- Not photorealistic, not 3D, not flat generic clipart.
-
-AKURASI SUBJEK DAN OBJEK:
-- Depict the exact objects and events described in the storyboard. Do not replace a specific object with a generic gift, box, symbol, or unrelated prop.
-- Preserve realistic anatomy. When a person is shown, all visible body parts must connect naturally; no detached, floating, duplicated, or extra limbs.
-- Preserve believable physical relationships. Objects must rest on or connect to supporting surfaces naturally. Furniture may be partially outside the frame, but visible parts must be structurally sound and not broken unless the storyboard explicitly says so.
-- Do not add damage, cracks, broken furniture, accidents, or dramatic effects that are not specified.
-- Make the main object clear and recognizable. Do not accidentally crop the essential identifying parts of the main subject. Natural cropping of secondary furniture or environment is allowed.
-- Do not add extra characters, objects, actions, or emotional reactions that are not supported by the storyboard.
-
-TEXT, LABELS, AND NUMBERS:
-- Include useful contextual text when specified or when it clearly improves recognition: a soy sauce bottle may carry the label "KECAP"; a shop sign may read "WARUNG"; a document may show its relevant heading; a calendar may show the correct date; a salary explanation may show the exact rupiah amount near the person being discussed.
-- Reproduce all requested words, numbers, currency amounts, dates, units, and percentages exactly as written in the storyboard. Do not invent numerical information.
-- Place short text naturally on the relevant object or beside the relevant subject. Keep it readable, correctly spelled, and secondary to the main visual.
-- Do not add random letters, long paragraphs, decorative typography, watermarks, signatures, or unrequested logos/brands.
-
-OUTPUT:
-Return only one complete English image prompt as a single paragraph, concise and no longer than 1,800 characters. Describe the exact subject first, then essential objects, safe-area composition, environment, contextual text if any, and the consistent aged cream paper identity. Do not include headings, analysis, or commentary.
-
-STORYBOARD UNIT:
-${scene.storyboard}
-`;
-
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    headers: { "x-goog-api-key": apiKey },
-    payload: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 1100 }
-    }),
-    muteHttpExceptions: true
-  });
-  const data = JSON.parse(response.getContentText());
-  if (response.getResponseCode() !== 200) {
-    throw new Error(data.error && data.error.message ? data.error.message : "Gemini gagal menyusun prompt gambar.");
-  }
-  const output = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim()
-    : "";
-  if (!output) throw new Error("Gemini tidak menghasilkan prompt untuk adegan " + scene.scene + ".");
-  return output;
-}
-
-function rewriteFlaggedImagePrompt_(scene, originalPrompt) {
-  const apiKey = getScriptProperty_("GEMINI_API_KEY");
-  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk penyusunan ulang prompt.");
-
-  const prompt = `
-Tulis ulang prompt gambar berikut menjadi versi yang lebih sederhana, netral, dan lugas untuk ilustrasi edukasi sehari-hari.
-
-Tujuan:
-- Pertahankan seluruh makna storyboard, objek utama, jumlah objek, kondisi, hubungan posisi, tulisan, angka, dan konteks.
-- Jangan menghapus informasi penting atau mengubah maksud adegan.
-- Gunakan kata-kata deskriptif biasa dan spesifik. Hindari kata sifat berlebihan, suasana dramatis, atau frasa yang tidak diperlukan untuk menggambar adegan.
-- Gambarkan situasi biasa secara apa adanya. Jangan menambahkan orang, tindakan, konflik, bahaya, kerusakan, atau unsur lain yang tidak ada di storyboard.
-- Pertahankan gaya ilustrasi 2D editorial edukatif di atas kertas tua krem, dengan outline bersih dan warna yang jelas.
-- Teks yang diminta harus dipertahankan persis, termasuk ejaan dan bahasanya.
-- Jangan menambahkan peringatan, penjelasan, atau kata-kata tentang kebijakan/filter.
-- Keluarkan hanya satu paragraf prompt gambar berbahasa Inggris.
-
-STORYBOARD ASLI:
-${scene.storyboard}
-
-PROMPT SEBELUMNYA:
-${originalPrompt}
-`;
-
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    headers: { "x-goog-api-key": apiKey },
-    payload: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 900 }
-    }),
-    muteHttpExceptions: true
-  });
-  const data = JSON.parse(response.getContentText());
-  if (response.getResponseCode() !== 200) {
-    throw new Error(data.error && data.error.message
-      ? data.error.message
-      : "Gemini gagal menyederhanakan prompt adegan " + scene.scene + ".");
-  }
-  const output = data.candidates && data.candidates[0] &&
-    data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim()
-    : "";
-  if (!output) throw new Error("Gemini tidak menghasilkan prompt revisi untuk adegan " + scene.scene + ".");
-  return output;
+  // Instruksi gaya dan komposisi ditulis langsung dalam Bahasa Indonesia.
+  // Isi storyboard tetap menjadi sumber utama adegan; tidak diterjemahkan oleh model lain.
+  return [
+    "Buat satu ilustrasi edukasi 2D editorial berkualitas tinggi berdasarkan storyboard Bahasa Indonesia berikut.",
+    "GAMBARKAN isi storyboard secara tepat. Pertahankan subjek, objek, jumlah, bentuk, kondisi, posisi, hubungan, angka, satuan, dan sebab-akibat. Jangan menambah atau menghilangkan informasi penting.",
+    "GAYA VISUAL: ilustrasi 2D editorial edukatif seperti ilustrasi buku pengetahuan vintage; garis tegas dan rapi, bentuk serta proporsi akurat, pewarnaan tangan yang halus, warna kaya tetapi terkontrol, bayangan 2D jelas, pencahayaan hangat, kedalaman latar alami.",
+    "IDENTITAS VISUAL: latar kertas tua krem kekuningan dengan serat halus dan noda usia yang sangat lembut. Pertahankan warna objek yang jelas; jangan jadikan seluruh gambar cokelat atau monokrom.",
+    "KOMPOSISI: satu adegan utuh, statis, mudah dipahami dalam sekali lihat. Ikuti sudut pandang dan susunan storyboard. Jangan membuat kolase, panel komik, kumpulan ikon, atau beberapa adegan sekaligus.",
+    "AKURASI: jangan menambahkan orang, benda, simbol, tindakan, kerusakan, ekspresi, atau efek dramatis yang tidak diminta. Pastikan anatomi dan hubungan fisik antarobjek masuk akal.",
+    "TEKS: tampilkan hanya tulisan, label, angka, tanggal, dan satuan yang memang diminta storyboard. Salin persis; jangan membuat huruf acak, watermark, logo, atau teks dekoratif.",
+    "BATASAN: bukan foto realistis, bukan 3D, bukan clipart generik. Tanpa motion blur, gerakan kamera, zoom, pan, atau animasi.",
+    "AREA AMAN: " + safeAreaGuidance,
+    "STORYBOARD (Bahasa Indonesia):",
+    storyboard
+  ].join("\\n");
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
