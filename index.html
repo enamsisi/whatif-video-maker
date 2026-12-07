@@ -948,7 +948,7 @@
       }
     });
 
-    const assemblyState = { clips: [], running: false, lastUrl: null };
+    const assemblyState = { clips: [], running: false, lastUrl: null, subtitleCues: [] };
     // Render saved images only after assemblyState exists; renderSceneImages calls refreshAssemblerStatus().
     renderSceneImages(imagesToShow);
     $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
@@ -963,8 +963,9 @@
         const durationMatch = block.match(/^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|\s*DURASI\s*:\s*(\d+(?:[.,]\d+)?)/mi);
         const duration = Number((durationMatch && durationMatch[1] || '5').replace(',','.'));
         const type = (block.match(/^TIPE_VISUAL\s*:\s*(VIDEO_AI|STILL)/mi)||[])[1]||'STILL';
-        const caption = (block.match(/^INTI_INFORMASI\s*:\s*(.*)$/mi)||block.match(/^NARASI\s*:\s*(.*)$/mi)||[])[1]||'';
-        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type,caption:caption.trim()};
+        const segmentMatch = block.match(/^SEGMENT_VO\s*:\s*(.*)$/mi);
+        const segmentVo = segmentMatch ? segmentMatch[1].trim() : '';
+        return {scene,duration:Number.isFinite(duration)&&duration>0?duration:5,type,segmentVo};
       });
     }
     function refreshAssemblerStatus(){
@@ -1055,6 +1056,33 @@
         element.addEventListener(eventName,done,{once:true});element.addEventListener('error',fail,{once:true});
       });
     }
+    function buildSubtitleCues(narration,totalDuration){
+      const source=String(narration||'').replace(/\s+/g,' ').trim();
+      if(!source||!Number.isFinite(totalDuration)||totalDuration<=0)return [];
+      const sentences=source.match(/[^.!?。！？]+[.!?。！？]?/g)||[source];
+      const chunks=[];
+      for(const sentenceRaw of sentences){
+        const sentence=sentenceRaw.trim();
+        if(!sentence)continue;
+        const words=sentence.split(/\s+/);
+        for(let i=0;i<words.length;i+=7){
+          const part=words.slice(i,i+7).join(' ');
+          if(part)chunks.push({text:part,weight:words.slice(i,i+7).length+(i+7>=words.length&&/[.!?。！？]$/.test(sentence)?0.7:0)});
+        }
+      }
+      const totalWeight=chunks.reduce((sum,c)=>sum+c.weight,0)||1;
+      let cursor=0;
+      return chunks.map((chunk,index)=>{
+        const start=cursor;
+        cursor+=totalDuration*chunk.weight/totalWeight;
+        return {text:chunk.text,start,end:index===chunks.length-1?totalDuration:cursor};
+      });
+    }
+    function subtitleAtTime(time){
+      const cues=assemblyState.subtitleCues||[];
+      const cue=cues.find(item=>time>=item.start&&time<item.end);
+      return cue?cue.text:'';
+    }
     function drawSubtitle(text){
       if(!text)return;
       const canvas=$('assemblyCanvas'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
@@ -1092,7 +1120,7 @@
         video.playbackRate=(video.duration||seconds)/seconds;await video.play();
         const start=performance.now();
         await new Promise(resolve=>{
-          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);if(video.readyState>=2){canvasDraw(video,p);drawSubtitle(item.caption);}$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){video.pause();resolve();return;}requestAnimationFrame(draw)};
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);if(video.readyState>=2){canvasDraw(video,p);drawSubtitle(subtitleAtTime(cursor+elapsed));}$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){video.pause();resolve();return;}requestAnimationFrame(draw)};
           requestAnimationFrame(draw);
         });
         video.pause();video.removeAttribute('src');video.load();
@@ -1100,7 +1128,7 @@
         const img=new Image();img.src=item.source;await mediaReady(img,'load');
         const start=performance.now();
         await new Promise(resolve=>{
-          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);canvasDraw(img,p);drawSubtitle(item.caption);$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){resolve();return;}requestAnimationFrame(draw)};
+          const draw=now=>{const elapsed=(now-start)/1000,p=Math.min(1,elapsed/seconds);canvasDraw(img,p);drawSubtitle(subtitleAtTime(cursor+elapsed));$('assemblyProgress').style.width=Math.min(100,(cursor+elapsed)/total*100)+'%';if(elapsed>=seconds){resolve();return;}requestAnimationFrame(draw)};
           requestAnimationFrame(draw);
         });
       }
@@ -1141,7 +1169,7 @@
       $('renderStatus').textContent='Mengonversi video ke MP4 (batas waktu 5 menit)...';
       try{
         await ffmpeg.writeFile('what-if-source.webm',new Uint8Array(await webmBlob.arrayBuffer()));
-        await withTimeout(ffmpeg.exec(['-i','what-if-source.webm','-c:v','libx264','-preset','ultrafast','-crf','27','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','what-if-video.mp4']),300000,'Konversi MP4 tidak menunjukkan penyelesaian dalam 5 menit. WebM tetap tersedia.');
+        await withTimeout(ffmpeg.exec(['-threads','1','-i','what-if-source.webm','-map','0:v:0','-map','0:a:0?','-c:v','libx264','-threads','1','-preset','ultrafast','-crf','30','-pix_fmt','yuv420p','-r','12','-c:a','aac','-b:a','96k','-movflags','+faststart','-max_muxing_queue_size','1024','what-if-video.mp4']),420000,'Konversi MP4 tidak selesai dalam 7 menit. WebM tetap tersedia.');
         const data=await ffmpeg.readFile('what-if-video.mp4');
         await ffmpeg.deleteFile('what-if-source.webm');
         await ffmpeg.deleteFile('what-if-video.mp4');
@@ -1170,7 +1198,7 @@
         return;
       }
       const clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
-      const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration,caption:scene.caption}));
+      const timeline=scenes.map(scene=>({scene:scene.scene,kind:clipMap.has(scene.scene)?'video':'image',source:clipMap.has(scene.scene)?clipMap.get(scene.scene).url:imageMap.get(scene.scene),duration:scene.duration,segmentVo:scene.segmentVo}));
       if(timeline.some(x=>!x.source)){$('renderStatus').textContent='Ada adegan yang belum memiliki gambar atau klip. Selesaikan pembuatan gambar dahulu.';return;}
       assemblyState.running=true;refreshAssemblerStatus();$('renderStatus').textContent='Mengambil voice-over dan gambar secara otomatis...';$('videoPlayer').style.display='none';$('videoDownload').style.display='none';
       const temporary=[];
@@ -1178,13 +1206,19 @@
         const audioBlobUrl=await fetchMediaBlob(voiceUrl,'Voice-over');temporary.push(audioBlobUrl);
         const audioElement=new Audio(audioBlobUrl);audioElement.preload='auto';await mediaReady(audioElement,'loadedmetadata');
         const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
-        const base=timeline.reduce((sum,x)=>sum+x.duration,0);timeline.forEach(x=>x.duration=x.duration/base*audioDuration);
-        const canvas=$('assemblyCanvas'),stream=canvas.captureStream(24),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
+        const segmentWeights=timeline.map(item=>{
+          const words=String(item.segmentVo||'').trim().split(/\s+/).filter(Boolean).length;
+          return words>0?words:item.duration;
+        });
+        const totalWeight=segmentWeights.reduce((sum,value)=>sum+value,0)||1;
+        timeline.forEach((item,index)=>item.duration=segmentWeights[index]/totalWeight*audioDuration);
+        assemblyState.subtitleCues=buildSubtitleCues($('script').value,audioDuration);
+        const canvas=$('assemblyCanvas'),stream=canvas.captureStream(12),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
         if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
         audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
         const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
         if(!mime)throw new Error('Browser tidak mendukung perekaman video MP4 maupun WebM.');
-        const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
+        const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000}),chunks=[];
         recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
         const stopped=new Promise(resolve=>recorder.onstop=resolve);recorder.start(1000);await audioElement.play();
         let cursor=0;
