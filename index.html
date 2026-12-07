@@ -1170,7 +1170,7 @@
         const data=await ffmpeg.readFile('what-if-video.mp4');
         await ffmpeg.deleteFile('what-if-source.webm');
         await ffmpeg.deleteFile('what-if-video.mp4');
-        return new Blob([data.buffer],{type:'video/mp4'});
+        return new Blob([data],{type:'video/mp4'});
       }finally{
         ffmpeg.terminate();
       }
