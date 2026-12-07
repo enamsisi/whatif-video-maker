@@ -382,7 +382,30 @@ Narator hanya berupa suara voice-over dan tidak tampil sebagai karakter.
   if (!output) throw new Error("Gemini tidak menghasilkan narasi.");
   return output;
 }
+function getStoryboardSafeAreaGuidance_(format) {
+  const ratio = String(format || "9:16");
+  if (ratio === "16:9") {
+    return "Untuk video landscape 16:9, gambar sumber FLUX.1 Schnell akan dipotong otomatis dari tengah atas-bawah agar memenuhi frame. Jika sumber berbentuk persegi, hanya sekitar 56% bagian tengah dari tinggi gambar yang akan terlihat. Tempatkan seluruh subjek utama dan informasi penting di pita horizontal tengah tersebut; 22% bagian atas dan bawah sumber hanya untuk latar atau objek pendukung yang aman terpotong. Sisakan sekitar 15% bagian bawah frame akhir untuk subtitle.";
+  }
+  if (ratio === "1:1") {
+    return "Untuk video square 1:1, pertahankan seluruh informasi penting di area tengah sekitar 80% lebar dan tinggi gambar. Sisakan sekitar 15% bagian bawah frame untuk subtitle.";
+  }
+  return "Untuk video portrait 9:16, gambar sumber FLUX.1 Schnell akan dipotong otomatis dari tengah kiri-kanan agar memenuhi frame. Jika sumber berbentuk persegi, hanya sekitar 56% bagian tengah dari lebar gambar yang akan terlihat. Tempatkan seluruh subjek utama dan semua informasi penting di pita vertikal tengah tersebut; 22% sisi kiri dan kanan sumber hanya untuk latar atau objek pendukung yang aman terpotong. Jangan letakkan kepala, wajah, tangan penting, benda penjelas, label, angka, atau tulisan penting di sisi yang berisiko hilang. Sisakan sekitar 18% bagian bawah frame akhir untuk subtitle.";
+}
+
+function getImageSafeAreaGuidance_(format) {
+  const ratio = String(format || "9:16");
+  if (ratio === "16:9") {
+    return "SAFE AREA FOR AUTOMATIC LANDSCAPE CROP: The final video frame is 16:9. The source image will be center-cropped automatically. If the generated source is square, only the central 56% of its height remains visible; keep every essential subject and detail inside this central horizontal band. The top and bottom outer 22% are crop-only background areas. Keep the lower 15% of the final frame visually quiet for subtitles.";
+  }
+  if (ratio === "1:1") {
+    return "SAFE AREA: The final video frame is square. Keep all essential subjects and details inside the central 80% of the image, and leave the lower 15% visually quiet for subtitles.";
+  }
+  return "SAFE AREA FOR AUTOMATIC PORTRAIT CROP: The final video frame is 9:16. The source image will be center-cropped automatically. If the generated source is square, only the central 56% of its width remains visible; keep every essential subject and detail inside this central vertical band. The outer 22% on both the left and right are crop-only background areas. Never place faces, heads, important hands, key objects, labels, numbers, or essential text in those side areas. Keep the lower 18% of the final frame visually quiet for subtitles.";
+}
+
 function generateStoryboard(script, duration, format, resolution) {
+  const safeAreaGuidance = getStoryboardSafeAreaGuidance_(format);
   const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan.");
 
   const prompt = `
@@ -449,6 +472,8 @@ IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
 - Jika karakter, benda, pakaian, atau lokasi yang sama muncul kembali, pertahankan desain dan ciri visualnya.
 - Hasil harus berupa satu ilustrasi utuh, bukan kolase, bukan split panel, bukan kumpulan ikon, bukan sprite, bukan foto, dan bukan objek 3D.
 - Ikuti format ${format}. Untuk 9:16, susun komposisi portrait. Untuk 16:9, susun komposisi landscape. Pastikan fokus utama terbaca dalam rasio yang dipilih.
+- BATAS AREA AMAN DAN AREA POTONG OTOMATIS: ${safeAreaGuidance}
+- Semua subjek, objek, label, angka, dan informasi penting wajib berada di area aman. Area yang berisiko terpotong hanya boleh berisi latar atau detail pendukung yang tidak penting.
 - Narator hanya berupa suara voice-over dan tidak boleh ditampilkan sebagai karakter.
 
 KETERANGAN DAN TULISAN DI DALAM ILUSTRASI:
@@ -611,6 +636,7 @@ function processImageJobStep_(jobId) {
 
 function createImagePrompt_(scene, format) {
   const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  const safeAreaGuidance = getImageSafeAreaGuidance_(format);
   const prompt = `
 Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris untuk model pembuat gambar.
 
@@ -629,6 +655,8 @@ CONTEXTUAL TRANSLATION — HIGHEST PRIORITY:
 - Avoid vague wording. Name the actual object or visual change as specifically as the Indonesian storyboard supports.
 
 ATURAN LATAR DAN KOMPOSISI:
+- ${safeAreaGuidance}
+- Compose the entire scene specifically for the final video crop. Keep all essential objects, people, faces, hands, labels, numbers, and explanatory details inside the safe area. The outer crop zones may contain only expendable background.
 - Identitas dasar seluruh gambar adalah kertas tua berwarna cream/krem kekuningan, dengan serat kertas halus dan noda usia yang sangat lembut.
 - Tekstur dan nuansa kertas cream harus tetap terasa sebagai dasar visual. Jangan mengganti identitas ini menjadi foto, latar putih polos, atau latar digital modern.
 - Jangan memaksa semua objek menjadi benda kecil yang mengambang di tengah halaman kosong. Jika storyboard menggambarkan taman, jalan, ruangan, interior, gedung, atau lingkungan luas, ilustrasikan lingkungan itu secara utuh dan biarkan mengisi sebagian besar atau seluruh komposisi, sambil mempertahankan nuansa dan tekstur kertas tua.
@@ -661,7 +689,7 @@ TEXT, LABELS, AND NUMBERS:
 - Do not add random letters, long paragraphs, decorative typography, watermarks, signatures, or unrequested logos/brands.
 
 OUTPUT:
-Return only one complete English image prompt as a single paragraph. Describe the exact subject, visible action or static condition, important object details, composition, environment, contextual text if any, and the consistent aged cream paper identity. Do not include headings, analysis, or commentary.
+Return only one complete English image prompt as a single paragraph, concise and no longer than 1,800 characters. Describe the exact subject first, then essential objects, safe-area composition, environment, contextual text if any, and the consistent aged cream paper identity. Do not include headings, analysis, or commentary.
 
 STORYBOARD UNIT:
 ${scene.storyboard}
@@ -739,16 +767,23 @@ ${originalPrompt}
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
-  const apiToken = getScriptProperty_("OVH_AI_ENDPOINTS_ACCESS_TOKEN");
-  if (!apiToken) {
-    throw new Error("OVH_AI_ENDPOINTS_ACCESS_TOKEN belum tersimpan di Apps Script. Tambahkan API key OVHcloud AI Endpoints pada Script Properties.");
+  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
+  const apiToken = getScriptProperty_("CLOUDFLARE_API_TOKEN");
+  if (!accountId || !apiToken) {
+    throw new Error("CLOUDFLARE_ACCOUNT_ID atau CLOUDFLARE_API_TOKEN belum tersimpan di Apps Script.");
   }
 
-  // Endpoint khusus SDXL mengembalikan byte gambar langsung (JPEG).
-  const endpoint = "https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image";
+  const promptText = String(prompt || "").trim();
+  if (!promptText) throw new Error("Prompt gambar kosong pada adegan " + sceneNumber + ".");
+  if (promptText.length > 2048) {
+    throw new Error("Prompt gambar adegan " + sceneNumber + " melebihi batas 2.048 karakter FLUX. Coba buat ulang storyboard agar deskripsinya lebih ringkas.");
+  }
+
+  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
+    encodeURIComponent(accountId) + "/ai/run/@cf/black-forest-labs/flux-1-schnell";
   const requestBody = {
-    prompt: String(prompt || ""),
-    negative_prompt: "photorealistic, 3D render, blurry, low quality, watermark, logo, random text"
+    prompt: promptText,
+    steps: 4
   };
 
   let response;
@@ -756,32 +791,46 @@ function generateFluxImage_(prompt, sceneNumber) {
     response = UrlFetchApp.fetch(endpoint, {
       method: "post",
       contentType: "application/json",
-      headers: {
-        Authorization: "Bearer " + apiToken,
-        Accept: "application/octet-stream"
-      },
+      headers: { Authorization: "Bearer " + apiToken },
       payload: JSON.stringify(requestBody),
       muteHttpExceptions: true
     });
   } catch (fetchError) {
-    throw new Error("OVHcloud SDXL tidak dapat dijangkau: " +
+    throw new Error("Cloudflare FLUX.1 Schnell tidak dapat dijangkau: " +
       (fetchError && fetchError.message ? fetchError.message : "kesalahan koneksi"));
   }
 
   const status = response.getResponseCode();
-  if (status < 200 || status >= 300) {
-    const detail = response.getContentText().slice(0, 900) || "Respons kosong";
-    throw new Error("OVHcloud SDXL gagal (HTTP " + status +
+  const body = response.getContentText();
+  let data = {};
+  try { data = JSON.parse(body || "{}"); } catch (_) {}
+
+  if (status < 200 || status >= 300 || data.success === false) {
+    const cloudflareErrors = data.errors && data.errors.length
+      ? data.errors.map(item => item.message || item.code || "").filter(Boolean).join("; ")
+      : "";
+    const detail = cloudflareErrors || (data.error && data.error.message) ||
+      (data.message || body.slice(0, 700) || "Respons kosong");
+    throw new Error("Cloudflare FLUX.1 Schnell gagal (HTTP " + status +
       ") pada adegan " + sceneNumber + ": " + detail);
   }
 
-  const imageBytes = response.getContent();
-  if (!imageBytes || !imageBytes.length) {
-    throw new Error("OVHcloud SDXL tidak mengembalikan data gambar untuk adegan " + sceneNumber + ".");
+  const imageBase64 = data.result && data.result.image ? data.result.image : "";
+  if (!imageBase64) {
+    throw new Error("Cloudflare FLUX.1 Schnell tidak mengembalikan data gambar untuk adegan " +
+      sceneNumber + ". Respons: " + body.slice(0, 500));
   }
 
-  // Pipeline R2 tetap menerima base64 dan menyimpan JPEG seperti sebelumnya.
-  return Utilities.base64Encode(imageBytes);
+  try {
+    const imageBytes = Utilities.base64Decode(imageBase64);
+    if (!imageBytes || !imageBytes.length) throw new Error("data gambar kosong");
+  } catch (decodeError) {
+    throw new Error("Data gambar FLUX.1 Schnell tidak valid pada adegan " +
+      sceneNumber + ": " + (decodeError.message || decodeError));
+  }
+
+  // FLUX.1 Schnell mengembalikan JPEG base64; gambar asli tetap disimpan ke R2.
+  return imageBase64;
 }
 
 function uploadImageToR2_(base64Image, objectKey) {
