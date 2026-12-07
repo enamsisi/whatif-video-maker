@@ -598,6 +598,8 @@
         safeStorage.setItem('whatif_image_job_failed', 'true');
         resumeImageButton.hidden = false;
         setImageStatus('GAGAL — ' + message);
+        $('imageStatus').classList.remove('busy');
+        $('storyboardStatus').classList.remove('busy');
         safeStorage.removeItem('whatif_active_image_job');
         cleanup();
       };
@@ -680,7 +682,7 @@
             if(payload.status === 'failed'){
               const sceneInfo = payload.failedScene ? ' pada adegan ' + payload.failedScene : '';
               const diagnostic = payload.promptDiagnostic && payload.promptDiagnostic.prompt
-                ? '\n\nPrompt bahasa Inggris yang dikirim ke FLUX:\n' + payload.promptDiagnostic.prompt
+                ? '\n\nPrompt yang dikirim ke FLUX:\n' + payload.promptDiagnostic.prompt
                 : '';
               safeStorage.setItem('whatif_image_job_failed', 'true');
               resumeImageButton.hidden = false;
@@ -1306,7 +1308,9 @@
         const element = document.getElementById(id);
         if (!element) return;
         const syncProgressAnimation = () => {
-          element.classList.toggle('busy', progressPattern.test(element.textContent || ''));
+          const message = (element.textContent || '').trim();
+          const terminal = /^(GAGAL|Gagal|BERHASIL|Berhasil|SELESAI|Selesai|ERROR|Error)\\b/i.test(message);
+          element.classList.toggle('busy', !terminal && progressPattern.test(message));
         };
         syncProgressAnimation();
         new MutationObserver(syncProgressAnimation).observe(element, {childList:true, characterData:true, subtree:true});
