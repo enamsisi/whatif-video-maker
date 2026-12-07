@@ -594,7 +594,8 @@
       const fail = (message) => {
         if(settled) return;
         settled = true;
-        if(isResume) safeStorage.setItem('whatif_image_job_failed', 'true');
+        safeStorage.setItem('whatif_image_job_failed', 'true');
+        resumeImageButton.hidden = false;
         setImageStatus('GAGAL — ' + message);
         safeStorage.removeItem('whatif_active_image_job');
         cleanup();
