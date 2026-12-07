@@ -136,6 +136,7 @@
       <h2>05 — Gambar setiap adegan</h2>
       
       <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
+      <div class="actions"><button class="secondary" id="resumeImageGeneration" type="button" hidden>Lanjutkan adegan yang gagal</button></div>
       <div id="sceneGallery" class="scene-gallery"></div>
     </section>
 
@@ -286,9 +287,11 @@
     // Status storyboard dipantau langsung melalui Google Apps Script saat proses berjalan.
 
     for(const key of keys) $(key).addEventListener('input', saveDraft);
-    // Never resume image polling automatically on page load.
-    // Show the last saved gallery (or the known R2 images) without contacting the job-status endpoint.
+    // An interrupted browser session can be resumed explicitly without regenerating completed scenes.
     safeStorage.removeItem('whatif_active_image_job');
+    const resumeImageButton = $('resumeImageGeneration');
+    const savedImageJobFailed = safeStorage.getItem('whatif_image_job_failed') === 'true';
+    resumeImageButton.hidden = !(savedImageJobFailed && safeStorage.getItem('whatif_last_image_job'));
     let savedSceneImages = [];
     try {
       const parsedSceneImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
@@ -550,14 +553,15 @@
       $('storyboardStatus').classList.toggle('busy', running);
       safeStorage.setItem('whatif_image_status', message);
     }
-    async function startImageGeneration(storyboardSnapshot){
+    async function startImageGeneration(storyboardSnapshot, resumeJobId){
+      const isResume = !!resumeJobId;
       const storyboard = String(storyboardSnapshot || '').trim();
-      if(!storyboard){
+      if(!isResume && !storyboard){
         setImageStatus('Storyboard masih kosong.');
         $('storyboard').focus();
         return;
       }
-      if(!storyboardApproved){
+      if(!isResume && !storyboardApproved){
         setImageStatus('Setujui storyboard terlebih dahulu sebelum membuat gambar.');
         $('approveStoryboard').focus();
         return;
@@ -567,7 +571,7 @@
         return;
       }
 
-      const jobId = (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
+      const jobId = isResume ? String(resumeJobId) : (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
       const startedAt = Date.now();
       let pollTimer = null;
       let pollScript = null;
@@ -590,19 +594,23 @@
       const fail = (message) => {
         if(settled) return;
         settled = true;
+        if(isResume) safeStorage.setItem('whatif_image_job_failed', 'true');
         setImageStatus('GAGAL — ' + message);
         safeStorage.removeItem('whatif_active_image_job');
         cleanup();
       };
 
-      setImageStatus('Menyiapkan antrean gambar di Google Apps Script...');
+      setImageStatus(isResume ? 'Melanjutkan antrean lama dari adegan yang gagal. Gambar yang sudah selesai tidak dibuat ulang...' : 'Menyiapkan antrean gambar di Google Apps Script...');
       safeStorage.setItem('whatif_active_image_job', jobId);
       safeStorage.setItem('whatif_last_image_job', jobId);
+      safeStorage.setItem('whatif_image_job_failed', 'false');
+      resumeImageButton.hidden = true;
 
-      // Start a clean image set for this story immediately.
-      // This prevents images from the previous story being used if the new job is still running or fails early.
-      safeStorage.setItem('whatif_last_images', '[]');
-      $('sceneGallery').replaceChildren();
+      if(!isResume){
+        // A new story starts a clean gallery; resuming preserves every completed scene.
+        safeStorage.setItem('whatif_last_images', '[]');
+        $('sceneGallery').replaceChildren();
+      }
       if (typeof assemblyState !== 'undefined') {
         assemblyState.clips = [];
         if (typeof renderMotionClipList === 'function') renderMotionClipList();
@@ -621,12 +629,9 @@
         form.target = iframe.name;
         form.style.display = 'none';
 
-        const payload = {
-          type: 'imageStart',
-          jobId,
-          storyboard,
-          format: $('format').value || '9:16'
-        };
+        const payload = isResume
+          ? { type: 'imageResume', jobId }
+          : { type: 'imageStart', jobId, storyboard, format: $('format').value || '9:16' };
         const payloadInput = document.createElement('input');
         payloadInput.type = 'hidden';
         payloadInput.name = 'payload';
@@ -665,6 +670,8 @@
               setImageStatus(payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
               safeStorage.removeItem('whatif_active_image_job');
               safeStorage.setItem('whatif_last_image_job', jobId);
+              safeStorage.setItem('whatif_image_job_failed', 'false');
+              resumeImageButton.hidden = true;
               cleanup();
               return;
             }
@@ -673,6 +680,8 @@
               const diagnostic = payload.promptDiagnostic && payload.promptDiagnostic.prompt
                 ? '\n\nPrompt bahasa Inggris yang dikirim ke FLUX:\n' + payload.promptDiagnostic.prompt
                 : '';
+              safeStorage.setItem('whatif_image_job_failed', 'true');
+              resumeImageButton.hidden = false;
               fail((payload.error || 'Pembuatan gambar gagal tanpa pesan kesalahan.') + sceneInfo + diagnostic);
               return;
             }
@@ -715,6 +724,22 @@
         fail(error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan pembuatan gambar.');
       }
     }
+    resumeImageButton.addEventListener('click', async () => {
+      const jobId = safeStorage.getItem('whatif_last_image_job');
+      if (!jobId) {
+        setImageStatus('ID pekerjaan lama tidak ditemukan. Silakan mulai pekerjaan gambar baru.');
+        resumeImageButton.hidden = true;
+        return;
+      }
+      resumeImageButton.disabled = true;
+      resumeImageButton.textContent = 'Melanjutkan...';
+      try {
+        await startImageGeneration($('storyboard').value, jobId);
+      } finally {
+        resumeImageButton.disabled = false;
+        resumeImageButton.textContent = 'Lanjutkan adegan yang gagal';
+      }
+    });
     $('approveStoryboard').addEventListener('click', async () => {
       const button = $('approveStoryboard');
       const status = $('storyboardStatus');
