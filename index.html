@@ -183,14 +183,9 @@
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
-    const WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/MHnuHCx2XUfK9ZfNyO20R/sync';
-    const IDEAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
-    const STORYBOARD_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/k8NTuITftP2TFwkNqxSUj';
-    const STORYBOARD_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/fLayjJiX8CDcq1OHqCU0D/sync';
-    const IMAGE_BACKEND_URL = IDEAS_WEBHOOK_URL;
-    const VOICEOVER_BACKEND_URL = IDEAS_WEBHOOK_URL;
-    const RENDER_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/ko6v1boP9eMMxYiPUljBO/sync';
-    const RENDER_STATUS_WEBHOOK_URL = 'https://cloud.activepieces.com/api/v1/webhooks/haIhOtG2WADIEzWmUZSqC/sync';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN/exec';
+    const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
+    const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
     const RECOVERABLE_IMAGES = Array.from({length:8}, (_, index) => ({
       scene: index + 1,
@@ -304,40 +299,8 @@
       $('storyboardStatus').textContent = message;
       safeStorage.setItem('whatif_storyboard_status', message || '');
     }
-    async function resumeStoryboardJob(jobId) {
-      setStoryboardStatus( 'Melanjutkan pemeriksaan storyboard yang masih diproses di server.');
-      const deadline = Date.now() + 6 * 60 * 1000;
-      try {
-        while(Date.now() < deadline) {
-          const statusResponse = await fetch(STORYBOARD_STATUS_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({job_id: jobId})
-          });
-          if(!statusResponse.ok) throw new Error('Pemeriksaan status gagal (HTTP ' + statusResponse.status + ').');
-          const statusResult = await statusResponse.json();
-          if(statusResult.status === 'completed' && statusResult.storyboard) {
-            $('storyboard').value = String(statusResult.storyboard).trim();
-            storyboardApproved = false;
-            safeStorage.removeItem('whatif_active_storyboard_job');
-            saveDraft();
-            setStoryboardStatus( 'Storyboard berhasil dibuat. Periksa dan edit setiap adegan sebelum menyetujuinya.');
-            return;
-          }
-          if(statusResult.status === 'failed' || statusResult.status === 'error') {
-            safeStorage.removeItem('whatif_active_storyboard_job');
-            throw new Error(statusResult.message || 'Proses pembuatan storyboard gagal.');
-          }
-          setStoryboardStatus( 'Storyboard masih diproses di server. Status: ' + (statusResult.status || 'menunggu') + '.');
-          await new Promise(resolve => setTimeout(resolve, 3000));
-        }
-        setStoryboardStatus( 'Server masih memproses storyboard. Muat ulang halaman nanti untuk memeriksa hasilnya kembali.');
-      } catch(error) {
-        setStoryboardStatus( error.message || 'Gagal memeriksa storyboard.');
-      }
-    }
-    const activeStoryboardJob = safeStorage.getItem('whatif_active_storyboard_job');
-    if(activeStoryboardJob) resumeStoryboardJob(activeStoryboardJob);
+    // Status storyboard dipantau langsung melalui Google Apps Script saat proses berjalan.
+
     for(const key of keys) $(key).addEventListener('input', saveDraft);
     // Never resume image polling automatically on page load.
     // Show the last saved gallery (or the known R2 images) without contacting the job-status endpoint.
@@ -358,7 +321,7 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 60000);
       try {
-        const response = await fetch(IDEAS_WEBHOOK_URL, {
+        const response = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: {'Content-Type':'text/plain;charset=utf-8'},
           body: JSON.stringify({preference: ''}),
@@ -400,67 +363,7 @@
         button.textContent = 'Generate Ide';
       }
     });
-    $('generateNarrative').addEventListener('click', async () => {
-      const idea = $('idea').value.trim();
-      const duration = Number($('duration').value);
-      if(!idea){
-        $('narrativeStatus').textContent = 'Tulis ide video terlebih dahulu.';
-        $('idea').focus();
-        return;
-      }
-      if(!Number.isFinite(duration) || duration < 15 || duration > 600){
-        $('narrativeStatus').textContent = 'Durasi harus antara 15 sampai 600 detik.';
-        $('duration').focus();
-        return;
-      }
-
-      const button = $('generateNarrative');
-      button.disabled = true;
-      button.textContent = 'Sedang membuat narasi...';
-      $('narrativeStatus').textContent = 'Permintaan terkirim ke Activepieces. AI sedang menyusun narasi. Narasi lama tetap ditampilkan sampai hasil baru berhasil diterima.';
-      $('narrativeStatus').classList.add('busy');
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 28000);
-
-      try {
-        const response = await fetch(WEBHOOK_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({
-            idea,
-            duration,
-            format: $('format').value,
-            resolution: $('resolution').value,
-            voice: $('voice').value
-          }),
-          signal: controller.signal
-        });
-        const narrative = await response.text();
-        if(!response.ok) throw new Error('Server AI merespons dengan status ' + response.status + '.');
-        if(!narrative.trim()) throw new Error('AI mengirim narasi kosong. Coba lagi.');
-        $('script').value = narrative.trim();
-        scriptApproved = false;
-        safeStorage.removeItem('whatif_script_approved');
-        storyboardApproved = false;
-        $('storyboard').value = '';
-        saveDraft();
-        $('narrativeStatus').textContent = 'Berhasil. Narasi baru sudah diterima dari workflow Activepieces dan ditampilkan di bawah.';
-        $('script').focus();
-      } catch(error) {
-        if(error.name === 'AbortError') {
-          $('narrativeStatus').textContent = 'Waktu tunggu habis setelah 60 detik. Narasi lama tetap dipertahankan. Periksa riwayat run workflow Generate Narrative di Activepieces untuk melihat langkah yang tertahan atau gagal.';
-        } else if(error instanceof TypeError) {
-          $('narrativeStatus').textContent = 'Tidak dapat terhubung ke server AI. Periksa koneksi atau pengaturan akses webhook.';
-        } else {
-          $('narrativeStatus').textContent = error.message || 'Terjadi kesalahan saat membuat narasi.';
-        }
-      } finally {
-        clearTimeout(timeout);
-        $('narrativeStatus').classList.remove('busy');
-        button.disabled = false;
-        button.textContent = 'Buat narasi dengan AI';
-      }
-    });
+    // Tombol narasi ditangani oleh handler Google Apps Script di bagian akhir halaman.
     $('script').addEventListener('input', () => {
       scriptApproved = false;
       safeStorage.removeItem('whatif_script_approved');
@@ -1279,7 +1182,7 @@
   </script>
 
   <script>
-    // Independent safety handler: sends narrative requests to the Google Apps Script backend.
+    // Handler tombol narasi: mengirim permintaan langsung ke Google Apps Script.
     (() => {
       const button = document.getElementById('generateNarrative');
       const status = document.getElementById('narrativeStatus');
