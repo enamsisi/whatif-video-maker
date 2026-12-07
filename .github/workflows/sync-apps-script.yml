@@ -36,6 +36,10 @@ jobs:
         working-directory: AppsScript
         run: clasp push --force
 
+      - name: List current Apps Script deployments
+        working-directory: AppsScript
+        run: clasp list-deployments
+
       - name: Update existing Web App deployment
         working-directory: AppsScript
         run: clasp create-deployment --deploymentId "AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN" --description "GitHub sync ${{ github.sha }}"
