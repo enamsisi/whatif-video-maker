@@ -582,7 +582,7 @@ function processImageJobStep_(jobId) {
       cache.put(cacheKey, JSON.stringify(job), 21600);
       imageBase64 = generateFluxImage_(revisedPrompt, scene.scene);
     }
-    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".jpg";
+    const objectKey = "whatif-scenes/" + jobId + "/scene-" + scene.scene + ".png";
     uploadImageToR2_(imageBase64, objectKey);
 
     job.images.push({
@@ -740,114 +740,72 @@ ${originalPrompt}
 }
 
 function generateFluxImage_(prompt, sceneNumber) {
-  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
-  const token = getScriptProperty_("CLOUDFLARE_API_TOKEN");
-  const url = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + FLUX_MODEL;
-
-  const boundary = "----WHATIF" + Utilities.getUuid().replace(/-/g, "");
-  const fields = {
-    prompt: String(prompt || ""),
-    width: "768",
-    height: "1344",
-    guidance: "4",
-    seed: String(4200 + Number(sceneNumber || 1))
-  };
-  const parts = [];
-  Object.keys(fields).forEach(function (name) {
-    parts.push(
-      "--" + boundary + "\r\n" +
-      'Content-Disposition: form-data; name="' + name + '"\r\n\r\n' +
-      fields[name] + "\r\n"
-    );
-  });
-  parts.push("--" + boundary + "--\r\n");
-
-  // Apps Script kadang gagal menjangkau endpoint eksternal sementara.
-  // Ulangi hanya jika fetch tidak memperoleh respons HTTP sama sekali.
-  let response = null;
-  let lastFetchError = null;
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      response = UrlFetchApp.fetch(url, {
-        method: "post",
-        headers: {
-          Authorization: "Bearer " + token,
-          // Minta hasil Workers AI dalam format JSON agar image Base64 terbaca konsisten.
-          Accept: "application/json"
-        },
-        contentType: "multipart/form-data; boundary=" + boundary,
-        payload: parts.join(""),
-        muteHttpExceptions: true
-      });
-      lastFetchError = null;
-      break;
-    } catch (fetchError) {
-      lastFetchError = fetchError;
-      if (attempt < maxAttempts) Utilities.sleep(attempt * 2000);
-    }
+  // Nama fungsi dipertahankan agar antrean gambar lama tetap kompatibel.
+  // Mesin gambar sekarang menggunakan Zhipu CogView-3-Flash.
+  const apiKey = getScriptProperty_("ZHIPU_API_KEY");
+  if (!apiKey) {
+    throw new Error("ZHIPU_API_KEY belum tersimpan di Apps Script. Tambahkan API Key Zhipu sebelum membuat gambar.");
   }
-  if (!response) {
-    throw new Error(
-      "Cloudflare tidak dapat dijangkau setelah " + maxAttempts +
-      " percobaan. Kesalahan koneksi: " +
-      (lastFetchError && lastFetchError.message ? lastFetchError.message : "tidak diketahui")
-    );
+
+  const endpoint = "https://open.bigmodel.cn/api/paas/v4/images/generations";
+  const requestBody = {
+    model: "cogview-3-flash",
+    prompt: String(prompt || ""),
+    size: "768x1344"
+  };
+
+  let response;
+  try {
+    response = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      headers: { Authorization: "Bearer " + apiKey },
+      payload: JSON.stringify(requestBody),
+      muteHttpExceptions: true
+    });
+  } catch (fetchError) {
+    throw new Error("Zhipu CogView tidak dapat dijangkau: " +
+      (fetchError && fetchError.message ? fetchError.message : "kesalahan koneksi"));
   }
 
   const status = response.getResponseCode();
-  const bytes = response.getContent();
   const body = response.getContentText();
+  let data = {};
+  try { data = JSON.parse(body || "{}"); } catch (_) {}
+
   if (status < 200 || status >= 300) {
-    let detail = body.slice(0, 500);
-    try {
-      const errorData = JSON.parse(body);
-      if (errorData.errors && errorData.errors.length) {
-        detail = errorData.errors.map(function (item) { return item.message; }).join("; ");
-      }
-    } catch (_) {}
-    if (/output has been flagged|choose another prompt/i.test(detail)) {
-      throw new Error(
-        "Cloudflare menolak prompt gambar adegan " + sceneNumber +
-        " melalui pemeriksaan keamanan. Adegan lain tidak perlu diulang. " +
-        "Storyboard adegan ini perlu diperiksa dan ditulis ulang dengan penggambaran yang aman serta tidak grafis. " +
-        "Detail: " + detail
-      );
-    }
-    throw new Error("Cloudflare FLUX gagal (HTTP " + status + "): " + detail);
+    const detail = data.error && data.error.message
+      ? data.error.message
+      : (data.message || body.slice(0, 600) || "Respons kosong");
+    throw new Error("Zhipu CogView gagal (HTTP " + status + ") pada adegan " +
+      sceneNumber + ": " + detail);
   }
 
-  // Workers AI dapat mengembalikan JSON berisi base64 atau bytes gambar langsung.
-  if (body) {
-    try {
-      const data = JSON.parse(body);
-      const image = data.result && data.result.image ? data.result.image :
-        (data.image ? data.image : "");
-      if (image) return image;
-      if (data.success === false) {
-        const message = data.errors && data.errors.length
-          ? data.errors.map(function (item) { return item.message; }).join("; ")
-          : "Cloudflare menolak permintaan.";
-        throw new Error("Cloudflare FLUX gagal: " + message);
-      }
-    } catch (error) {
-      if (String(error.message || "").indexOf("Cloudflare FLUX gagal:") === 0) throw error;      // Bukan JSON: lanjutkan dan perlakukan respons sebagai file gambar biner.
-    }
+  const imageUrl = data.data && data.data[0] && data.data[0].url
+    ? data.data[0].url
+    : "";
+  if (!imageUrl) {
+    throw new Error("Zhipu CogView tidak mengembalikan URL gambar untuk adegan " +
+      sceneNumber + ". Respons: " + body.slice(0, 500));
   }
 
-  if (!bytes || !bytes.length) {
-    const headers = response.getHeaders();
-    const headerNames = Object.keys(headers || {});
-    const contentType = headers["Content-Type"] || headers["content-type"] || "tidak diketahui";
-    const contentLength = headers["Content-Length"] || headers["content-length"] || "tidak diketahui";
-    throw new Error(
-      "FLUX memberi HTTP 200 tetapi data gambar kosong. Content-Type: " + contentType +
-      "; Content-Length: " + contentLength +
-      "; Header diterima: " + (headerNames.join(", ") || "tidak ada") +
-      "; Panjang teks respons: " + String(body || "").length
-    );
+  // URL hasil Zhipu bersifat sementara. Unduh segera; file permanen tetap disimpan di R2.
+  const imageResponse = UrlFetchApp.fetch(imageUrl, {
+    method: "get",
+    muteHttpExceptions: true,
+    followRedirects: true
+  });
+  const imageStatus = imageResponse.getResponseCode();
+  const imageBytes = imageResponse.getContent();
+  const contentTypeHeader = imageResponse.getHeaders()["Content-Type"] ||
+    imageResponse.getHeaders()["content-type"] || "";
+  if (imageStatus < 200 || imageStatus >= 300 || !imageBytes || !imageBytes.length ||
+      !/^image\//i.test(String(contentTypeHeader))) {
+    throw new Error("Gagal mengunduh hasil gambar dari Zhipu (HTTP " +
+      imageStatus + ", Content-Type: " + (contentTypeHeader || "tidak diketahui") + ").");
   }
-  return Utilities.base64Encode(bytes);
+
+  return Utilities.base64Encode(imageBytes);
 }
 function uploadImageToR2_(base64Image, objectKey) {
   const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
@@ -890,7 +848,7 @@ function uploadImageToR2_(base64Image, objectKey) {
     try {
       response = UrlFetchApp.fetch(endpoint, {
         method: "put",
-        contentType: "image/jpeg",
+        contentType: "image/png",
         payload: payload,
         headers: {
           Authorization: authorization,
