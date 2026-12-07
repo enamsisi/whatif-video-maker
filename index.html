@@ -1139,13 +1139,10 @@
       const { FFmpeg } = await import(packageBase+'/index.js');
       const { toBlobURL } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
       const ffmpeg = new FFmpeg();
-      const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+      const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
       let classWorkerBlobURL='';
-      ffmpeg.on('progress',({progress})=>{
-        const percent=Math.max(0,Math.min(100,Math.round(progress*100)));
-        $('renderStatus').textContent='Mengonversi WebM ke MP4... '+percent+'%';
-        $('assemblyProgress').style.width=percent+'%';
-      });
+      ffmpeg.on('log',({message})=>{if(message){$('renderStatus').textContent='Konversi MP4: '+message.trim().slice(0,150);}});
+      ffmpeg.on('progress',({progress})=>{const percent=Math.max(0,Math.min(100,Math.round(progress*100)));if(percent>0){$('renderStatus').textContent='Mengonversi WebM ke MP4... '+percent+'%';$('assemblyProgress').style.width=percent+'%';}});
       $('renderStatus').textContent='Menyiapkan worker konversi MP4...';
       const workerResponse=await fetch(packageBase+'/worker.js',{mode:'cors'});
       if(!workerResponse.ok)throw new Error('Worker FFmpeg gagal diunduh (HTTP '+workerResponse.status+').');
