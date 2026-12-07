@@ -42,7 +42,7 @@
     .scene-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .scene-preview{min-width:0}
     .scene-preview-label{display:block;color:var(--muted);font-size:.78rem;font-weight:700;margin:2px 0 6px}
-    .scene-preview img{width:100%;aspect-ratio:9/16;object-fit:cover}
+    .scene-preview img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:center}
     .scene-preview a{display:inline-block;margin-top:5px;font-size:.8rem}
     .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:9px;background:#20283a}
     .scene-card strong{display:block;margin:8px 0 4px}
@@ -1018,13 +1018,28 @@
       }
       assemblyState.clips.sort((a,b)=>a.scene-b.scene);renderMotionClipList();event.target.value='';
     });
-    function canvasDraw(source,progress){
+    function canvasDraw(source){
       const canvas=$('assemblyCanvas'),ctx=canvas.getContext('2d'),ratio=$('format').value;
       const w=ratio==='16:9'?1280:ratio==='1:1'?900:720,h=ratio==='16:9'?720:ratio==='1:1'?900:1280;
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-      const sw=source.videoWidth||source.naturalWidth,sh=source.videoHeight||source.naturalHeight;if(!sw||!sh)return;
-      const scale=Math.max(w/sw,h/sh),zoom=1+Math.max(0,Math.min(1,progress))*.055,dw=sw*scale*zoom,dh=sh*scale*zoom,drift=(progress-.5)*Math.min(w,h)*.025;
-      ctx.fillStyle='#101722';ctx.fillRect(0,0,w,h);ctx.drawImage(source,(w-dw)/2+drift,(h-dh)/2,dw,dh);
+      const sw=source.videoWidth||source.naturalWidth,sh=source.videoHeight||source.naturalHeight;
+      if(!sw||!sh)return;
+
+      // Center-cover crop: fill the target aspect ratio without stretching,
+      // zooming, or drifting the artwork. The storyboard keeps key details
+      // inside the matching safe area before this crop is applied.
+      const sourceRatio=sw/sh,targetRatio=w/h;
+      let sx=0,sy=0,sWidth=sw,sHeight=sh;
+      if(sourceRatio>targetRatio){
+        sWidth=sh*targetRatio;
+        sx=(sw-sWidth)/2;
+      }else if(sourceRatio<targetRatio){
+        sHeight=sw/targetRatio;
+        sy=(sh-sHeight)/2;
+      }
+      ctx.fillStyle='#101722';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(source,sx,sy,sWidth,sHeight,0,0,w,h);
     }
     async function fetchMediaBlob(url,label){
       const response=await fetch(url,{mode:'cors'});
