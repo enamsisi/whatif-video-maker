@@ -432,6 +432,14 @@ DURASI TARGET VIDEO: ${duration} detik
 FORMAT: ${format}
 RESOLUSI: ${resolution}
 
+PRINSIP PEMOTONGAN NARASI SEBELUM MEMBUAT GAMBAR — PRIORITAS UTAMA:
+- Langkah pertama adalah membagi NARASI SUMBER menjadi segmen-segmen ucapan yang berurutan dan berkesinambungan. Setiap segmen harus berupa kutipan persis dari narasi sumber, tidak boleh ditulis ulang, diringkas, atau mengubah kata.
+- Tentukan batas segmen pada akhir kalimat atau jeda alami, dan ketika fokus informasi berubah. Segmen sebaiknya sekitar 4–12 kata, tetapi boleh lebih panjang jika satu gagasan tidak boleh dipisahkan.
+- Setiap gambar harus mewakili satu segmen narasi yang jelas. Jika satu segmen membutuhkan lebih dari satu visual, pecah menjadi beberapa gambar dan bagi kutipan narasi secara berurutan tanpa pengulangan atau bagian yang hilang.
+- Urutan semua SEGMENT_VO harus persis mengikuti narasi sumber dari kata pertama sampai kata terakhir. Jangan membuat kutipan yang tumpang tindih, melompat, atau menghilangkan kata.
+- SEGMENT_VO adalah teks sumber timing gambar, bukan subtitle. Subtitle akan dibuat terpisah langsung dari seluruh VO.
+- Pahami seluruh narasi, lalu petakan setiap segmen menjadi instruksi visual yang konkret dan berurutan.
+
 PRINSIP PEMETAAN NARASI MENJADI GAMBAR:
 - Pahami seluruh narasi, lalu petakan setiap informasi yang disampaikan menjadi rangkaian gambar ilustrasi penjelas yang berurutan.
 - Satu narasi utuh dapat menghasilkan banyak gambar. Jangan membatasi satu narasi, paragraf, atau kalimat menjadi satu gambar.
@@ -443,7 +451,12 @@ PRINSIP PEMETAAN NARASI MENJADI GAMBAR:
 - Jangan menambahkan fakta, angka, objek, peristiwa, karakter, atau akibat yang tidak didukung narasi.
 - Pertahankan urutan informasi sesuai narasi. Pastikan semua informasi penting terwakili dan tidak ada bagian penting yang terlewat.
 
-DURASI TAMPIL GAMBAR DAN KESESUAIAN DENGAN UCAPAN — SANGAT PENTING:
+DURASI TAMPIL GAMBAR BERDASARKAN SEGMENT_VO:
+- Setiap gambar wajib memiliki SEGMENT_VO berupa potongan persis dan berurutan dari narasi sumber yang dijelaskan oleh gambar tersebut.
+- Durasi gambar dihitung dari panjang SEGMENT_VO, bukan dari panjang deskripsi visual atau jumlah gambar.
+- Gunakan jumlah kata SEGMENT_VO sebagai bobot durasi. Bagian lebih panjang mendapat durasi lebih lama; bagian pendek mendapat durasi lebih singkat. Total durasi disesuaikan dengan durasi audio VO aktual saat perakitan.
+- Tentukan batas pergantian gambar pada batas segmen ucapan yang alami, bukan dengan membagi durasi target secara rata.
+- Pastikan seluruh kata narasi terwakili tepat satu kali dan berurutan di semua SEGMENT_VO.
 - Tentukan durasi dengan membaca narasi sumber secara berurutan dan membagi narasi menjadi bagian-bagian yang benar-benar dijelaskan oleh masing-masing gambar. Jangan menentukan durasi hanya dari kerumitan gambar atau jumlah gambar.
 - Perkirakan panjang bagian narasi untuk setiap gambar berdasarkan jumlah kata yang diucapkan, dengan acuan kecepatan voice-over Bahasa Indonesia sekitar 130–145 kata per menit (sekitar 2,2–2,4 kata per detik). Tambahkan sedikit kelonggaran untuk jeda alami atau kalimat yang perlu dicerna.
 - Durasi gambar harus sebanding dengan panjang bagian narasi yang dijelaskannya. Bagian pendek mendapat durasi lebih singkat; penjelasan panjang mendapat durasi lebih lama. Jangan membagi total durasi secara rata ke semua gambar.
@@ -496,6 +509,7 @@ FORMAT OUTPUT WAJIB:
 Gunakan format sederhana berikut untuk setiap gambar. Tidak perlu membuat frame, shot list, storyboard film, atau field teknis kamera.
 
 GAMBAR 1 | DURASI: 2.5 detik
+SEGMENT_VO: kutipan persis dan berurutan dari narasi sumber yang dijelaskan oleh gambar ini
 INTI_INFORMASI: informasi spesifik dari narasi yang sedang dijelaskan
 VISUAL: deskripsi konkret dan langsung tentang ilustrasi yang harus terlihat; objek/subjek, kondisi atau tindakan, hubungan antarobjek, serta detail yang membantu penonton memahami penjelasan
 TEKS_PENDUKUNG: tulisan singkat yang perlu muncul di dalam ilustrasi untuk menjelaskan atau mengidentifikasi objek/informasi, termasuk label, nama, angka, nominal, tanggal, satuan, atau istilah; tulis "tidak ada" jika tidak diperlukan
@@ -506,7 +520,8 @@ ATURAN OUTPUT:
 - Keluarkan daftar gambar saja, tanpa pembuka, penutup, penjelasan proses, atau teks narasi.
 - Nomori setiap gambar secara berurutan mulai dari GAMBAR 1.
 - Satu GAMBAR berarti satu ilustrasi statis terpisah yang akan dibuat sebagai file gambar tersendiri.
-- Jangan menulis kutipan narasi, kalimat voice-over, atau ringkasan narasi pada field mana pun.
+- SEGMENT_VO adalah satu-satunya field yang boleh berisi kutipan narasi. Isinya wajib berupa potongan persis dan berurutan dari narasi sumber.
+- Jangan menulis kalimat voice-over atau ringkasan narasi pada field selain SEGMENT_VO.
 - Tidak perlu menentukan frame, gerakan kamera, transisi, atau animasi. Semua hasil adalah ilustrasi statis; perpindahan visual dilakukan dengan mengganti gambar.
 - Jangan membuat kolase, split panel, atau menggabungkan beberapa ilustrasi terpisah dalam satu gambar.
 - Setiap gambar harus langsung berkaitan dengan informasi yang sedang disampaikan narator dan tetap konsisten dengan identitas visual WHAT IF.
