@@ -466,7 +466,7 @@ DURASI TAMPIL GAMBAR BERDASARKAN SEGMENT_VO:
 - Hitung perkiraan durasi setiap bagian terlebih dahulu, lalu sesuaikan totalnya agar jumlah semua durasi mendekati ${duration} detik. Jika perlu penyesuaian, lakukan secara proporsional pada bagian-bagian yang relevan, bukan dengan menyamakan semua durasi.
 - Gunakan angka detik yang wajar dan boleh desimal. Pastikan semua bagian narasi dari awal hingga akhir terwakili, tanpa celah, tumpang tindih urutan, atau bagian penting yang tidak memiliki gambar.
 - Sebelum mengeluarkan hasil, periksa ulang secara berurutan: apakah setiap gambar sesuai dengan bagian narasi yang diwakilinya, apakah durasinya sebanding dengan panjang ucapan, dan apakah perpindahan terjadi ketika informasi yang dibahas berubah.
-- Narasi sumber hanya dipakai secara internal untuk menentukan isi, urutan, dan timing. JANGAN menyalin, mengutip, merangkum, atau menampilkan teks narasi sebagai subtitle atau naskah di storyboard.
+- SEGMENT_VO wajib berisi kutipan persis dari narasi sumber. Field ini hanya menjadi penanda bagian VO untuk sinkronisasi, bukan subtitle dan bukan teks yang harus digambar.
 
 IDENTITAS VISUAL WHAT IF — KONSISTEN DI SELURUH VIDEO:
 - Semua gambar merupakan bagian dari satu buku ilustrasi edukatif yang sama.
@@ -655,6 +655,7 @@ function createImagePrompt_(scene, format) {
   const safeAreaGuidance = getImageSafeAreaGuidance_(format);
   const prompt = `
 Ubah satu unit storyboard berikut menjadi SATU prompt gambar berbahasa Inggris untuk model pembuat gambar.
+Abaikan field SEGMENT_VO saat menyusun ilustrasi. Field itu hanya penanda sinkronisasi suara; jangan menggambar atau menampilkan kutipan narasi tersebut sebagai teks di dalam gambar kecuali kata/label yang sama memang diminta secara terpisah pada TEKS_PENDUKUNG.
 
 TUGAS UTAMA:
 Terjemahkan deskripsi visual menjadi instruksi gambar yang konkret, akurat, dan mudah dipahami model gambar. Pertahankan makna storyboard. Jangan menambah, mengganti, atau menghilangkan objek, angka, tulisan, karakter, tindakan, maupun hubungan sebab-akibat.
