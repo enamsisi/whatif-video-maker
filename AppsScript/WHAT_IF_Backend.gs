@@ -8,70 +8,6 @@ function jsonp_(callback, result) {
     .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
 
-function runVoiceAlignment_(audioUrl) {
-  const url = String(audioUrl || "").trim();
-  // Only allow the known public R2 voice-over object; do not turn this endpoint into an arbitrary URL fetcher.
-  if (!/^https:\/\/[a-z0-9-]+\.r2\.dev\/whatif-audio\/voiceover\.wav(?:\?[^#]*)?$/i.test(url)) {
-    throw new Error("Alamat audio tidak valid. Gunakan file voice-over WHAT IF dari R2.");
-  }
-
-  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
-  const apiToken = getScriptProperty_("CLOUDFLARE_API_TOKEN");
-  if (!accountId || !apiToken) {
-    throw new Error("Kredensial Cloudflare belum tersedia untuk pencocokan audio.");
-  }
-
-  const audioResponse = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
-  if (audioResponse.getResponseCode() !== 200) {
-    throw new Error("File voice-over tidak dapat diambil dari R2 (HTTP " + audioResponse.getResponseCode() + ").");
-  }
-  const audioBlob = audioResponse.getBlob();
-  const audioBytes = audioBlob.getBytes();
-  if (!audioBytes || !audioBytes.length) throw new Error("File voice-over kosong.");
-  if (audioBytes.length > 25000000) throw new Error("File voice-over melebihi batas 25 MB untuk pencocokan audio.");
-
-  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
-    encodeURIComponent(accountId) + "/ai/run/@cf/openai/whisper";
-  const response = UrlFetchApp.fetch(endpoint, {
-    method: "post",
-    contentType: "application/octet-stream",
-    headers: { Authorization: "Bearer " + apiToken },
-    payload: audioBytes,
-    muteHttpExceptions: true
-  });
-  const status = response.getResponseCode();
-  const body = response.getContentText();
-  let data = {};
-  try { data = JSON.parse(body || "{}"); } catch (_) {}
-  if (status < 200 || status >= 300 || data.success === false) {
-    const detail = data.errors && data.errors.length
-      ? data.errors.map(function(item) { return item.message || item.code || ""; }).filter(Boolean).join("; ")
-      : (data.message || body.slice(0, 500) || "Respons kosong");
-    throw new Error("Cloudflare Whisper gagal (HTTP " + status + "): " + detail);
-  }
-
-  const result = data.result || {};
-  const words = Array.isArray(result.words) ? result.words : [];
-  const timedWords = words.map(function(item) {
-    return {
-      word: String(item.word || ""),
-      start: Number(item.start),
-      end: Number(item.end)
-    };
-  }).filter(function(item) {
-    return item.word && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start;
-  });
-  if (!timedWords.length) {
-    throw new Error("Whisper tidak mengembalikan timestamp per kata. Audio tidak akan dipaksakan memakai perkiraan.");
-  }
-  return {
-    ok: true,
-    provider: "Cloudflare Whisper",
-    text: String(result.text || ""),
-    words: timedWords
-  };
-}
-
 function doGet(e) {
   const params = (e && e.parameter) || {};
   const action = params.action || "";
@@ -85,17 +21,6 @@ function doGet(e) {
   if (!/^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(callback)) {
     return ContentService.createTextOutput("Callback tidak valid.")
       .setMimeType(ContentService.MimeType.TEXT);
-  }
-
-  if (action === "voiceAlignment") {
-    try {
-      return jsonp_(callback, runVoiceAlignment_(params.audioUrl));
-    } catch (alignmentError) {
-      return jsonp_(callback, {
-        ok: false,
-        error: alignmentError && alignmentError.message ? alignmentError.message : "Pencocokan audio gagal."
-      });
-    }
   }
 
   if (action === "imageStatus") {
