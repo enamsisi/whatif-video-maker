@@ -42,4 +42,4 @@ jobs:
 
       - name: Update existing Web App deployment
         working-directory: AppsScript
-        run: clasp create-deployment --deploymentId "AKfycbyonNnAVQ-Ugli3MjSgXZB_HpDl8b644zi9ZXZHxckME1hTON5SASMfK7yw0g6ldzBN" --description "GitHub sync ${{ github.sha }}"
+        run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "GitHub sync ${{ github.sha }}"
