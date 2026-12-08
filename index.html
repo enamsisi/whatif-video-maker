@@ -363,11 +363,6 @@
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
     const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
-    const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
-    const RECOVERABLE_IMAGES = Array.from({length:8}, (_, index) => ({
-      scene: index + 1,
-      public_url: 'https://pub-a9d6918645b7408388feee5f79d2bef4.r2.dev/whatif-scenes/scene-' + (index + 1) + '.png'
-    }));
     let scriptApproved = false;
     let storyboardApproved = false;
     const keys = ['idea','duration','format','resolution','voice','style','script','storyboard'];
@@ -551,7 +546,7 @@
       const parsedSceneImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
       if(Array.isArray(parsedSceneImages)) savedSceneImages = parsedSceneImages;
     } catch {}
-    const imagesToShow = savedSceneImages.length ? savedSceneImages : RECOVERABLE_IMAGES;
+    const imagesToShow = savedSceneImages;
     $('generateIdeas').addEventListener('click', async () => {
       const button = $('generateIdeas');
       const result = $('ideasResult');
@@ -1566,11 +1561,11 @@
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
     });
     const restoredReview=safeJsonParse(safeStorage.getItem('whatif_review_state')||'null',null);if(restoredReview&&Array.isArray(restoredReview.subtitleCues)){Object.assign(reviewState,restoredReview);if(!Array.isArray(reviewState.groups)||!reviewState.groups.length)reviewState.groups=reviewState.subtitleCues.map((cue,index)=>({cueIndices:[index]}));syncReviewSceneRows();renderReview();}
-    const savedImages = JSON.parse(safeStorage.getItem('whatif_last_images') || '[]');
-    renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
-    $('imageStatus').textContent = safeStorage.getItem('whatif_image_status') || (savedImages.length
-      ? savedImages.length + ' gambar terakhir dimuat kembali dari penyimpanan browser.'
-      : 'Menampilkan gambar yang sudah tersimpan di Cloudflare R2.');
+    const savedImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
+    renderSceneImages(Array.isArray(savedImages) ? savedImages : []);
+    $('imageStatus').textContent = safeStorage.getItem('whatif_image_status') || ((Array.isArray(savedImages) ? savedImages.length : 0)
+      ? savedImages.length + ' gambar terakhir dimuat kembali dari R2.'
+      : 'Belum ada gambar aktif di R2.');
     refreshAssemblerStatus();
     // Never restore an old conversion error as if it were the current run's status.
     $('renderStatus').textContent='Siap untuk merakit video. Status konversi sebelumnya tidak dipakai ulang.';
