@@ -194,6 +194,30 @@
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
+    function openVideoStore(){
+      return new Promise((resolve,reject)=>{
+        if(!('indexedDB' in window)){reject(new Error('Penyimpanan video tidak didukung browser.'));return;}
+        const request=indexedDB.open('whatif-video-storage',1);
+        request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('videos'))db.createObjectStore('videos');};
+        request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('Gagal membuka penyimpanan video.'));
+      });
+    }
+    async function saveAssembledVideo(blob,name){
+      const db=await openVideoStore();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({blob,name,savedAt:Date.now()},'latest');
+        tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{const error=tx.error;db.close();reject(error||new Error('Gagal menyimpan video.'));};
+        tx.onabort=()=>{const error=tx.error;db.close();reject(error||new Error('Penyimpanan video dibatalkan.'));};
+      });
+    }
+    async function loadAssembledVideo(){
+      const db=await openVideoStore();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('videos','readonly'),request=tx.objectStore('videos').get('latest');
+        request.onsuccess=()=>{const value=request.result;db.close();resolve(value||null);};
+        request.onerror=()=>{const error=request.error;db.close();reject(error||new Error('Gagal membaca video tersimpan.'));};
+      });
+    }
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
     const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
@@ -1061,26 +1085,20 @@
         title.textContent='Kalimat '+(index+1)+' · '+formatTime(scene.start)+' – '+(end!==null?formatTime(end):'akhir VO');
         head.append(title);
         const sentence=document.createElement('div');sentence.className='review-small';sentence.style.margin='0 0 10px';sentence.textContent=scene.segmentVo||'Kalimat '+(index+1);
-        const choices=document.createElement('div');
-        choices.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:10px';
-        imgs.forEach(img=>{
-          const url=img.public_url||img.background_url;
-          const choice=document.createElement('button');choice.type='button';choice.className='secondary';
-          choice.style.cssText='padding:6px;display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:0;border:2px solid '+(Number(scene.imageScene)===Number(img.scene)?'#e6a36e':'#454b55');
-          const thumb=document.createElement('img');thumb.src=url;thumb.alt='Gambar adegan '+img.scene;thumb.loading='lazy';thumb.style.cssText='width:100%;height:105px;object-fit:cover;border-radius:6px';
-          const caption=document.createElement('span');caption.textContent='Gambar '+img.scene;caption.style.cssText='font-size:.78rem;text-align:center';
-          choice.append(thumb,caption);
-          choice.setAttribute('aria-pressed',String(Number(scene.imageScene)===Number(img.scene)));
-          choice.addEventListener('click',()=>{
-            scene.imageScene=Number(img.scene);reviewState.approved=false;
-            safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));
-            renderReview();refreshAssemblerStatus();updateReviewPreview();
-          });
-          choices.append(choice);
+        const imageLabel=document.createElement('label');imageLabel.textContent='Pilih ilustrasi';imageLabel.style.cssText='display:block;font-size:.82rem;margin:8px 0 5px;color:var(--muted)';
+        const imageSelect=document.createElement('select');imageSelect.className='review-image-select';imageSelect.style.cssText='width:100%;max-width:100%;padding:11px;border-radius:8px;background:#202630;color:#f2f2f2;border:1px solid #59616d;font:inherit';
+        imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});
+        if(imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);
+        imageSelect.addEventListener('change',()=>{
+          scene.imageScene=Number(imageSelect.value);reviewState.approved=false;
+          safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));
+          refreshAssemblerStatus();updateReviewPreview();
+          const noteText='Terpilih: gambar '+scene.imageScene+'. Gambar ini tampil sampai timestamp kalimat berikutnya.';
+          note.textContent=noteText;
         });
         const chosen=imgs.find(img=>Number(img.scene)===Number(scene.imageScene));
         const note=document.createElement('div');note.className='review-small';note.textContent=chosen?'Terpilih: gambar '+scene.imageScene+'. Gambar ini tampil sampai timestamp kalimat berikutnya.':'Pilih salah satu gambar di atas.';
-        row.append(head,sentence,choices,note);sceneRoot.append(row);
+        row.append(head,sentence,imageLabel,imageSelect,note);sceneRoot.append(row);
       });
       $('reviewPreview').hidden=!reviewState.scenes.length;
       if(reviewState.scenes.length){const audio=$('reviewAudio');const voice=safeStorage.getItem('whatif_last_voice_url');if(voice&&audio.src!==voice)audio.src=voice;updateReviewPreview();}
@@ -1442,6 +1460,11 @@
             $('renderStatus').textContent='Konversi MP4 belum berhasil: '+(conversionError.message||conversionError)+'. Video WebM tetap tersedia untuk diunduh.';
           }
         }
+        try{
+          await saveAssembledVideo(finalBlob,finalName);
+        }catch(storageError){
+          console.warn('Video selesai tetapi tidak dapat disimpan permanen:',storageError);
+        }
         const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
         $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download=finalName;$('videoDownload').style.display='inline-block';
@@ -1460,14 +1483,14 @@
     refreshAssemblerStatus();
     // Never restore an old conversion error as if it were the current run's status.
     $('renderStatus').textContent='Siap untuk merakit video. Status konversi sebelumnya tidak dipakai ulang.';
-    const savedVideoUrl = safeStorage.getItem('whatif_last_video_url');
-    if(savedVideoUrl) {
-      $('videoPlayer').src = savedVideoUrl;
-      $('videoPlayer').style.display = 'block';
-      $('videoDownload').href = savedVideoUrl;
-      $('videoDownload').style.display = 'inline-block';
-      $('renderStatus').textContent = 'Menampilkan video MP4 terakhir yang tersimpan di browser ini.';
-    }
+    loadAssembledVideo().then(saved=>{
+      if(!saved||!saved.blob)return;
+      const url=URL.createObjectURL(saved.blob);
+      assemblyState.lastUrl=url;
+      $('videoPlayer').src=url;$('videoPlayer').style.display='block';
+      $('videoDownload').href=url;$('videoDownload').download=saved.name||'what-if-video.mp4';$('videoDownload').style.display='inline-block';
+      $('renderStatus').textContent='Video hasil rakitan terakhir dipulihkan dari penyimpanan perangkat ('+(saved.name||'video')+').';
+    }).catch(error=>console.warn('Tidak dapat memulihkan video tersimpan:',error));
   </script>
 
   <script>
