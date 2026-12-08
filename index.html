@@ -128,9 +128,7 @@
       <textarea id="script" placeholder="Narasi hasil AI akan muncul di sini. Kamu juga bisa menulis atau menempelkan naskah sendiri." ></textarea>
       <div class="actions">
         <button class="secondary" id="saveScript" type="button">Simpan edit narasi</button>
-        <button id="approveScript" type="button">Setujui narasi</button>
       </div>
-      <div class="status" id="scriptApprovalStatus" role="status" aria-live="polite">Setujui narasi untuk memulai pembuatan storyboard.</div>
       
       <div class="actions">
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
@@ -387,7 +385,6 @@
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
     const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
-    let scriptApproved = false;
     let storyboardApproved = false;
     const keys = ['idea','duration','format','resolution','voice','style','script','storyboard'];
     function loadDraft(){
@@ -395,8 +392,6 @@
         const saved = safeStorage.getItem('whatif_'+key);
         if(saved !== null && key !== 'style') $(key).value = saved;
       }
-      // Restore narrative approval only when it belongs to the saved, non-empty script.
-      scriptApproved = safeStorage.getItem('whatif_script_approved') === 'true' && !!$('script').value.trim();
       // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
       $('style').value = '2d_illustration';
       safeStorage.setItem('whatif_style', '2d_illustration');
@@ -627,7 +622,6 @@
     });
     // Tombol narasi ditangani oleh handler Google Apps Script di bagian akhir halaman.
     $('script').addEventListener('input', () => {
-      scriptApproved = false;
       safeStorage.removeItem('whatif_script_approved');
       storyboardApproved = false;
       // A previous audio file must never be paired with edited narration.
@@ -928,20 +922,6 @@
         button.textContent = 'Setujui storyboard';
       }
     });
-    $('approveScript').addEventListener('click', () => {
-      if(!$('script').value.trim()){
-        $('scriptApprovalStatus').textContent='Narasi masih kosong. Masukkan narasi terlebih dahulu.';
-        $('script').focus();return;
-      }
-      scriptApproved=true;storyboardApproved=false;
-      safeStorage.setItem('whatif_script_approved','true');
-      $('generateVoiceOver').disabled=false;
-      $('storyboard').value='';saveDraft();
-      $('scriptApprovalStatus').textContent='Narasi disetujui. Langkah berikutnya: buat voice-over, lalu ambil timestamp.';
-      $('voiceStatus').textContent='Narasi disetujui. Kamu bisa membuat voice-over.';
-      setStoryboardStatus('Storyboard menunggu timestamp dan pengelompokan adegan.');
-    });
-
     $('generateVoiceOver').addEventListener('click', async () => {
       const narration = $('script').value.trim();
       if(!narration){
@@ -1615,7 +1595,7 @@
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
-      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','storyboardStatus','imageStatus'];
+      const persistentStatusIds = ['narrativeStatus','storyboardStatus','imageStatus'];
       persistentStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
@@ -1636,7 +1616,7 @@
       });
 
       // Subtle activity indicator for every live progress line.
-      const progressStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
+      const progressStatusIds = ['narrativeStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
       const progressPattern = /sedang|membuat|menghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
       const failurePattern = /gagal|belum berhasil|tidak berhasil|error|tetap tersedia untuk diunduh/i;
       progressStatusIds.forEach((id) => {
