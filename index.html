@@ -1013,12 +1013,17 @@
     $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
 
     function reviewStatus(message,ok=false){const el=$('reviewStatus');el.classList.remove('busy');el.textContent=message;el.style.color=ok?'#a9d5ad':'';}
+    function getReviewImages(){
+      let imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);
+      if(!Array.isArray(imgs)||!imgs.some(x=>x&&(x.public_url||x.background_url)))imgs=RECOVERABLE_IMAGES;
+      return imgs.filter(x=>x&&(x.public_url||x.background_url));
+    }
     function prepareReviewScenes(){
       const cues=reviewState.subtitleCues.slice().sort((a,b)=>a.start-b.start);
       if(!cues.length)throw new Error('Transkripsikan voice-over terlebih dahulu agar timestamp kalimat tersedia.');
       const base=readStoryboardScenes();
-      const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);
-      const available=imgs.filter(x=>x&&(x.public_url||x.background_url));
+      const available=getReviewImages();
+      if(available.length)safeStorage.setItem('whatif_last_images',JSON.stringify(available));
       if(!available.length)throw new Error('Daftar gambar di halaman belum tersedia.');
       reviewState.scenes=cues.map((cue,index)=>{
         const baseIndex=base.length?Math.min(base.length-1,Math.floor(index*base.length/cues.length)):0;
@@ -1045,46 +1050,37 @@
         const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.subtitleCues.length-1;merge.addEventListener('click',()=>{const next=reviewState.subtitleCues[index+1];cue.end=next.end;cue.text=(cue.text+' '+next.text).trim();reviewState.subtitleCues.splice(index+1,1);reviewState.approved=false;refreshAssemblerStatus();renderReview();});
         tools.append(split,merge);row.append(start,end,text,tools);subtitleRoot.append(row);
       });
-      const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);
-      const formatTime=value=>{const n=Math.max(0,Number(value)||0);const m=Math.floor(n/60);return String(m).padStart(2,'0')+':'+(n-m*60).toFixed(2).padStart(5,'0');};
+      const imgs=getReviewImages();
       reviewState.scenes.forEach((scene,index)=>{
         const row=document.createElement('div');row.className='review-row';
         const head=document.createElement('div');head.className='review-row-head';
         const title=document.createElement('strong');
         const next=reviewState.scenes[index+1];
         const end=next?Number(next.start):Number(reviewState.duration)||Number($('voicePlayer').duration)||null;
+        const formatTime=value=>{const n=Math.max(0,Number(value)||0);const m=Math.floor(n/60);return String(m).padStart(2,'0')+':'+(n-m*60).toFixed(2).padStart(5,'0');};
         title.textContent='Kalimat '+(index+1)+' · '+formatTime(scene.start)+' – '+(end!==null?formatTime(end):'akhir VO');
         head.append(title);
         const sentence=document.createElement('div');sentence.className='review-small';sentence.style.margin='0 0 10px';sentence.textContent=scene.segmentVo||'Kalimat '+(index+1);
-        const grid=document.createElement('div');grid.className='review-grid';
-        const imageWrap=document.createElement('div');imageWrap.style.gridColumn='1/-1';
-        const imageLabel=document.createElement('label');imageLabel.textContent='Gunakan gambar';
-        const select=document.createElement('select');
-        const validImages=imgs.filter(img=>img&&(img.public_url||img.background_url));
-        validImages.forEach(img=>{
-          const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar adegan '+img.scene;select.append(option);
+        const choices=document.createElement('div');
+        choices.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:10px';
+        imgs.forEach(img=>{
+          const url=img.public_url||img.background_url;
+          const choice=document.createElement('button');choice.type='button';choice.className='secondary';
+          choice.style.cssText='padding:6px;display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:0;border:2px solid '+(Number(scene.imageScene)===Number(img.scene)?'#e6a36e':'#454b55');
+          const thumb=document.createElement('img');thumb.src=url;thumb.alt='Gambar adegan '+img.scene;thumb.loading='lazy';thumb.style.cssText='width:100%;height:105px;object-fit:cover;border-radius:6px';
+          const caption=document.createElement('span');caption.textContent='Gambar '+img.scene;caption.style.cssText='font-size:.78rem;text-align:center';
+          choice.append(thumb,caption);
+          choice.setAttribute('aria-pressed',String(Number(scene.imageScene)===Number(img.scene)));
+          choice.addEventListener('click',()=>{
+            scene.imageScene=Number(img.scene);reviewState.approved=false;
+            safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));
+            renderReview();refreshAssemblerStatus();updateReviewPreview();
+          });
+          choices.append(choice);
         });
-        if(!validImages.length){const option=document.createElement('option');option.textContent='Belum ada gambar';option.value='';select.append(option);select.disabled=true;}
-        select.value=String(scene.imageScene);
-        select.addEventListener('change',()=>{
-          scene.imageScene=Number(select.value);
-          reviewState.approved=false;
-          safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));
-          refreshAssemblerStatus();
-          updateReviewPreview();
-          const active=$('reviewAudio');if(active)updateReviewPreview();
-          const preview= row.querySelector('.review-selected-image');
-          const chosen=validImages.find(x=>Number(x.scene)===Number(scene.imageScene));
-          if(preview&&chosen)preview.src=chosen.public_url||chosen.background_url;
-        });
-        imageWrap.append(imageLabel,select);grid.append(imageWrap);
-        const preview=document.createElement('div');preview.className='review-preview';preview.style.gridTemplateColumns='110px 1fr';preview.style.marginTop='10px';
-        const selected=validImages.find(x=>Number(x.scene)===Number(scene.imageScene));
-        if(selected){
-          const thumb=document.createElement('img');thumb.className='review-selected-image';thumb.src=selected.public_url||selected.background_url;thumb.alt='Gambar pilihan untuk kalimat '+(index+1);thumb.style.maxHeight='150px';preview.append(thumb);
-        }
-        const previewText=document.createElement('div');previewText.className='review-small';previewText.textContent=selected?'Gambar adegan '+scene.imageScene+' akan tampil selama bagian ini.':'Pilih gambar yang tersedia.';preview.append(previewText);
-        row.append(head,sentence,grid,preview);sceneRoot.append(row);
+        const chosen=imgs.find(img=>Number(img.scene)===Number(scene.imageScene));
+        const note=document.createElement('div');note.className='review-small';note.textContent=chosen?'Terpilih: gambar '+scene.imageScene+'. Gambar ini tampil sampai timestamp kalimat berikutnya.':'Pilih salah satu gambar di atas.';
+        row.append(head,sentence,choices,note);sceneRoot.append(row);
       });
       $('reviewPreview').hidden=!reviewState.scenes.length;
       if(reviewState.scenes.length){const audio=$('reviewAudio');const voice=safeStorage.getItem('whatif_last_voice_url');if(voice&&audio.src!==voice)audio.src=voice;updateReviewPreview();}
