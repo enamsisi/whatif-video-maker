@@ -1225,7 +1225,7 @@ function getTranscriptionStatus_(jobId) {
     return { ok: true, status: "queued", jobId: jobId, message: "Menunggu GitHub Actions memulai Whisper..." };
   }
   if (run.status !== "completed") {
-    return { ok: true, status: run.status === "queued" ? "queued" : "in_progress", jobId: jobId, message: "Whisper sedang memproses voice-over di GitHub Actions." };
+    return { ok: true, status: run.status === "queued" ? "queued" : "in_progress", jobId: jobId, runId: run.id, runUrl: run.html_url || "", message: "Whisper sedang memproses voice-over di GitHub Actions (Run #" + run.id + ")." };
   }
   if (run.conclusion !== "success") {
     return { ok: false, status: "failed", jobId: jobId, error: "Proses Whisper berakhir dengan status " + String(run.conclusion || "unknown") + ". Buka riwayat GitHub Actions untuk detail." };
