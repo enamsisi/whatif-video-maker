@@ -149,13 +149,14 @@
       <input id="transcriptionFile" type="file" accept=".json,application/json">
       <div class="actions">
         <button class="secondary" id="prepareReview" type="button">Usulkan pengelompokan AI</button>
-        <button class="secondary" id="saveReview" type="button">Simpan pengelompokan</button>
-        <button id="generateStoryboardFromGroups" type="button">Buat storyboard dari kelompok</button>
-        <button class="secondary" id="approveReview" type="button">Setujui timeline untuk perakitan</button>
       </div>
-      <div class="status" id="reviewStatus">Buat voice-over, lalu jalankan transkripsi agar timestamp tersedia.</div>
       <div id="reviewSubtitleList"></div>
       <div id="reviewSceneList" hidden></div>
+      <div class="actions">
+        <button class="secondary" id="saveReview" type="button">Simpan pengelompokan</button>
+        <button id="generateStoryboardFromGroups" type="button">Buat storyboard dari kelompok</button>
+      </div>
+      <div class="status" id="reviewStatus">Buat voice-over, lalu jalankan transkripsi agar timestamp tersedia.</div>
       <div id="reviewPreview" hidden><img id="reviewPreviewImage" alt="Pratinjau adegan"><div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle"></div><div id="reviewPreviewScene"></div></div></div>
     </section>
 
@@ -184,7 +185,10 @@
       <div class="status">Video dirakit bersama voice-over, lalu sistem mencoba menghasilkan MP4 otomatis. Jika browser hanya merekam WebM, halaman akan mengonversinya ke MP4.</div>
       <div id="motionClipFiles" hidden></div>
       <div id="motionClipList" hidden></div>
-      <div class="actions"><button id="assembleVideo" type="button" disabled>Rakit video otomatis</button></div>
+      <div class="actions">
+        <button class="secondary" id="approveReview" type="button">Setujui timeline untuk perakitan</button>
+        <button id="assembleVideo" type="button" disabled>Rakit video otomatis</button>
+      </div>
       <div class="status" id="renderStatus" role="status" aria-live="polite">Gambar dan voice-over akan terhubung otomatis setelah selesai dibuat.</div>
       <div style="height:8px;background:#353941;border-radius:8px;overflow:hidden;margin-top:10px"><div id="assemblyProgress" style="height:100%;width:0;background:#c58d68"></div></div>
       <video id="videoPlayer" class="video-result" controls playsinline style="display:none;width:100%;margin-top:12px"></video>
