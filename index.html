@@ -27,7 +27,13 @@
     button:hover{filter:brightness(1.08)}
     button.secondary{background:#30343b;color:#e3ddd4;border:1px solid #4a4f58}
     .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-     .status{margin-top:11px;min-height:22px;color:#c4b9ab;font: .88rem/1.5 system-ui,sans-serif;display:flex;align-items:center;gap:9px;flex-wrap:wrap}\n    .status.busy{color:#dfb28f}\n    .actions>.status{flex:1 0 100%;width:100%}\n    .status.busy:before{content:'';width:13px;height:13px;flex:0 0 13px;border:2px solid #62564c;border-top-color:#d6a17b;border-right-color:#d6a17b;border-radius:50%;animation:statusSpin .85s linear infinite;box-shadow:0 0 10px #c58a5b30}\n    .status.busy:after{content:'';height:2px;flex:1 0 100%;max-width:210px;border-radius:4px;background:linear-gradient(90deg,#6c5140 0%,#d19a70 45%,#6c5140 90%);background-size:200% 100%;animation:statusSweep 1.5s ease-in-out infinite}\n    @keyframes statusSpin{to{transform:rotate(360deg)}}\n    @keyframes statusSweep{0%{background-position:100% 0}100%{background-position:-100% 0}}
+     .status{margin-top:11px;min-height:22px;color:#c4b9ab;font: .88rem/1.5 system-ui,sans-serif;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .status.busy{color:#dfb28f}
+    .actions>.status{flex:1 0 100%;width:100%}
+    .status.busy:before{content:'';width:13px;height:13px;flex:0 0 13px;border:2px solid #62564c;border-top-color:#d6a17b;border-right-color:#d6a17b;border-radius:50%;animation:statusSpin .85s linear infinite;box-shadow:0 0 10px #c58a5b30}
+    .status.busy:after{content:'';height:2px;flex:1 0 100%;max-width:210px;border-radius:4px;background:linear-gradient(90deg,#6c5140 0%,#d19a70 45%,#6c5140 90%);background-size:200% 100%;animation:statusSweep 1.5s ease-in-out infinite}
+    @keyframes statusSpin{to{transform:rotate(360deg)}}
+    @keyframes statusSweep{0%{background-position:100% 0}100%{background-position:-100% 0}}
     .status.busy{display:flex;align-items:center;gap:9px}
     .status.busy:before{content:'';width:13px;height:13px;flex:0 0 13px;border:2px solid #80634a;border-top-color:#ffb477;border-radius:50%;animation:statusSpin .8s linear infinite}
     @keyframes statusSpin{to{transform:rotate(360deg)}}
