@@ -39,3 +39,5 @@ jobs:
       - name: Update existing Apps Script Web App deployment
         working-directory: AppsScript
         run: clasp deploy --deploymentId "AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_" --description "WHAT IF Web App update"
+
+# Storage and voice-over backend update trigger.
