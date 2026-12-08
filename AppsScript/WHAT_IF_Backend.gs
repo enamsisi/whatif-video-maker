@@ -1155,15 +1155,10 @@ function githubApiRequest_(path, options) {
 
 function validateTranscriptionAudioUrl_(audioUrl, jobId) {
   if (!audioUrl || audioUrl.length > 2048) throw new Error("URL voice-over tidak valid.");
-  let parsed;
-  try { parsed = new URL(audioUrl); } catch (_) { throw new Error("URL voice-over tidak valid."); }
-  if (parsed.protocol !== "https:" || !/^[a-z0-9-]+\.r2\.dev$/i.test(parsed.hostname)) {
-    throw new Error("Transkripsi hanya menerima URL HTTPS publik dari Cloudflare R2.");
-  }
-  if (!/^\/whatif-audio\/voiceover\.wav$/i.test(parsed.pathname)) {
-    throw new Error("File yang dikirim bukan voice-over WHAT IF dari R2.");
-  }
-  const version = parsed.searchParams.get("v");
+  const match = audioUrl.match(/^https:\/\/([a-z0-9-]+\.r2\.dev)(\/whatif-audio\/voiceover\.wav)(?:\?([^#]*))?$/i);
+  if (!match) throw new Error("URL harus berupa file voice-over WHAT IF dari Cloudflare R2.");
+  const versionMatch = String(match[3] || "").match(/(?:^|&)v=([^&]+)/);
+  const version = versionMatch ? decodeURIComponent(versionMatch[1]) : "";
   if (version && version !== jobId) throw new Error("ID pekerjaan tidak cocok dengan file voice-over.");
 }
 
@@ -1194,7 +1189,7 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
         payload: JSON.stringify(payload)
       });
     } catch (error) {
-      cache.remove(jobKey);
+      cache.put(jobKey, JSON.stringify({ ok: false, status: "failed", jobId: jobId, error: error.message || "GitHub gagal menerima pekerjaan transkripsi." }), 21600);
       cache.put(countKey, String(Math.max(0, count)), 3600);
       throw error;
     }
@@ -1217,6 +1212,8 @@ function getTranscriptionStatus_(jobId) {
     return { ok: false, status: "not_found", error: "Pekerjaan transkripsi belum ditemukan. Jalankan transkripsi dari aplikasi." };
   }
   const job = JSON.parse(cachedJob);
+  if (job.status === "failed") return job;
+  if (job.status === "completed" && job.runId) return job;
   const runsResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/runs?event=workflow_dispatch&per_page=30");
   const runs = (JSON.parse(runsResponse.getContentText()).workflow_runs || []);
   const run = runs.find(item => String(item.display_title || "") === "Transcribe VO " + jobId);
