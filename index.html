@@ -1210,12 +1210,21 @@
     function parseReviewTime(value){const raw=String(value||'').trim().replace(',','.');if(raw.includes(':')){const parts=raw.split(':');if(parts.length!==2)return NaN;const minutes=Number(parts[0]);const seconds=Number(parts[1]);return Number.isFinite(minutes)&&Number.isFinite(seconds)&&seconds>=0&&seconds<60?minutes*60+seconds:NaN;}return Number(raw);}
     function syncReviewSceneRows(){
       const cues=reviewState.subtitleCues;
-      reviewState.scenes=(reviewState.groups||[]).map((group,index)=>{
+      const groups=reviewState.groups||[];
+      const scenes=[];
+      groups.forEach(function(group,index){
         const indices=Array.isArray(group.cueIndices)?group.cueIndices:[];
-        const first=cues[indices[0]],last=cues[indices[indices.length-1]];
-        const text=indices.map(i=>cues[i]&&cues[i].text||'').join(' ').replace(/\s+/g,' ').trim();
-        return {scene:index+1,start:first?Number(first.start)||0:0,end:last?Number(last.end)||0,imageScene:index+1,storyboardScene:index+1,segmentVo:typeof group.editedText==='string'?group.editedText:text,cueIndices:indices.slice(),order:index};
+        const firstIndex=indices.length?indices[0]:-1;
+        const lastIndex=indices.length?indices[indices.length-1]:-1;
+        const first=firstIndex>=0?cues[firstIndex]:null;
+        const last=lastIndex>=0?cues[lastIndex]:null;
+        const text=indices.map(function(i){return cues[i]&&cues[i].text||'';}).join(' ').replace(/\\s+/g,' ').trim();
+        const startTime=first?Number(first.start):0;
+        const endTime=last?Number(last.end):0;
+        const segmentVo=typeof group.editedText==='string'?group.editedText:text;
+        scenes.push({scene:index+1,start:Number.isFinite(startTime)?startTime:0,end:Number.isFinite(endTime)?endTime:0,imageScene:index+1,storyboardScene:index+1,segmentVo:segmentVo,cueIndices:indices.slice(),order:index});
       });
+      reviewState.scenes=scenes;
     }
     function invalidateSceneAssets(){
       storyboardApproved=false;reviewState.approved=false;
