@@ -194,6 +194,8 @@ function doPost(e) {
       const cacheKey = VOICEOVER_CACHE_PREFIX + jobId;
       cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing" }), 21600);
       try {
+        // WHAT IF hanya menyimpan satu voice-over aktif; hapus file lama sebelum membuat yang baru.
+        clearR2Prefix_("whatif-audio/");
         const audioUrl = generateAndStoreVoiceOver_(narration, jobId, voiceStyle);
         cache.put(cacheKey, JSON.stringify({
           ok: true,
@@ -329,9 +331,21 @@ function doPost(e) {
         images: [],
         createdAt: new Date().toISOString()
       };
+      const cache = CacheService.getScriptCache();
+      const cacheKey = IMAGE_JOB_PREFIX + jobId;
       const serializedJob = JSON.stringify(job);
       if (serializedJob.length > 95000) throw new Error("Data antrean gambar terlalu besar untuk penyimpanan sementara.");
-      CacheService.getScriptCache().put(IMAGE_JOB_PREFIX + jobId, serializedJob, 21600);
+      cache.put(cacheKey, serializedJob, 21600);
+      // Generasi massal memulai galeri bersih; regenerasi satu adegan tidak menghapus gambar lain.
+      if (sceneNumber <= 0) {
+        try {
+          clearR2Prefix_("whatif-scenes/");
+        } catch (cleanupError) {
+          job.status = "failed";
+          job.error = "Tidak dapat membersihkan gambar lama di R2: " + (cleanupError.message || cleanupError);
+          cache.put(cacheKey, JSON.stringify(job), 21600);
+        }
+      }
       return ContentService.createTextOutput("IMAGE_JOB_RECEIVED")
         .setMimeType(ContentService.MimeType.TEXT);
     }
@@ -1003,6 +1017,111 @@ function generateFluxImage_(prompt, sceneNumber) {
 
   // FLUX.1 Schnell mengembalikan JPEG base64; gambar asli tetap disimpan ke R2.
   return imageBase64;
+}
+
+
+// Hapus hanya objek di prefix media milik WHAT IF. Prefix lain dalam bucket tidak disentuh.
+function clearR2Prefix_(prefix) {
+  const safePrefix = String(prefix || "");
+  if (safePrefix !== "whatif-scenes/" && safePrefix !== "whatif-audio/") {
+    throw new Error("Prefix pembersihan R2 tidak diizinkan.");
+  }
+  const accountId = getScriptProperty_("CLOUDFLARE_ACCOUNT_ID");
+  const accessKey = getScriptProperty_("R2_ACCESS_KEY_ID");
+  const secretKey = getScriptProperty_("R2_SECRET_ACCESS_KEY");
+  const bucket = getScriptProperty_("R2_BUCKET_NAME");
+  const region = getScriptProperty_("R2_REGION") || "auto";
+  const host = accountId + ".r2.cloudflarestorage.com";
+  let continuationToken = "";
+  let deleted = 0;
+
+  do {
+    const queryParts = [];
+    if (continuationToken) queryParts.push("continuation-token=" + awsEncode_(continuationToken));
+    queryParts.push("list-type=2");
+    queryParts.push("prefix=" + awsEncode_(safePrefix));
+    const query = queryParts.join("&");
+    const canonicalUri = "/" + awsEncode_(bucket);
+    const emptyHash = sha256Hex_([]);
+    const now = new Date();
+    const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
+    const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+    const canonicalHeaders = "host:" + host + "\n" +
+      "x-amz-content-sha256:" + emptyHash + "\n" +
+      "x-amz-date:" + amzDate + "\n";
+    const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+    const canonicalRequest = "GET\n" + canonicalUri + "\n" + query + "\n" +
+      canonicalHeaders + "\n" + signedHeaders + "\n" + emptyHash;
+    const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
+    const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
+      credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+    const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
+    const kRegion = hmacSha256_(region, kDate);
+    const kService = hmacSha256_("s3", kRegion);
+    const kSigning = hmacSha256_("aws4_request", kService);
+    const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
+    const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
+      ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+    const listResponse = UrlFetchApp.fetch("https://" + host + canonicalUri + "?" + query, {
+      method: "get",
+      headers: { Authorization: authorization, "x-amz-date": amzDate, "x-amz-content-sha256": emptyHash },
+      muteHttpExceptions: true
+    });
+    if (listResponse.getResponseCode() !== 200) {
+      throw new Error("Gagal membaca daftar R2 (HTTP " + listResponse.getResponseCode() + "): " + listResponse.getContentText().slice(0, 300));
+    }
+    const xml = XmlService.parse(listResponse.getContentText());
+    const root = xml.getRootElement();
+    const namespace = root.getNamespace();
+    const contents = root.getChildren("Contents", namespace);
+    contents.forEach(function(item) {
+      const keyElement = item.getChild("Key", namespace);
+      const objectKey = keyElement ? keyElement.getText() : "";
+      if (!objectKey || objectKey.indexOf(safePrefix) !== 0) return;
+      deleteR2Object_(objectKey, accountId, accessKey, secretKey, bucket, region, host);
+      deleted++;
+    });
+    const truncated = root.getChildText("IsTruncated", namespace) === "true";
+    const nextToken = root.getChildText("NextContinuationToken", namespace) || "";
+    continuationToken = truncated ? nextToken : "";
+    if (truncated && !continuationToken) throw new Error("R2 menandai daftar belum selesai tetapi token halaman berikutnya kosong.");
+  } while (continuationToken);
+
+  return deleted;
+}
+
+function deleteR2Object_(objectKey, accountId, accessKey, secretKey, bucket, region, host) {
+  const canonicalUri = "/" + awsEncode_(bucket) + "/" +
+    String(objectKey).split("/").map(awsEncode_).join("/");
+  const emptyHash = sha256Hex_([]);
+  const now = new Date();
+  const amzDate = Utilities.formatDate(now, "UTC", "yyyyMMdd'T'HHmmss'Z'");
+  const dateStamp = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+  const canonicalHeaders = "host:" + host + "\n" +
+    "x-amz-content-sha256:" + emptyHash + "\n" +
+    "x-amz-date:" + amzDate + "\n";
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalRequest = "DELETE\n" + canonicalUri + "\n\n" +
+    canonicalHeaders + "\n" + signedHeaders + "\n" + emptyHash;
+  const credentialScope = dateStamp + "/" + region + "/s3/aws4_request";
+  const stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" +
+    credentialScope + "\n" + sha256Hex_(Utilities.newBlob(canonicalRequest).getBytes());
+  const kDate = hmacSha256_(dateStamp, Utilities.newBlob("AWS4" + secretKey).getBytes());
+  const kRegion = hmacSha256_(region, kDate);
+  const kService = hmacSha256_("s3", kRegion);
+  const kSigning = hmacSha256_("aws4_request", kService);
+  const signature = bytesToHex_(hmacSha256_(stringToSign, kSigning));
+  const authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + credentialScope +
+    ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+  const response = UrlFetchApp.fetch("https://" + host + canonicalUri, {
+    method: "delete",
+    headers: { Authorization: authorization, "x-amz-date": amzDate, "x-amz-content-sha256": emptyHash },
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  if (status < 200 || status >= 300) {
+    throw new Error("Gagal menghapus objek " + objectKey + " (HTTP " + status + "): " + response.getContentText().slice(0, 250));
+  }
 }
 
 function uploadImageToR2_(base64Image, objectKey) {
