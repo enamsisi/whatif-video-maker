@@ -130,8 +130,11 @@
         <button id="generateVoiceOver" type="button" disabled>Buat voice-over</button>
       </div>
       <div class="status" id="voiceStatus" role="status" aria-live="polite">Voice-over dapat dibuat langsung dari narasi yang tersimpan.</div>
-      <audio id="voicePlayer" controls style="display:none;width:100%;margin-top:12px"></audio>
-      <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b">Buka / unduh voice-over</a>
+      <div id="voicePlayerWrap" style="display:none;margin-top:14px;padding:12px;border:1px solid #65594e;border-radius:10px;background:#211d19">
+        <div style="font-weight:600;margin-bottom:8px">Dengarkan voice-over</div>
+        <audio id="voicePlayer" controls preload="metadata" aria-label="Pemutar audio voice-over" style="display:block;width:100%;height:54px"></audio>
+        <a id="voiceDownload" href="#" target="_blank" rel="noopener" style="display:none;color:#ffc18b;margin-top:10px">Buka / unduh voice-over</a>
+      </div>
     </section>
 
     <section class="panel" id="reviewPanel">
@@ -360,8 +363,11 @@
       const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
       if (!savedVoiceUrl) return false;
       const player = $('voicePlayer');
+      const playerWrap = $('voicePlayerWrap');
+      player.controls = true;
       player.src = savedVoiceUrl;
-      player.style.display = 'block';
+      player.style.cssText = 'display:block!important;width:100%;height:54px;min-height:54px';
+      if(playerWrap) playerWrap.style.display = 'block';
       player.load();
       const download = $('voiceDownload');
       download.href = savedVoiceUrl;
@@ -820,6 +826,7 @@
       $('voicePlayer').style.display = 'none';
       $('voiceDownload').removeAttribute('href');
       $('voiceDownload').style.display = 'none';
+      if($('voicePlayerWrap')) $('voicePlayerWrap').style.display = 'none';
       safeStorage.removeItem('whatif_last_voice_url');
       safeStorage.removeItem('whatif_last_voice_job');
       safeStorage.setItem('whatif_active_voice_job', jobId);
