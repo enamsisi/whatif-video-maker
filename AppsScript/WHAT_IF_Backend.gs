@@ -742,7 +742,7 @@ function generateGroupedStoryboard_(groups, format, resolution) {
     "Buat storyboard video edukasi WHAT IF berdasarkan kelompok timestamp voice-over yang sudah ditetapkan.",
     "WAJIB menghasilkan tepat satu unit storyboard untuk setiap kelompok. Jangan menggabungkan, memecah, mengurutkan ulang, atau menghilangkan kelompok.",
     "Teks narasi tiap kelompok harus dipertahankan persis sebagai SEGMENT_VO. Jangan parafrasekan.",
-    "Setiap gambar adalah ilustrasi diam 2D editorial edukatif, outline bersih, palet cream/kertas tua, warna objek jelas, komposisi komunikatif. Bukan foto, bukan 3D, bukan kolase, bukan panel.",
+    "Setiap gambar adalah Minimalist 3D Illustration bergaya edukasi, komposisi vertikal sesuai format, bentuk sederhana dan bersih, pencahayaan lembut, material dan warna objek jelas, latar tidak ramai. Sudut pandang orang ketiga; narator hanya berupa voice-over dan tidak tampil sebagai karakter. Gambar diam, tanpa gerakan kamera, bukan foto, bukan kolase, bukan panel.",
     "Narator hanya suara dan tidak muncul sebagai karakter. Jangan tambahkan fakta, objek, angka, atau akibat yang tidak didukung narasi.",
     "Buat instruksi visual konkret: subjek utama, objek yang terlihat, tindakan/kondisi, posisi, hubungan antarobjek, dan detail penting.",
     "Gunakan satu ilustrasi yang paling menjelaskan kelompok narasi. Tidak perlu gerakan kamera.",
