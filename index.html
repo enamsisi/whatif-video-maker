@@ -188,7 +188,7 @@
       <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
-    <footer>WHAT IF? Video Maker • Prototipe antarmuka. Draf disimpan di browser perangkat ini.</footer>
+    <div id="projectSaveStatus" role="status" aria-live="polite" style="text-align:center;font-size:.82rem;color:#a5a19a;margin:18px 0 6px">Progres akan disimpan otomatis.</div>\n    <footer>WHAT IF? Video Maker • Progres aktif tersimpan otomatis di browser dan server.</footer>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -199,6 +199,114 @@
       setItem(key, value) { try { window.localStorage.setItem(key, String(value)); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } },
       removeItem(key) { try { window.localStorage.removeItem(key); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } }
     };
+    // One active project: browser storage is the fast cache; Google Sheets is the recovery copy.
+    let projectSyncReady = false;
+    let projectSaveTimer = null;
+    let projectSaveInFlight = false;
+    let projectSavePending = false;
+    function setProjectSaveStatus(message, failed) {
+      const status = document.getElementById('projectSaveStatus');
+      if (!status) return;
+      status.textContent = message;
+      status.style.color = failed ? '#e4a09a' : '#a9d5ad';
+    }
+    function collectProjectData() {
+      const data = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && /^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) data[key] = localStorage.getItem(key) || '';
+      }
+      return data;
+    }
+    function scheduleProjectSave() {
+      if (!projectSyncReady) return;
+      clearTimeout(projectSaveTimer);
+      setProjectSaveStatus('Menyimpan progres...', false);
+      projectSaveTimer = setTimeout(saveProjectToServer, 1400);
+    }
+    async function saveProjectToServer() {
+      if (!projectSyncReady) return;
+      if (projectSaveInFlight) { projectSavePending = true; return; }
+      projectSaveInFlight = true;
+      projectSavePending = false;
+      try {
+        const data = collectProjectData();
+        const response = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'text/plain;charset=utf-8'},
+          body: JSON.stringify({type:'saveProject', data:data})
+        });
+        const result = JSON.parse(await response.text());
+        if (!response.ok || !result.ok) throw new Error(result.error || 'Server tidak mengonfirmasi penyimpanan.');
+        setProjectSaveStatus('Progres tersimpan otomatis · ' + new Date(result.savedAt).toLocaleTimeString('id-ID'), false);
+      } catch (error) {
+        console.warn('WHAT IF project save failed:', error);
+        setProjectSaveStatus('Gagal menyimpan ke server. Data lokal masih tersedia; ubah data lagi untuk mencoba ulang.', true);
+      } finally {
+        projectSaveInFlight = false;
+        if (projectSavePending) scheduleProjectSave();
+      }
+    }
+    function requestProjectLoad(callback) {
+      const callbackName = '__whatifProjectLoad_' + Date.now();
+      const script = document.createElement('script');
+      const cleanup = () => { try { delete window[callbackName]; } catch (_) {} script.remove(); };
+      const timeout = setTimeout(() => { cleanup(); callback({ok:false,error:'Waktu pemulihan habis.'}); }, 12000);
+      window[callbackName] = result => { clearTimeout(timeout); cleanup(); callback(result || {ok:false}); };
+      script.onerror = () => { clearTimeout(timeout); cleanup(); callback({ok:false,error:'Tidak dapat menghubungi server progres.'}); };
+      script.src = APPS_SCRIPT_URL + '?action=projectLoad&callback=' + encodeURIComponent(callbackName);
+      document.head.appendChild(script);
+    }
+    function hasLocalProjectData() {
+      return ['whatif_idea','whatif_script','whatif_last_voice_url','whatif_review_state','whatif_last_images','whatif_storyboard']
+        .some(key => { const value = localStorage.getItem(key); return value && value !== '[]'; });
+    }
+    function restoreProjectFromServerIfNeeded() {
+      if (hasLocalProjectData()) {
+        projectSyncReady = true;
+        scheduleProjectSave();
+        return;
+      }
+      if (sessionStorage.getItem('whatif_restore_attempted') === 'true') {
+        projectSyncReady = true;
+        return;
+      }
+      sessionStorage.setItem('whatif_restore_attempted', 'true');
+      setProjectSaveStatus('Memeriksa progres tersimpan di server...', false);
+      requestProjectLoad(result => {
+        if (result && result.ok && result.exists && result.data && Object.keys(result.data).length) {
+          try {
+            Object.keys(result.data).forEach(key => localStorage.setItem(key, String(result.data[key])));
+            setProjectSaveStatus('Progres ditemukan. Memulihkan tampilan...', false);
+            location.reload();
+            return;
+          } catch (error) {
+            setProjectSaveStatus('Progres server ditemukan, tetapi browser gagal memulihkannya: ' + (error.message || error), true);
+          }
+        } else if (result && result.ok) {
+          setProjectSaveStatus('Siap. Progres akan disimpan otomatis.', false);
+        } else {
+          setProjectSaveStatus('Belum dapat memeriksa progres server. Data lokal tetap tersedia.', true);
+        }
+        projectSyncReady = true;
+      });
+    }
+    const originalStorageSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      originalStorageSetItem.call(this, key, value);
+      if (this === window.localStorage && /^whatif_/.test(String(key))) scheduleProjectSave();
+    };
+    window.addEventListener('load', restoreProjectFromServerIfNeeded, {once:true});
+    window.addEventListener('pagehide', () => {
+      if (projectSyncReady) {
+        try {
+          const data = collectProjectData();
+          const body = JSON.stringify({type:'saveProject',data:data});
+          if (navigator.sendBeacon) navigator.sendBeacon(APPS_SCRIPT_URL, new Blob([body], {type:'text/plain;charset=utf-8'}));
+        } catch (_) {}
+      }
+    });
+
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
