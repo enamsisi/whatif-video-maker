@@ -1,0 +1,56 @@
+name: WHAT IF VO Transcription
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio_url:
+        description: "URL publik file VO dari R2 (HTTPS)"
+        required: true
+        type: string
+      job_id:
+        description: "ID pekerjaan (opsional, untuk menandai hasil)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whatif-vo-transcription
+  cancel-in-progress: false
+
+jobs:
+  transcribe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "subtitle-worker/requirements.txt"
+
+      - name: Install Whisper worker
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r subtitle-worker/requirements.txt
+
+      - name: Transcribe voice-over with Whisper
+        env:
+          AUDIO_URL: ${{ inputs.audio_url }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: python subtitle-worker/transcribe.py
+
+      - name: Upload subtitle results
+        uses: actions/upload-artifact@v4
+        with:
+          name: whatif-subtitles-${{ github.run_id }}
+          path: |
+            subtitle-output/transcription.json
+            subtitle-output/subtitles.srt
+          if-no-files-found: error
+          retention-days: 7
