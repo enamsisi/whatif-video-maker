@@ -41,10 +41,7 @@ jobs:
         run: clasp list-deployments
 
 
-      - name: Deploy automated backend (/exec)
+      - name: Deploy backend Library project (/exec)
         working-directory: AppsScript
         run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "GitHub Actions backend sync"
 
-      - name: Deploy active WHAT IF Web App (/exec)
-        working-directory: AppsScript
-        run: clasp create-deployment --deploymentId "AKfycbw9R1TASurmzjUdljneuEopIS8R_Z7rXPTzfxA_EY2Ee15Ns2-C_KUds_5YVxB9sPUy" --description "WHAT IF transcription bridge and backend update"
