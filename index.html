@@ -1104,7 +1104,16 @@
             try{if(!reviewState.scenes.length)prepareReviewScenes();renderReview();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();}catch(error){finish('Transkripsi selesai, tetapi editor gagal disiapkan: '+(error.message||error));return;}
             finish('Berhasil! '+reviewState.subtitleCues.length+' subtitle dari Whisper sudah dimasukkan otomatis. Dengarkan VO dan koreksi hasilnya.',true);return;
           }
-          if(payload&&['failed','needs_token','not_found'].includes(payload.status)){
+          if(payload&&payload.status==='not_found'){
+            if(Date.now()-startedAt<45000){
+              button.textContent='Menunggu konfirmasi pengiriman...';
+              reviewStatus('Menunggu Apps Script mencatat pekerjaan transkripsi. Ini bisa memerlukan beberapa detik.');
+              timer=setTimeout(poll,7000);return;
+            }
+            finish('Aplikasi belum menerima konfirmasi dari Apps Script setelah 45 detik. Pekerjaan belum bisa dipastikan terkirim. Silakan coba transkripsi sekali lagi.');
+            return;
+          }
+          if(payload&&['failed','needs_token'].includes(payload.status)){
             finish(payload.error||'Proses transkripsi tidak dapat dilanjutkan.');return;
           }
           button.textContent=payload&&payload.status==='queued'?'Menunggu antrean GitHub...':'Whisper sedang memproses VO...';
