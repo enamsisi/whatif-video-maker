@@ -467,6 +467,10 @@
       });
     }
     async function saveAssembledVideo(blob,name){
+      // Minta browser mempertahankan penyimpanan situs agar video tidak mudah terhapus otomatis.
+      try {
+        if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+      } catch (error) { console.warn('Izin penyimpanan persisten tidak tersedia:',error); }
       const db=await openVideoStore();
       return new Promise((resolve,reject)=>{
         const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({blob,name,savedAt:Date.now()},'latest');
@@ -1685,6 +1689,7 @@
           await saveAssembledVideo(finalBlob,finalName);
         }catch(storageError){
           console.warn('Video selesai tetapi tidak dapat disimpan permanen:',storageError);
+          $('renderStatus').textContent='Video berhasil dibuat, tetapi gagal disimpan untuk pemulihan setelah reload: '+(storageError.message||storageError)+'. Unduh video sekarang agar aman.';
         }
         const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
