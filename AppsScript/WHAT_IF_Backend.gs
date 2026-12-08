@@ -68,6 +68,21 @@ function doGet(e) {
     return jsonp_(callback, JSON.parse(cached));
   }
 
+  if (action === "transcriptionStart") {
+    const jobId = String(params.jobId || "");
+    const audioUrl = String(params.audioUrl || "").trim();
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
+      return jsonp_(callback, { ok: false, status: "failed", error: "ID pekerjaan transkripsi tidak valid." });
+    }
+    try {
+      validateTranscriptionAudioUrl_(audioUrl, jobId);
+      startTranscriptionWorkflow_(jobId, audioUrl);
+      return jsonp_(callback, { ok: true, status: "queued", jobId: jobId, message: "Permintaan transkripsi diterima Apps Script." });
+    } catch (startError) {
+      return jsonp_(callback, { ok: false, status: "failed", jobId: jobId, error: startError.message || "Gagal mengirim pekerjaan ke GitHub Actions." });
+    }
+  }
+
   if (action === "transcriptionStatus") {
     const jobId = String(params.jobId || "");
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
@@ -1250,10 +1265,23 @@ function getTranscriptionStatus_(jobId) {
   const files = Utilities.unzip(zipResponse.getBlob());
   const jsonFile = files.find(file => /(^|\/)transcription\.json$/i.test(file.getName()));
   if (!jsonFile) throw new Error("transcription.json tidak ditemukan di dalam artifact GitHub.");
-  const transcription = JSON.parse(jsonFile.getDataAsString("UTF-8"));
+  const rawTranscription = JSON.parse(jsonFile.getDataAsString("UTF-8"));
+  // Editor hanya membutuhkan frasa subtitle dan waktunya. Jangan kirim seluruh
+  // word-level diagnostics karena itu bisa melampaui batas CacheService/JSONP.
+  const transcription = {
+    model: String(rawTranscription.model || "small"),
+    language: String(rawTranscription.language || "id"),
+    duration: Number(rawTranscription.duration) || 0,
+    subtitle_phrases: Array.isArray(rawTranscription.subtitle_phrases)
+      ? rawTranscription.subtitle_phrases
+      : []
+  };
+  if (!transcription.subtitle_phrases.length) {
+    throw new Error("Whisper selesai, tetapi tidak menghasilkan subtitle bertimestamp.");
+  }
   const result = { ok: true, status: "completed", jobId: jobId, transcription: transcription };
   const serialized = JSON.stringify(result);
-  if (serialized.length > 95000) throw new Error("Hasil transkripsi terlalu besar untuk dikirim ke editor.");
+  if (serialized.length > 95000) throw new Error("Hasil subtitle masih terlalu besar untuk dikirim ke editor.");
   cache.put(resultKey, serialized, 21600);
   cache.put(jobKey, JSON.stringify({ ok: true, status: "completed", jobId: jobId, runId: run.id }), 21600);
   return result;
