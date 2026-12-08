@@ -194,7 +194,7 @@
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx7Cl1r5Cih8TinHY7Dzeu4rU3DPwbRYbCzMlRnDGoeAOiakGF0LtGe9zKn27Wc9InO/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
     const IMAGE_BACKEND_URL = APPS_SCRIPT_URL;
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
     const RECOVERABLE_JOB_ID = 'df58a8a2-32b3-4552-8433-afea8c06da76';
@@ -423,7 +423,7 @@
         setStoryboardStatus(message);
       };
       const startedAt = Date.now();
-      const backendUrl = 'https://script.google.com/macros/s/AKfycbx7Cl1r5Cih8TinHY7Dzeu4rU3DPwbRYbCzMlRnDGoeAOiakGF0LtGe9zKn27Wc9InO/exec';
+      const backendUrl = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
       const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
       let pollTimer = null;
       let overallTimeoutId = null;
@@ -1453,7 +1453,7 @@
       const button = document.getElementById('generateNarrative');
       const status = document.getElementById('narrativeStatus');
       const byId = (id) => document.getElementById(id);
-      const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbx7Cl1r5Cih8TinHY7Dzeu4rU3DPwbRYbCzMlRnDGoeAOiakGF0LtGe9zKn27Wc9InO/exec';
+      const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
