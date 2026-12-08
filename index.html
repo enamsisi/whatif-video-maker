@@ -1061,7 +1061,16 @@
               finishFailure(payload.error || 'Apps Script tidak dapat membaca status voice-over.');
               return;
             }
-            $('voiceStatus').textContent = 'Tahap 2/3 — Gemini sedang membuat suara. Menunggu hasil audio...';
+            const stageMessages = {
+              accepted: 'Apps Script menerima pekerjaan voice-over.',
+              cleanup_r2: 'Menghapus voice-over lama dari R2.',
+              gemini_tts: 'Mengirim narasi ke Gemini TTS dan menunggu audio.',
+              upload_r2: 'Gemini mengirim audio. Sedang mengunggah WAV ke R2.',
+              r2_uploaded: 'R2 mengonfirmasi upload audio. Menunggu hasil akhir Apps Script.'
+            };
+            $('voiceStatus').textContent = payload && payload.status === 'processing'
+              ? 'Proses nyata — ' + (stageMessages[payload.stage] || payload.message || 'Apps Script sedang memproses voice-over.')
+              : 'Menunggu konfirmasi tahap proses voice-over dari Apps Script...';
             if(Date.now() - startedAt > 7 * 60 * 1000){
               finishFailure('Batas waktu 7 menit tercapai. Periksa riwayat eksekusi Apps Script sebelum mencoba ulang.');
               return;
@@ -1652,15 +1661,13 @@
         new MutationObserver(syncProgressAnimation).observe(element, {childList:true, characterData:true, subtree:true});
       });
 
+      // Kesalahan global tidak boleh dilaporkan sebagai kegagalan tombol narasi.
+      // Setiap tombol menangani dan menampilkan error pada status proses miliknya sendiri.
       window.addEventListener('error', (event) => {
-        status.classList.remove('busy');
-        status.textContent = 'Kesalahan JavaScript halaman: ' + (event.message || 'skrip gagal dijalankan') +
-          (event.filename ? ' (' + event.filename.split('/').pop() + ':' + event.lineno + ')' : '');
+        console.error('WHAT IF runtime error:', event.message, event.filename, event.lineno);
       });
       window.addEventListener('unhandledrejection', (event) => {
-        const reason = event.reason;
-        status.classList.remove('busy');
-        status.textContent = 'Proses halaman gagal: ' + (reason && reason.message ? reason.message : String(reason));
+        console.error('WHAT IF unhandled process error:', event.reason);
       });
 
       button.addEventListener('click', async (event) => {
