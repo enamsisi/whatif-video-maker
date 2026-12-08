@@ -305,32 +305,31 @@
         const serverData = result.exists && result.data ? {...result.data} : {};
         const localData = collectProjectData();
         if (Object.keys(serverData).length) {
-          let changed = false;
-          let recoveredLocalDraft = false;
-          // Never discard a non-empty idea or narration draft just because an older server snapshot lacks it.
-          ['whatif_idea','whatif_script'].forEach(key => {
-            if ((!Object.prototype.hasOwnProperty.call(serverData, key) || !String(serverData[key] || '').trim()) &&
-                localData[key] && String(localData[key]).trim()) {
+          let recoveredLocalData = false;
+          // Missing or blank server values must never erase a non-empty value still present locally.
+          Object.keys(localData).forEach(key => {
+            if ((!Object.prototype.hasOwnProperty.call(serverData, key) || String(serverData[key] || '') === '') &&
+                String(localData[key] || '') !== '') {
               serverData[key] = localData[key];
-              changed = true;
-              recoveredLocalDraft = true;
+              recoveredLocalData = true;
             }
           });
-          // A missing server key is not proof that local data is stale.
-          // Preserve local-only values; explicit empty values from the server still replace them.
+          // Keep local-only keys and apply the merged project to browser storage.
           Object.keys(serverData).forEach(key => {
-            if (localData[key] !== serverData[key]) changed = true;
             localStorage.setItem(key, String(serverData[key]));
           });
-          if (changed && sessionStorage.getItem('whatif_server_restore_reload') !== '1') {
-            sessionStorage.setItem('whatif_server_restore_reload', '1');
-            location.reload();
-            return;
+          // Apply restored values to visible fields immediately; do not depend on a second page reload.
+          loadDraft();
+          $('generateVoiceOver').disabled = !$('script').value.trim();
+          const restoredVoice = restoreSavedVoiceOver();
+          if (!restoredVoice) {
+            $('voiceStatus').textContent = $('script').value.trim()
+              ? 'Narasi tersimpan dimuat. Kamu bisa langsung membuat voice-over.'
+              : 'Belum ada narasi tersimpan. Buat atau masukkan narasi terlebih dahulu.';
           }
-          sessionStorage.removeItem('whatif_server_restore_reload');
           projectSyncReady = true;
           setProjectSaveStatus('Progres terakhir berhasil dipulihkan dari server.', false);
-          if (recoveredLocalDraft) scheduleProjectSave();
+          if (recoveredLocalData) scheduleProjectSave();
           return;
         }
         sessionStorage.removeItem('whatif_server_restore_reload');
@@ -401,6 +400,8 @@
       // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
       $('style').value = '2d_illustration';
       safeStorage.setItem('whatif_style', '2d_illustration');
+      const voiceButton = $('generateVoiceOver');
+      if (voiceButton) voiceButton.disabled = !$('script').value.trim();
     }
     function saveDraft(){
       for(const key of keys) safeStorage.setItem('whatif_'+key, $(key).value);
