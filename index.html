@@ -325,6 +325,7 @@
         card.className = 'scene-card';
         const title = document.createElement('strong');
         title.textContent = 'Adegan ' + sceneNumber;
+        card.appendChild(title);
         const linkedScene=typeof reviewState!=='undefined'?reviewState.scenes.find(item=>Number(item.scene)===Number(sceneNumber)):null;
         if(linkedScene){
           const timing=document.createElement('div');timing.className='review-small';timing.style.margin='7px 0';timing.textContent=formatReviewTime(linkedScene.start)+' – '+formatReviewTime(linkedScene.end);
@@ -350,12 +351,12 @@
           link.target = '_blank';
           link.rel = 'noopener';
           link.textContent = 'Buka / unduh gambar';
-          card.append(title, img, link);
+          card.append(img, link);
         } else {
           const missing = document.createElement('p');
           missing.className = 'hint';
           missing.textContent = 'Gambar belum tersedia untuk adegan ini.';
-          card.append(title, missing);
+          card.append(missing);
         }
         const regenerate=document.createElement('button');
         regenerate.type='button';
@@ -365,8 +366,9 @@
         regenerate.disabled=!storyboardBlock;
         regenerate.title=storyboardBlock?'Buat ulang hanya gambar adegan ini menggunakan storyboard saat ini.':'Storyboard untuk adegan ini tidak ditemukan.';
         regenerate.addEventListener('click',()=>{
-          if(!storyboardBlock)return;
-          startImageGeneration(storyboardBlock,null,sceneNumber);
+          const latestBlock=getStoryboardBlock(sceneNumber);
+          if(!latestBlock)return;
+          startImageGeneration(latestBlock,null,sceneNumber);
         });
         card.appendChild(regenerate);
         gallery.appendChild(card);
@@ -1414,7 +1416,7 @@
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
     });
-    const restoredReview=safeJsonParse(safeStorage.getItem('whatif_review_state')||'null',null);if(restoredReview&&Array.isArray(restoredReview.scenes)){Object.assign(reviewState,restoredReview);if(reviewState.scenes.some(x=>!Number.isFinite(Number(x.start)))){let oldCursor=0;reviewState.scenes.forEach(x=>{x.start=oldCursor;oldCursor+=Math.max(.2,Number(x.duration)||.2);});}renderReview();}
+    const restoredReview=safeJsonParse(safeStorage.getItem('whatif_review_state')||'null',null);if(restoredReview&&Array.isArray(restoredReview.subtitleCues)){Object.assign(reviewState,restoredReview);if(!Array.isArray(reviewState.groups)||!reviewState.groups.length)reviewState.groups=reviewState.subtitleCues.map((cue,index)=>({cueIndices:[index]}));syncReviewSceneRows();renderReview();}
     const savedImages = JSON.parse(safeStorage.getItem('whatif_last_images') || '[]');
     renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
     $('imageStatus').textContent = safeStorage.getItem('whatif_image_status') || (savedImages.length
