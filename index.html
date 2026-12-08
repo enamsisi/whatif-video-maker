@@ -1601,21 +1601,16 @@
       if (!button || !status) return;
 
       // Restore and persist each workflow status independently across page reloads.
-      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus'];
+      const persistentStatusIds = ['narrativeStatus','scriptApprovalStatus','storyboardStatus','imageStatus'];
       persistentStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
         try {
           const storageKey = 'whatif_status_' + id;
           const saved = window.localStorage.getItem(storageKey);
-          // A voice-over polling message cannot be resumed after a page reload.
-          // Do not restore an old "Tahap..." message, or its spinner would run forever.
-          const staleVoiceProgress = id === 'voiceStatus' && saved !== null &&
-            /^Tahap\s+\d+/i.test(saved);
-          if (staleVoiceProgress) {
-            window.localStorage.removeItem(storageKey);
-            element.classList.remove('busy');
-          } else if (saved !== null) {
+          // Voice status is set by restoreSavedVoiceOver() from the active R2 audio URL.
+          // Do not restore stale generation or completion text over that live audio check.
+          if (saved !== null) {
             element.textContent = saved;
           }
         } catch (error) { console.warn('Status restore unavailable for ' + id, error); }
@@ -1628,7 +1623,7 @@
 
       // Subtle activity indicator for every live progress line.
       const progressStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
-      const progressPattern = /sedang|membuat|menunggu|menghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
+      const progressPattern = /sedang|membuatmenghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
       const failurePattern = /gagal|belum berhasil|tidak berhasil|error|tetap tersedia untuk diunduh/i;
       progressStatusIds.forEach((id) => {
         const element = document.getElementById(id);
