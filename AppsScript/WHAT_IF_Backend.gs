@@ -1170,7 +1170,7 @@ function githubApiRequest_(path, options) {
 
 function validateTranscriptionAudioUrl_(audioUrl, jobId) {
   if (!audioUrl || audioUrl.length > 2048) throw new Error("URL voice-over tidak valid.");
-  const match = audioUrl.match(/^https:\/\/([a-z0-9-]+\.r2\.dev)(\/whatif-audio\/voiceover\.wav)(?:\?([^#]*))?$/i);
+  const match = audioUrl.match(/^https:\/\/([a-z0-9-]+\.r2\.dev)(\/whatif-audio\/(?:voiceover|[A-Za-z0-9_-]{8,100})\.wav)(?:\?([^#]*))?$/i);
   if (!match) throw new Error("URL harus berupa file voice-over WHAT IF dari Cloudflare R2.");
   const versionMatch = String(match[3] || "").match(/(?:^|&)v=([^&]+)/);
   const version = versionMatch ? decodeURIComponent(versionMatch[1]) : "";
