@@ -42,15 +42,11 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 <p class="muted"><a href="./">Kembali ke WHAT IF?</a></p>
 </main>
 <script type="module">
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+let pipeline, env;
 const $=id=>document.getElementById(id);
 let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='';
 const MODEL='onnx-community/whisper-tiny';
-env.allowLocalModels=false;
-env.useBrowserCache=true;
-env.useWasmCache=true;
-// Kurangi tekanan memori pada perangkat Android.
-if(env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads=1;
+// Pustaka Whisper dimuat hanya saat tombol transkripsi ditekan agar tombol ambil VO tetap aktif jika CDN pustaka bermasalah.
 function setStatus(message,type=''){const el=$('status');el.className='status '+type;el.textContent=message;}
 function setProgress(value){$('progress').style.width=Math.max(0,Math.min(100,value))+'%';}
 function stamp(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),z=ms%1000;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(z).padStart(3,'0');}
@@ -74,7 +70,7 @@ $('load').addEventListener('click',async()=>{
   $('player').src=audioObjectUrl;$('player').hidden=false;$('player').load();
   $('meta').textContent='Audio: '+(audioBlob.size/1024/1024).toFixed(2)+' MB • '+(audioBlob.type||'format audio');
   $('transcribe').disabled=false;setStatus('VO berhasil diambil dari R2. Siap ditranskripsikan.','ok');
- }catch(e){setStatus('Gagal mengambil VO: '+(e.message||e),'error');}
+ }catch(e){console.error(e);setStatus('Gagal mengambil VO: '+(e.message||e),'error');}
  finally{button.disabled=false;}
 });
 $('transcribe').addEventListener('click',async()=>{
@@ -83,6 +79,11 @@ $('transcribe').addEventListener('click',async()=>{
  $('transcript').value='';$('wordTable').replaceChildren();setProgress(2);
  try{
   if(!transcriber){
+   setStatus('Memuat pustaka Whisper dari CDN...');
+   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+   pipeline=lib.pipeline;env=lib.env;
+   env.allowLocalModels=false;env.useBrowserCache=true;
+   if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
    setStatus('Menyiapkan mesin Whisper dalam mode CPU hemat memori. GPU otomatis dinonaktifkan untuk menghindari proses kompilasi yang macet di sebagian HP...');
    const progress_callback=p=>{
     if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper: '+(p.file||'komponen model')+' ('+Math.round(p.progress)+'%)');}
