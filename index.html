@@ -218,9 +218,14 @@
     }
     function collectProjectData() {
       const data = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && /^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) data[key] = localStorage.getItem(key) || '';
+      try {
+        const storage = window.localStorage;
+        for (let i = 0; i < storage.length; i++) {
+          const key = storage.key(i);
+          if (key && /^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) data[key] = storage.getItem(key) || '';
+        }
+      } catch (error) {
+        console.warn('Tidak dapat membaca progres lokal:', error);
       }
       return data;
     }
@@ -231,12 +236,29 @@
     function requestProjectLoad(callback) {
       const callbackName = '__whatifProjectLoad_' + Date.now() + '_' + Math.floor(Math.random()*10000);
       const script = document.createElement('script');
-      const cleanup = () => { try { delete window[callbackName]; } catch (_) {} script.remove(); };
-      const timeout = setTimeout(() => { cleanup(); callback({ok:false,error:'Waktu pemulihan habis.'}); }, 15000);
-      window[callbackName] = result => { clearTimeout(timeout); cleanup(); callback(result || {ok:false}); };
-      script.onerror = () => { clearTimeout(timeout); cleanup(); callback({ok:false,error:'Tidak dapat menghubungi server progres.'}); };
+      let settled = false;
+      let timeoutId = null;
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        if (timeoutId) clearTimeout(timeoutId);
+        try { delete window[callbackName]; } catch (_) {}
+        script.onload = null;
+        script.onerror = null;
+        script.remove();
+        try { callback(result || {ok:false,error:'Server mengirim respons kosong.'}); }
+        catch (error) {
+          console.error('Pemulihan progres gagal:', error);
+          setProjectSaveStatus('Respons server diterima, tetapi gagal diterapkan: ' + (error.message || error), true);
+          projectSyncReady = true;
+        }
+      };
+      timeoutId = setTimeout(() => finish({ok:false,error:'Server tidak merespons dalam 15 detik.'}), 15000);
+      window[callbackName] = result => finish(result);
+      script.onerror = () => finish({ok:false,error:'Permintaan ke Apps Script gagal dimuat.'});
       script.src = APPS_SCRIPT_URL + '?action=projectLoad&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
-      document.head.appendChild(script);
+      try { document.head.appendChild(script); }
+      catch (error) { finish({ok:false,error:'Tidak dapat memulai permintaan: ' + (error.message || error)}); }
     }
     function scheduleProjectSave() {
       if (!projectSyncReady) return;
@@ -323,7 +345,7 @@
           });
           // Keep local-only keys and apply the merged project to browser storage.
           Object.keys(serverData).forEach(key => {
-            localStorage.setItem(key, String(serverData[key]));
+            safeStorage.setItem(key, String(serverData[key]));
           });
           // Apply restored values to visible fields immediately; do not depend on a second page reload.
           loadDraft();
@@ -355,7 +377,7 @@
       originalStorageRemoveItem.call(this, key);
       if (this === window.localStorage && /^whatif_/.test(String(key))) scheduleProjectSave();
     };
-    window.addEventListener('load', restoreProjectFromServerIfNeeded, {once:true});
+    document.addEventListener('DOMContentLoaded', restoreProjectFromServerIfNeeded, {once:true});
     window.addEventListener('pagehide', () => {
       if (!projectSyncReady) return;
       clearTimeout(projectSaveTimer);
