@@ -1,5 +1,6 @@
 const MODEL = "gemini-3.5-flash-lite";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
+const GROUPING_CACHE_PREFIX = "whatif_grouping_job_";
 const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
 const TRANSCRIPTION_CACHE_PREFIX = "whatif_transcription_job_";
 const TRANSCRIPTION_RESULT_PREFIX = "whatif_transcription_result_";
@@ -35,6 +36,13 @@ function doGet(e) {
     } catch (imageError) {
       return jsonp_(callback, { ok: false, status: "failed", error: imageError.message || "Gagal memproses gambar." });
     }
+  }
+
+  if (action === "groupingStatus") {
+    const jobId = String(params.jobId || "");
+    if (!/^gr_[0-9]+_[0-9]+$/.test(jobId)) return jsonp_(callback, { ok: false, status: "failed", error: "ID pengelompokan tidak valid." });
+    const cached = CacheService.getScriptCache().get(GROUPING_CACHE_PREFIX + jobId);
+    return jsonp_(callback, cached ? JSON.parse(cached) : { ok: false, status: "failed", error: "Hasil pengelompokan tidak ditemukan atau kedaluwarsa." });
   }
 
   if (action === "voiceoverStatus") {
@@ -190,9 +198,29 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.TEXT);
     }
 
+    if (body.type === "groupCues") {
+      const jobId = String(body.jobId || "");
+      const cues = Array.isArray(body.cues) ? body.cues : [];
+      if (!/^gr_[0-9]+_[0-9]+$/.test(jobId)) throw new Error("ID pengelompokan tidak valid.");
+      if (!cues.length || cues.length > 180) throw new Error("Jumlah timestamp harus 1 sampai 180.");
+      const normalized = cues.map((cue, index) => ({ start: Number(cue.start), end: Number(cue.end), text: String(cue.text || "").trim(), index: index }));
+      if (normalized.some(cue => !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.end <= cue.start || !cue.text)) throw new Error("Data timestamp tidak lengkap atau tidak valid.");
+      const cache = CacheService.getScriptCache();
+      const cacheKey = GROUPING_CACHE_PREFIX + jobId;
+      cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing", jobId: jobId }), 21600);
+      try {
+        const groups = generateCueGroups_(normalized);
+        cache.put(cacheKey, JSON.stringify({ ok: true, status: "completed", jobId: jobId, groups: groups }), 21600);
+      } catch (groupError) {
+        cache.put(cacheKey, JSON.stringify({ ok: false, status: "failed", jobId: jobId, error: groupError.message || "AI gagal mengelompokkan timestamp." }), 21600);
+      }
+      return ContentService.createTextOutput("GROUPING_JOB_RECEIVED").setMimeType(ContentService.MimeType.TEXT);
+    }
+
     if (body.type === "storyboard") {
       const jobId = String(body.jobId || "");
       const script = String(body.script || "").trim();
+      const groups = Array.isArray(body.groups) ? body.groups : null;
       const duration = Number(body.duration || 60);
       const format = String(body.format || "9:16");
       const resolution = String(body.resolution || "1080x1920");
@@ -210,7 +238,9 @@ function doPost(e) {
       cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing" }), 21600);
 
       try {
-        const storyboard = generateStoryboard(script, duration, format, resolution);
+        const storyboard = groups && groups.length
+          ? generateGroupedStoryboard_(groups, format, resolution)
+          : generateStoryboard(script, duration, format, resolution);
         const completed = {
           ok: true,
           status: "completed",
@@ -262,12 +292,19 @@ function doPost(e) {
     }
 
     if (body.type === "imageStart") {
-      const jobId = String(body.jobId || "");      const storyboard = String(body.storyboard || "").trim();      const format = String(body.format || "9:16");
+      const jobId = String(body.jobId || "");
+      const storyboard = String(body.storyboard || "").trim();
+      const format = String(body.format || "9:16");
+      const sceneNumber = Number(body.sceneNumber || 0);
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
       if (!storyboard) throw new Error("Storyboard masih kosong.");
       if (storyboard.length > 70000) throw new Error("Storyboard terlalu besar untuk antrean gambar (maksimal 70.000 karakter).");
-      const scenes = parseStoryboardScenes_(storyboard);
+      let scenes = parseStoryboardScenes_(storyboard);
       if (!scenes.length) throw new Error("Tidak ditemukan unit gambar berformat ADEGAN pada storyboard.");
+      if (sceneNumber > 0) {
+        scenes = scenes.filter(scene => Number(scene.scene) === sceneNumber);
+        if (!scenes.length) throw new Error("Storyboard untuk adegan " + sceneNumber + " tidak ditemukan.");
+      }
       const job = {
         ok: true,
         jobId: jobId,
@@ -648,6 +685,98 @@ ATURAN OUTPUT:
 }
 
 const IMAGE_JOB_PREFIX = "whatif_image_job_";
+
+function generateCueGroups_(cues) {
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk pengelompokan timestamp.");
+  const cueInput = cues.map(cue => ({ index: cue.index, start: Number(cue.start.toFixed(3)), end: Number(cue.end.toFixed(3)), text: cue.text }));
+  const prompt = [
+    "Kamu adalah editor video edukasi. Kelompokkan subtitle Whisper yang berurutan menjadi unit adegan visual.",
+    "Gabungkan beberapa cue hanya jika semuanya menjelaskan satu gagasan atau objek visual yang sama.",
+    "Buat kelompok baru saat fokus objek, contoh, fakta, proses, tahapan, perbandingan, atau akibat berubah.",
+    "Jangan mengubah, menghapus, memindahkan, atau mengarang teks. Jangan mengubah timestamp.",
+    "Setiap kelompok harus berisi indeks cue yang berurutan dan bersebelahan. Semua indeks harus dipakai tepat satu kali.",
+    "Hindari kelompok terlalu panjang; biasanya 1 sampai 4 cue per adegan, tetapi utamakan kesatuan makna.",
+    "Keluarkan HANYA JSON valid dengan bentuk {\"groups\":[[0,1],[2],[3,4]]}. Tidak boleh ada markdown atau penjelasan.",
+    "CUE DATA: " + JSON.stringify(cueInput)
+  ].join("\n");
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post", contentType: "application/json", headers: { "x-goog-api-key": apiKey },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 2500 } }),
+    muteHttpExceptions: true
+  });
+  const data = JSON.parse(response.getContentText() || "{}");
+  if (response.getResponseCode() !== 200) throw new Error(data.error && data.error.message ? data.error.message : "Gemini gagal mengelompokkan timestamp.");
+  const output = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim() : "";
+  const cleaned = output.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "").trim();
+  const parsed = JSON.parse(cleaned);
+  const rawGroups = Array.isArray(parsed) ? parsed : parsed.groups;
+  if (!Array.isArray(rawGroups) || !rawGroups.length) throw new Error("Gemini tidak mengembalikan daftar kelompok yang valid.");
+  let expected = 0;
+  const groups = rawGroups.map((indices, index) => {
+    if (!Array.isArray(indices) || !indices.length) throw new Error("Ada kelompok timestamp yang kosong.");
+    const normalized = indices.map(Number);
+    normalized.forEach(value => {
+      if (!Number.isInteger(value) || value !== expected) throw new Error("Urutan kelompok tidak lengkap atau tidak berurutan.");
+      expected++;
+    });
+    const first = cues[normalized[0]];
+    const last = cues[normalized[normalized.length - 1]];
+    return { scene: index + 1, cueIndices: normalized, start: first.start, end: last.end, text: normalized.map(value => cues[value].text).join(" ").replace(/\s+/g, " ").trim() };
+  });
+  if (expected !== cues.length) throw new Error("AI tidak memasukkan seluruh timestamp ke dalam kelompok.");
+  return groups;
+}
+
+function generateGroupedStoryboard_(groups, format, resolution) {
+  if (!Array.isArray(groups) || !groups.length || groups.length > 120) throw new Error("Kelompok adegan tidak valid.");
+  const safeArea = getStoryboardSafeAreaGuidance_(format);
+  const normalized = groups.map((group, index) => {
+    const start = Number(group.start), end = Number(group.end), text = String(group.text || "").trim();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !text) throw new Error("Data kelompok adegan " + (index + 1) + " tidak lengkap.");
+    return { scene: index + 1, start: start, end: end, duration: end - start, text: text };
+  });
+  const prompt = [
+    "Buat storyboard video edukasi WHAT IF berdasarkan kelompok timestamp voice-over yang sudah ditetapkan.",
+    "WAJIB menghasilkan tepat satu unit storyboard untuk setiap kelompok. Jangan menggabungkan, memecah, mengurutkan ulang, atau menghilangkan kelompok.",
+    "Teks narasi tiap kelompok harus dipertahankan persis sebagai SEGMENT_VO. Jangan parafrasekan.",
+    "Setiap gambar adalah ilustrasi diam 2D editorial edukatif, outline bersih, palet cream/kertas tua, warna objek jelas, komposisi komunikatif. Bukan foto, bukan 3D, bukan kolase, bukan panel.",
+    "Narator hanya suara dan tidak muncul sebagai karakter. Jangan tambahkan fakta, objek, angka, atau akibat yang tidak didukung narasi.",
+    "Buat instruksi visual konkret: subjek utama, objek yang terlihat, tindakan/kondisi, posisi, hubungan antarobjek, dan detail penting.",
+    "Gunakan satu ilustrasi yang paling menjelaskan kelompok narasi. Tidak perlu gerakan kamera.",
+    "Format " + format + ", resolusi " + resolution + ". " + safeArea,
+    "Keluarkan HANYA JSON valid berupa array: [{\"scene\":1,\"visual\":\"deskripsi visual rinci\"}].",
+    "KELOMPOK TIMESTAMP: " + JSON.stringify(normalized)
+  ].join("\n\n");
+  const apiKey = getScriptProperty_("GEMINI_API_KEY");
+  if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk storyboard.");
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post", contentType: "application/json", headers: { "x-goog-api-key": apiKey },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.45, maxOutputTokens: 7000 } }),
+    muteHttpExceptions: true
+  });
+  const data = JSON.parse(response.getContentText() || "{}");
+  if (response.getResponseCode() !== 200) throw new Error(data.error && data.error.message ? data.error.message : "Gemini gagal membuat storyboard.");
+  const output = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map(part => part.text || "").join("").trim() : "";
+  const parsed = JSON.parse(output.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "").trim());
+  const visuals = Array.isArray(parsed) ? parsed : parsed.scenes;
+  if (!Array.isArray(visuals) || visuals.length !== normalized.length) throw new Error("Jumlah storyboard tidak sama dengan jumlah kelompok timestamp.");
+  return normalized.map((group, index) => {
+    const item = visuals[index] || {}, visual = String(item.visual || item.description || "").trim();
+    if (!visual) throw new Error("Deskripsi visual adegan " + (index + 1) + " kosong.");
+    return [
+      "GAMBAR " + group.scene + " | DURASI: " + group.duration.toFixed(3),
+      "TIPE_VISUAL: STILL",
+      "SEGMENT_VO: " + group.text,
+      "RENTANG_TIMESTAMP: " + group.start.toFixed(3) + " - " + group.end.toFixed(3),
+      "VISUAL: " + visual
+    ].join("\n");
+  }).join("\n\n");
+}
 
 function parseStoryboardScenes_(storyboard) {
   const text = String(storyboard || "").replace(/\r/g, "");
