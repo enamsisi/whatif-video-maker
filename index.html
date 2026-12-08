@@ -948,7 +948,7 @@
       });
     }
 
-    const reviewState={subtitleCues:[],scenes:[],approved:false,source:'',duration:0};
+    const reviewState={subtitleCues:[],groups:[],scenes:[],approved:false,source:'',duration:0};
     // Render saved images only after assemblyState exists; renderSceneImages calls refreshAssemblerStatus().
     renderSceneImages(imagesToShow);
     $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
@@ -956,61 +956,78 @@
     function reviewStatus(message,ok=false){const el=$('reviewStatus');el.classList.remove('busy');el.textContent=message;el.style.color=ok?'#a9d5ad':'';}
     function formatReviewTime(value){const ms=Math.max(0,Math.round((Number(value)||0)*1000));const minutes=Math.floor(ms/60000);const seconds=Math.floor((ms%60000)/1000);const millis=ms%1000;return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')+'.'+String(millis).padStart(3,'0');}
     function parseReviewTime(value){const raw=String(value||'').trim().replace(',','.');if(raw.includes(':')){const parts=raw.split(':');if(parts.length!==2)return NaN;const minutes=Number(parts[0]);const seconds=Number(parts[1]);return Number.isFinite(minutes)&&Number.isFinite(seconds)&&seconds>=0&&seconds<60?minutes*60+seconds:NaN;}return Number(raw);}
-    function syncReviewSceneRows(){const previous=reviewState.scenes.slice();reviewState.scenes=reviewState.subtitleCues.map((cue,index)=>{const prior=previous[index]||{};return {...prior,scene:index+1,start:Math.max(0,Number(cue.start)||0),segmentVo:cue.text,order:index};});}
-    function getReviewImages(){
-      let imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);
-      if(!Array.isArray(imgs)||!imgs.some(x=>x&&(x.public_url||x.background_url)))imgs=RECOVERABLE_IMAGES;
-      return imgs.filter(x=>x&&(x.public_url||x.background_url));
+    function syncReviewSceneRows(){
+      const cues=reviewState.subtitleCues;
+      reviewState.scenes=(reviewState.groups||[]).map((group,index)=>{
+        const indices=Array.isArray(group.cueIndices)?group.cueIndices:[];
+        const first=cues[indices[0]],last=cues[indices[indices.length-1]];
+        const text=indices.map(i=>cues[i]&&cues[i].text||'').join(' ').replace(/\s+/g,' ').trim();
+        return {scene:index+1,start:first?Number(first.start)||0:0,end:last?Number(last.end)||0:0,imageScene:index+1,storyboardScene:index+1,segmentVo:text,cueIndices:indices.slice(),order:index};
+      });
+    }
+    function invalidateSceneAssets(){
+      storyboardApproved=false;reviewState.approved=false;
+      safeStorage.setItem('whatif_last_images','[]');$('sceneGallery').replaceChildren();
+      safeStorage.removeItem('whatif_review_state');refreshAssemblerStatus();
     }
     function prepareReviewScenes(){
-      const cues=reviewState.subtitleCues.slice().sort((a,b)=>a.start-b.start);
-      if(!cues.length)throw new Error('Transkripsikan voice-over terlebih dahulu agar timestamp kalimat tersedia.');
-      const base=readStoryboardScenes();
-      const available=getReviewImages();
-      if(available.length)safeStorage.setItem('whatif_last_images',JSON.stringify(available));
-      if(!available.length)throw new Error('Daftar gambar di halaman belum tersedia.');
-      reviewState.scenes=cues.map((cue,index)=>{
-        const baseIndex=base.length?Math.min(base.length-1,Math.floor(index*base.length/cues.length)):0;
-        const suggested=base.length?base[baseIndex].scene:available[0].scene;
-        const hasSuggested=available.some(img=>Number(img.scene)===Number(suggested));
-        return {scene:index+1,storyboardScene:base.length?base[baseIndex].scene:null,start:Math.max(0,Number(cue.start)||0),imageScene:hasSuggested?suggested:available[0].scene,segmentVo:cue.text,order:index};
-      });
-      reviewState.approved=false;
-      renderReview();
-      if(!available.length)reviewStatus('Gambar belum ditemukan.');
+      if(!reviewState.subtitleCues.length)throw new Error('Transkripsikan voice-over terlebih dahulu agar timestamp tersedia.');
+      reviewState.subtitleCues.sort((a,b)=>a.start-b.start);
+      reviewState.groups=reviewState.subtitleCues.map((cue,index)=>({cueIndices:[index]}));
+      syncReviewSceneRows();reviewState.approved=false;renderReview();
     }
     function renderReview(){
-      const subtitleRoot=$('reviewSubtitleList'),sceneRoot=$('reviewSceneList');
-      subtitleRoot.replaceChildren();sceneRoot.replaceChildren();
-      syncReviewSceneRows();
-      const imgs=getReviewImages();
-      reviewState.subtitleCues.forEach((cue,index)=>{
-        const scene=reviewState.scenes[index];
-        const row=document.createElement('div');row.className='review-cue';
-        const start=document.createElement('input');start.type='text';start.inputMode='decimal';start.value=formatReviewTime(cue.start);start.setAttribute('aria-label','Waktu mulai subtitle '+(index+1));
-        const end=document.createElement('input');end.type='text';end.inputMode='decimal';end.value=formatReviewTime(cue.end);end.setAttribute('aria-label','Waktu akhir subtitle '+(index+1));
-        const text=document.createElement('textarea');text.value=cue.text||'';text.setAttribute('aria-label','Teks subtitle '+(index+1));
-        const range=document.createElement('div');range.className='review-time-range';range.style.cssText='grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
-        const rangeLabel=document.createElement('strong');rangeLabel.textContent=formatReviewTime(cue.start)+' – '+formatReviewTime(reviewState.subtitleCues[index+1]?reviewState.subtitleCues[index+1].start:(reviewState.duration||cue.end));rangeLabel.style.cssText='font-size:.88rem;white-space:nowrap';
-        const picker=document.createElement('div');picker.className='cue-image-picker';picker.style.cssText='flex:1 1 180px;max-width:100%';
-        const thumb=document.createElement('img');thumb.className='cue-image-thumb';thumb.alt='Thumbnail gambar terpilih';thumb.loading='lazy';
-        const imageSelect=document.createElement('select');imageSelect.className='review-image-select';imageSelect.setAttribute('aria-label','Pilih gambar untuk kalimat '+(index+1));
-        imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});
-        if(imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);
-        const refreshThumb=()=>{const chosen=imgs.find(img=>Number(img.scene)===Number(scene.imageScene));const url=chosen&&(chosen.public_url||chosen.background_url);thumb.src=url||'';thumb.hidden=!url;};
-        refreshThumb();
-        imageSelect.addEventListener('change',()=>{scene.imageScene=Number(imageSelect.value);reviewState.approved=false;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshThumb();refreshAssemblerStatus();updateReviewPreview();});
-        picker.append(thumb,imageSelect);range.append(rangeLabel,picker);
-        start.addEventListener('change',()=>{const parsed=parseReviewTime(start.value);if(Number.isFinite(parsed))cue.start=Math.max(0,parsed);else start.value=formatReviewTime(cue.start);syncReviewSceneRows();reviewState.approved=false;renderReview();refreshAssemblerStatus();});
-        end.addEventListener('change',()=>{const parsed=parseReviewTime(end.value);cue.end=Number.isFinite(parsed)?Math.max(cue.start+.05,parsed):Math.max(cue.start+.05,cue.end);reviewState.approved=false;renderReview();refreshAssemblerStatus();});
-        text.addEventListener('input',()=>{cue.text=text.value;scene.segmentVo=cue.text;reviewState.approved=false;refreshAssemblerStatus();});
-        const tools=document.createElement('div');tools.style.cssText='grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap';
-        const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah subtitle';split.addEventListener('click',()=>{const words=String(cue.text).trim().split(/\\s+/);if(words.length<2)return;const cut=Math.ceil(words.length/2),mid=(cue.start+cue.end)/2,firstText=words.slice(0,cut).join(' '),secondText=words.slice(cut).join(' '),priorScene={...scene};reviewState.subtitleCues.splice(index,1,{start:cue.start,end:mid,text:firstText},{start:mid,end:cue.end,text:secondText});reviewState.scenes.splice(index,1,{...priorScene,start:cue.start,segmentVo:firstText},{...priorScene,scene:index+2,start:mid,segmentVo:secondText});syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
-        const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.subtitleCues.length-1;merge.addEventListener('click',()=>{const next=reviewState.subtitleCues[index+1];cue.end=next.end;cue.text=(cue.text+' '+next.text).trim();reviewState.subtitleCues.splice(index+1,1);reviewState.scenes.splice(index+1,1);syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
-        tools.append(split,merge);row.append(range,start,end,text,tools);subtitleRoot.append(row);
+      const root=$('reviewSubtitleList');root.replaceChildren();syncReviewSceneRows();
+      reviewState.groups.forEach((group,index)=>{
+        const scene=reviewState.scenes[index],row=document.createElement('article');row.className='review-row';
+        const head=document.createElement('div');head.className='review-row-head';
+        const title=document.createElement('strong');title.textContent='Kelompok '+(index+1)+' · '+formatReviewTime(scene.start)+' – '+formatReviewTime(scene.end);
+        const count=document.createElement('span');count.className='review-small';count.textContent=group.cueIndices.length+' bagian ucapan';head.append(title,count);
+        const text=document.createElement('p');text.style.cssText='margin:8px 0 12px;color:#e8e0d6';text.textContent=scene.segmentVo;
+        const tools=document.createElement('div');tools.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+        const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.groups.length-1;
+        merge.addEventListener('click',()=>{const next=reviewState.groups[index+1];group.cueIndices=group.cueIndices.concat(next.cueIndices);reviewState.groups.splice(index+1,1);invalidateSceneAssets();renderReview();reviewStatus('Kelompok digabung. Storyboard dan gambar lama perlu dibuat ulang.',true);});
+        const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah kelompok';split.disabled=group.cueIndices.length<2;
+        split.addEventListener('click',()=>{const cut=Math.ceil(group.cueIndices.length/2),first=group.cueIndices.slice(0,cut),second=group.cueIndices.slice(cut);reviewState.groups.splice(index,1,{cueIndices:first},{cueIndices:second});invalidateSceneAssets();renderReview();reviewStatus('Kelompok dipecah. Storyboard dan gambar lama perlu dibuat ulang.',true);});
+        tools.append(merge,split);row.append(head,text,tools);root.append(row);
       });
-      $('reviewPreview').hidden=!reviewState.scenes.length;
-      if(reviewState.scenes.length){const audio=$('reviewAudio');const voice=safeStorage.getItem('whatif_last_voice_url');if(voice&&audio.src!==voice)audio.src=voice;updateReviewPreview();}
+      $('reviewPreview').hidden=true;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();
+    }
+    async function startGrouping(){
+      if(!reviewState.subtitleCues.length){reviewStatus('Timestamp Whisper belum tersedia.');return;}
+      const button=$('prepareReview'),jobId='gr_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
+      button.disabled=true;button.textContent='AI mengelompokkan...';reviewStatus('AI sedang membaca kesinambungan narasi dan mengelompokkan timestamp...');
+      let iframe=null,form=null,pollScript=null,timer=null,settled=false;
+      const cleanup=()=>{if(timer)clearTimeout(timer);if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);if(form&&form.parentNode)form.parentNode.removeChild(form);if(iframe&&iframe.parentNode)iframe.parentNode.removeChild(iframe);};
+      try{
+        iframe=document.createElement('iframe');iframe.name='whatifGrouping_'+jobId;iframe.style.display='none';document.body.appendChild(iframe);
+        form=document.createElement('form');form.method='POST';form.action=APPS_SCRIPT_URL;form.target=iframe.name;form.style.display='none';
+        const payload={type:'groupCues',jobId,cues:reviewState.subtitleCues.map(cue=>({start:cue.start,end:cue.end,text:cue.text}))};
+        const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify(payload);form.appendChild(input);document.body.appendChild(form);form.submit();
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        await new Promise((resolve,reject)=>{
+          const started=Date.now();
+          const poll=()=>{
+            if(settled)return;
+            const callback='__whatifGrouping_'+Date.now()+'_'+Math.floor(Math.random()*100000);
+            window[callback]=(result)=>{
+              try{delete window[callback];}catch(_){window[callback]=undefined;}
+              if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);pollScript=null;
+              if(result&&result.ok&&result.status==='completed'&&Array.isArray(result.groups)){settled=true;reviewState.groups=result.groups.map(group=>({cueIndices:group.cueIndices}));reviewState.approved=false;renderReview();resolve();return;}
+              if(result&&result.status==='failed'){settled=true;reject(new Error(result.error||'AI gagal mengelompokkan timestamp.'));return;}
+              if(Date.now()-started>15*60*1000){settled=true;reject(new Error('Pengelompokan melewati batas 15 menit.'));return;}
+              timer=setTimeout(poll,2500);
+            };
+            pollScript=document.createElement('script');pollScript.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({action:'groupingStatus',jobId,callback,_:String(Date.now())}).toString();
+            pollScript.onerror=()=>{if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);pollScript=null;timer=setTimeout(poll,3500);};
+            document.head.appendChild(pollScript);
+          };poll();
+        });
+        reviewStatus('Pengelompokan AI selesai. Periksa setiap kelompok; kamu bisa menggabungkan atau memecahnya.',true);
+      }catch(error){
+        reviewState.groups=reviewState.subtitleCues.map((cue,index)=>({cueIndices:[index]}));reviewState.approved=false;renderReview();
+        reviewStatus('AI grouping belum berhasil: '+(error.message||error)+'. Timestamp tetap tersedia; setiap bagian dibuat sebagai kelompok awal dan bisa kamu gabungkan manual.');
+      }finally{cleanup();button.disabled=false;button.textContent='Usulkan pengelompokan AI';}
     }
     function updateReviewPreview(){
       const audio=$('reviewAudio');if(!audio)return;const t=audio.currentTime||0;
@@ -1020,12 +1037,14 @@
       if(active){const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]),img=imgs.find(x=>Number(x.scene)===Number(active.imageScene));const url=img&&(img.public_url||img.background_url);if(url&&$('reviewPreviewImage').src!==url)$('reviewPreviewImage').src=url;$('reviewPreviewScene').textContent='Adegan '+active.scene+' · Gambar '+active.imageScene;}
     }
     $('reviewAudio').addEventListener('timeupdate',updateReviewPreview);
+    $('prepareReview').addEventListener('click',startGrouping);
+    $('saveReview').addEventListener('click',()=>{syncReviewSceneRows();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Pengelompokan tersimpan di browser ini.',true);});
     $('transcriptionFile').addEventListener('change',async event=>{
       const file=event.target.files&&event.target.files[0];if(!file)return;
       try{const data=JSON.parse(await file.text());const phrases=Array.isArray(data.subtitle_phrases)?data.subtitle_phrases:[];if(!phrases.length)throw new Error('File tidak memiliki subtitle_phrases. Pastikan memilih transcription.json, bukan subtitles.srt.');
         reviewState.subtitleCues=phrases.map(x=>({start:Number(x.start),end:Number(x.end),text:String(x.text||'')})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start&&x.text.trim());
         reviewState.duration=Number(data.duration)||0;reviewState.source='Whisper '+String(data.model||'');reviewState.approved=false;refreshAssemblerStatus();
-        prepareReviewScenes();renderReview();reviewStatus('Berhasil memuat '+reviewState.subtitleCues.length+' subtitle dari Whisper. Pilih gambar untuk setiap kalimat; waktunya sudah otomatis.',true);
+        prepareReviewScenes();renderReview();reviewStatus('Timestamp berhasil dimuat. AI mulai mengusulkan kelompok adegan...');startGrouping();
       }catch(error){reviewStatus('Gagal membaca JSON: '+(error.message||error));}
       event.target.value='';
     });
@@ -1053,7 +1072,7 @@
             reviewState.subtitleCues=phrases.map(x=>({start:Number(x.start),end:Number(x.end),text:String(x.text||'')})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start&&x.text.trim());
             reviewState.duration=Number(data.duration)||0;reviewState.source='Whisper '+String(data.model||'');reviewState.approved=false;
             try{prepareReviewScenes();renderReview();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();}catch(error){finish('Transkripsi selesai, tetapi editor gagal disiapkan: '+(error.message||error));return;}
-            finish('Berhasil! '+reviewState.subtitleCues.length+' subtitle dari Whisper sudah dimasukkan otomatis. Dengarkan VO dan koreksi hasilnya.',true);return;
+            finish('Whisper berhasil mengambil '+reviewState.subtitleCues.length+' timestamp. AI mulai mengelompokkan adegan...',true);startGrouping();return;
           }
           if(payload&&payload.status==='not_found'){
             if(Date.now()-startedAt<45000){
@@ -1093,9 +1112,9 @@
       startScript.onerror=()=>finish('Tidak dapat menghubungi Apps Script untuk memulai transkripsi. Periksa koneksi lalu coba lagi.');
       document.head.appendChild(startScript);
     });
-    $('prepareReview').addEventListener('click',()=>{try{prepareReviewScenes();reviewState.approved=false;refreshAssemblerStatus();reviewStatus('Pilihan gambar per kalimat siap. Timestamp mengikuti hasil Whisper secara otomatis.');}catch(error){reviewStatus(error.message||String(error));}});
-    $('saveReview').addEventListener('click',()=>{if(!reviewState.scenes.length){reviewStatus('Siapkan editor terlebih dahulu.');return;}safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Koreksi tersimpan di browser ini. Kamu masih bisa mengubahnya sebelum disetujui.',true);});
-    $('approveReview').addEventListener('click',()=>{if(!reviewState.scenes.length){reviewStatus('Transkripsikan voice-over terlebih dahulu.');return;}if(!reviewState.subtitleCues.length){reviewStatus('Timestamp Whisper belum tersedia.');return;}const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);const missing=reviewState.scenes.filter(scene=>!imgs.some(img=>Number(img.scene)===Number(scene.imageScene)&&!!(img.public_url||img.background_url)));if(missing.length){reviewStatus('Pilih gambar untuk setiap kalimat sebelum menyetujui.');return;}reviewState.subtitleCues.sort((a,b)=>a.start-b.start);syncReviewSceneRows();reviewState.scenes.sort((a,b)=>Number(a.start||0)-Number(b.start||0));reviewState.approved=true;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Review disetujui. Timestamp Whisper dan pilihan gambar siap digunakan untuk perakitan.',true);refreshAssemblerStatus();});
+    $('prepareReview').addEventListener('click',startGrouping);
+    $('saveReview').addEventListener('click',()=>{syncReviewSceneRows();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Pengelompokan tersimpan di browser ini.',true);});
+    $('approveReview').addEventListener('click',()=>{if(!reviewState.groups.length){reviewStatus('Kelompok timestamp belum tersedia.');return;}syncReviewSceneRows();const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);const missing=reviewState.scenes.filter(scene=>!imgs.some(img=>Number(img.scene)===Number(scene.scene)&&!!(img.public_url||img.background_url)));if(missing.length){reviewStatus('Gambar belum tersedia untuk adegan '+missing.map(x=>x.scene).join(', ')+'. Buat gambar dari storyboard terlebih dahulu.');return;}reviewState.approved=true;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Timeline disetujui. Timestamp dan gambar siap untuk perakitan.',true);refreshAssemblerStatus();});
     function refreshAssemblerStatus(){
       const stored=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]', []);
       const images=Array.isArray(stored)?stored:[];
