@@ -1229,8 +1229,8 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
   const audioBytes = Utilities.base64Decode(audioBase64);
   if (!audioBytes || !audioBytes.length) throw new Error("Data audio WAV dari Gemini kosong.");
 
-  // Satu file voice-over tetap; setiap generasi baru menimpa audio sebelumnya.
-  const objectKey = "whatif-audio/" + jobId + "/voiceover.wav";
+  // Satu file voice-over aktif; PUT ke object key yang sama menggantikan audio sebelumnya.
+  const objectKey = "whatif-audio/voiceover.wav";
   uploadBytesToR2_(audioBytes, objectKey, "audio/wav");
   const publicBase = getScriptProperty_("R2_PUBLIC_BASE_URL").replace(/\/+$/, "");
   const encodedKey = objectKey.split("/").map(function (part) {
