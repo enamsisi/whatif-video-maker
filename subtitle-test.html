@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 <script type="module">
 let pipeline, env;
 const $=id=>document.getElementById(id);
-let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='';
+let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='', currentStage='menyiapkan';
 const MODEL='onnx-community/whisper-tiny';
 // Pustaka Whisper dimuat hanya saat tombol transkripsi ditekan agar tombol ambil VO tetap aktif jika CDN pustaka bermasalah.
 function setStatus(message,type=''){const el=$('status');el.className='status '+type;el.textContent=message;}
@@ -79,33 +79,34 @@ $('transcribe').addEventListener('click',async()=>{
  $('transcript').value='';$('wordTable').replaceChildren();setProgress(2);
  try{
   if(!transcriber){
-   setStatus('Memuat pustaka Whisper dari CDN...');
+   currentStage='memuat pustaka Whisper';setStatus('Memuat pustaka Whisper dari CDN...');
    const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    pipeline=lib.pipeline;env=lib.env;
    env.allowLocalModels=false;env.useBrowserCache=true;
    if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
-   setStatus('Menyiapkan mesin Whisper dalam mode CPU hemat memori. GPU otomatis dinonaktifkan untuk menghindari proses kompilasi yang macet di sebagian HP...');
+   currentStage='menyiapkan mesin Whisper';setStatus('Menyiapkan mesin Whisper dalam mode CPU hemat memori. GPU otomatis dinonaktifkan untuk menghindari proses kompilasi yang macet di sebagian HP...');
    const progress_callback=p=>{
     if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper: '+(p.file||'komponen model')+' ('+Math.round(p.progress)+'%)');}
     else if(p.status==='progress_total'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper ('+Math.round(p.progress)+'%)');}
     else if(p.status==='done')setStatus('Unduhan model selesai. Menyiapkan mesin pengenal suara di HP...');
    };
-   transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
+   currentStage='mengunduh dan memuat model Whisper';transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
    $('meta').textContent+=' • Mesin: WASM CPU hemat memori';
   }
-  setProgress(100);setStatus('Membaca dan menyiapkan audio...');
+  currentStage='membaca file audio';setProgress(100);setStatus('Membaca dan menyiapkan audio...');
   const bytes=await audioBlob.arrayBuffer();
   let ctx;
   try{
-   ctx=new AudioContext();
+   currentStage='mendekode audio';ctx=new AudioContext();
    const decoded=await ctx.decodeAudioData(bytes.slice(0));
    const targetLength=Math.ceil(decoded.duration*16000);
-   const offline=new OfflineAudioContext(1,targetLength,16000);
+   currentStage='mengubah audio ke 16 kHz';const offline=new OfflineAudioContext(1,targetLength,16000);
    const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start(0);
    const resampled=await offline.startRendering();const samples=resampled.getChannelData(0);
    setStatus('Audio siap ('+decoded.duration.toFixed(1)+' detik). Whisper memproses bertahap agar lebih ringan untuk HP...');
    wordChunks=[];const textParts=[];const chunkSeconds=15;const samplesPerChunk=chunkSeconds*16000;
    for(let offset=0;offset<samples.length;offset+=samplesPerChunk){
+    currentStage='menjalankan Whisper pada detik '+(offset/16000).toFixed(1);
     const segment=samples.subarray(offset,Math.min(offset+samplesPerChunk,samples.length));
     const result=await transcriber(segment,{sampling_rate:16000,language:'indonesian',task:'transcribe',return_timestamps:'word'});
     if(result.text)textParts.push(result.text.trim());
@@ -122,7 +123,7 @@ $('transcribe').addEventListener('click',async()=>{
   if(!wordChunks.length)throw new Error('Teks mungkin terbaca, tetapi timestamp kata tidak tersedia. Model tidak mengeluarkan alignment kata.');
   renderWords(wordChunks);$('downloadSrt').disabled=false;$('downloadJson').disabled=false;setProgress(100);
   setStatus('Berhasil! '+wordChunks.length+' potongan kata memiliki timestamp. Periksa hasilnya terhadap audio.','ok');
- }catch(e){console.error(e);const detail=e&&e.message?e.message:String(e);setStatus('Transkripsi gagal pada tahap pemrosesan: '+detail+'. Jika muncul angka saja, kemungkinan mesin WASM/GPU browser tidak berhasil mengalokasikan memori.','error');}
+ }catch(e){console.error('Subtitle test failure',currentStage,e,e?.stack);const detail=e&&e.message?e.message:String(e);const kind=e?.name||typeof e;setStatus('Gagal saat '+currentStage+'. '+kind+': '+detail+(e?.stack?' • '+String(e.stack).slice(0,500):''),'error');}
  finally{button.disabled=false;$('load').disabled=false;}
 });
 $('downloadSrt').addEventListener('click',()=>download('whatif-subtitle-test.srt',makeSrt(wordChunks),'text/plain;charset=utf-8'));
