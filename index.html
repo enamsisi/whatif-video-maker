@@ -1349,7 +1349,7 @@
       }
       const clipMap=new Map(assemblyState.clips.map(x=>[x.scene,x]));
       if(!reviewState.approved){$('renderStatus').textContent='Selesaikan review subtitle dan timeline gambar, lalu tekan “Setujui untuk perakitan”.';$('reviewPanel').scrollIntoView({behavior:'smooth',block:'start'});return;}
-      const timeline=reviewState.scenes.map(scene=>{const selectedImage=images.find(x=>Number(x.scene)===Number(scene.imageScene));return {scene:scene.scene,kind:'image',source:selectedImage&&(selectedImage.public_url||selectedImage.background_url),start:Math.max(0,Number(scene.start)||0),duration:0,segmentVo:scene.segmentVo};});
+      const timeline=reviewState.scenes.map(scene=>{const selectedImage=images.find(x=>Number(x.scene)===Number(scene.imageScene));return {scene:scene.scene,kind:'image',source:selectedImage&&(selectedImage.public_url||selectedImage.background_url),start:Math.max(0,Number(scene.start)||0),end:Math.max(0,Number(scene.end)||0),duration:0,segmentVo:scene.segmentVo};});
       if(timeline.some(x=>!x.source)){$('renderStatus').textContent='Ada adegan yang belum memiliki gambar atau klip. Selesaikan pembuatan gambar dahulu.';return;}
       assemblyState.running=true;refreshAssemblerStatus();$('renderStatus').textContent='Mengambil voice-over dan gambar secara otomatis...';$('videoPlayer').style.display='none';$('videoDownload').style.display='none';
       const temporary=[];
@@ -1358,7 +1358,7 @@
         const audioElement=new Audio(audioBlobUrl);audioElement.preload='auto';await mediaReady(audioElement,'loadedmetadata');
         const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
         $('renderStatus').textContent='Menyesuaikan durasi adegan dan subtitle dengan panjang voice-over...';
-        timeline.sort((a,b)=>a.start-b.start);if(timeline.length){for(let i=0;i<timeline.length;i++){timeline[i].start=Math.min(audioDuration-.05,Math.max(0,timeline[i].start));if(i>0)timeline[i].start=Math.max(timeline[i-1].start,timeline[i].start);}timeline.forEach((item,index)=>{item.end=index<timeline.length-1?timeline[index+1].start:audioDuration;item.duration=Math.max(.05,item.end-item.start);});}
+        timeline.sort((a,b)=>a.start-b.start);if(timeline.length){for(let i=0;i<timeline.length;i++){timeline[i].start=Math.min(audioDuration-.05,Math.max(0,timeline[i].start));timeline[i].end=Math.min(audioDuration,Math.max(timeline[i].start+.05,timeline[i].end||timeline[i].start+.25));if(i>0)timeline[i].start=Math.max(timeline[i-1].start,timeline[i].start);timeline[i].end=Math.max(timeline[i].start+.05,timeline[i].end);}timeline.forEach(item=>{item.duration=Math.max(.05,item.end-item.start);});}
         assemblyState.subtitleCues=reviewState.subtitleCues.map(x=>({start:Math.max(0,Number(x.start)||0),end:Math.min(audioDuration,Math.max(Number(x.start)+.05,Number(x.end)||Number(x.start)+.25)),text:String(x.text||'').trim()})).filter(x=>x.text&&x.end>x.start);
         const canvas=$('assemblyCanvas'),stream=canvas.captureStream(12),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
         if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
