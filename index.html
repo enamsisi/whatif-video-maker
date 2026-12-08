@@ -483,169 +483,43 @@
       saveDraft();
       $('narrativeStatus').textContent = 'Edit narasi tersimpan di browser ini.';
     });
-    async function startStoryboard(){
-      const script = $('script').value.trim();
-      if(!script){
-        setStoryboardStatus('Narasi masih kosong.');
-        $('script').focus();
-        return;
-      }
-      if(!scriptApproved){
-        setStoryboardStatus('Setujui narasi terlebih dahulu sebelum membuat storyboard.');
-        $('scriptApprovalStatus').textContent = 'Narasi belum disetujui. Setujui narasi terlebih dahulu.';
-        $('approveScript').focus();
-        return;
-      }
-
-      const approveButton = $('approveScript');
-      const statusElement = $('scriptApprovalStatus');
-      const updateProgress = (message) => {
-        statusElement.textContent = message;
-        setStoryboardStatus(message);
-      };
-      const startedAt = Date.now();
-      const backendUrl = 'https://script.google.com/macros/s/AKfycbwEzYUpr-0TxL3lfbUIg6vIm6Pvztxh9IiU0dTCVlvruYwo5AyaRI3RkeFk6ueayP1_/exec';
+    async function startStoryboard(groups) {
+      const approvedGroups = Array.isArray(groups) && groups.length ? groups : reviewState.groups;
+      if (!approvedGroups.length) { reviewStatus('Belum ada kelompok timestamp. Jalankan pengelompokan terlebih dahulu.'); return; }
+      const button = $('generateStoryboardFromGroups');
       const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
-      let pollTimer = null;
-      let overallTimeoutId = null;
-      let pollScript = null;
-      let settled = false;
-      let iframe = null;
-      let form = null;
-
-      const cleanup = () => {
-        if(pollTimer) clearTimeout(pollTimer);
-        if(overallTimeoutId) clearTimeout(overallTimeoutId);
-        if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
-        const callbackName = window.__whatifStoryboardPollCallback;
-        if(callbackName){
-          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-          window.__whatifStoryboardPollCallback = null;
-        }
-        if(form && form.parentNode) form.parentNode.removeChild(form);
-        if(iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      };
-
-      approveButton.disabled = true;
-      approveButton.textContent = 'Membuat storyboard...';
-      statusElement.classList.add('busy');
-      updateProgress('Tahap 1/5 — Persetujuan diterima. Menyiapkan pengiriman narasi...');
-
+      let iframe=null,form=null,pollScript=null,timer=null,settled=false;
+      const cleanup=()=>{if(timer)clearTimeout(timer);if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);if(form&&form.parentNode)form.parentNode.removeChild(form);if(iframe&&iframe.parentNode)iframe.parentNode.removeChild(iframe);};
+      button.disabled=true;button.textContent='Membuat storyboard...';setStoryboardStatus('Mengirim kelompok timestamp ke AI untuk dibuatkan storyboard...');
       try {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        updateProgress('Tahap 2/5 — Mengirim narasi melalui POST ke Google Apps Script...');
-
-        iframe = document.createElement('iframe');
-        iframe.name = 'whatifStoryboardFrame_' + jobId;
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
-
-        form = document.createElement('form');
-        form.method = 'POST';
-        form.action = backendUrl;
-        form.target = iframe.name;
-        form.style.display = 'none';
-
-        const payload = {
-          type: 'storyboard',
-          jobId,
-          script,
-          duration: Number($('duration').value) || 60,
-          format: $('format').value || '9:16',
-          resolution: $('resolution').value || '1080x1920'
-        };
-        const payloadInput = document.createElement('input');
-        payloadInput.type = 'hidden';
-        payloadInput.name = 'payload';
-        payloadInput.value = JSON.stringify(payload);
-        form.appendChild(payloadInput);
-        document.body.appendChild(form);
-        form.submit();
-
-        updateProgress('Tahap 3/5 — Permintaan dikirim. Menunggu Apps Script dan Gemini memproses storyboard...');
-
-        const result = await new Promise((resolve, reject) => {
-          const startedWaiting = Date.now();
-          const poll = () => {
-            if(settled) return;
-            const callbackName = '__whatifStoryboardPoll_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-            window.__whatifStoryboardPollCallback = callbackName;
-            window[callbackName] = (payload) => {
-              if(settled) return;
-              try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-              window.__whatifStoryboardPollCallback = null;
-              if(!payload || payload.ok !== true){
-                settled = true;
-                reject(new Error(payload && payload.error ? payload.error : 'Apps Script tidak menemukan pekerjaan storyboard.'));
-                return;
-              }
-              if(payload.status === 'completed' && payload.storyboard){
-                settled = true;
-                resolve(payload.storyboard);
-                return;
-              }
-              if(payload.status === 'failed'){
-                settled = true;
-                reject(new Error(payload.error || 'Gemini gagal membuat storyboard tanpa pesan kesalahan.'));
-                return;
-              }
-              const elapsed = Math.round((Date.now() - startedAt) / 1000);
-              updateProgress('Tahap 4/5 — Storyboard sedang diproses di Apps Script/Gemini (' + elapsed + ' detik)...');
-              pollTimer = setTimeout(poll, 3000);
+        iframe=document.createElement('iframe');iframe.name='whatifGroupedStoryboard_'+jobId;iframe.style.display='none';document.body.appendChild(iframe);
+        form=document.createElement('form');form.method='POST';form.action=APPS_SCRIPT_URL;form.target=iframe.name;form.style.display='none';
+        const payload={type:'storyboard',jobId,groups:approvedGroups.map((group,index)=>({scene:index+1,start:Number(group.start),end:Number(group.end),text:String(group.text||'')})),duration:Number($('duration').value)||60,format:$('format').value||'9:16',resolution:$('resolution').value||'1080x1920'};
+        const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify(payload);form.appendChild(input);document.body.appendChild(form);form.submit();
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        await new Promise((resolve,reject)=>{
+          const started=Date.now();
+          const poll=()=>{
+            if(settled)return;
+            const callback='__whatifGroupedStoryboard_'+Date.now()+'_'+Math.floor(Math.random()*100000);
+            window[callback]=(result)=>{
+              try{delete window[callback];}catch(_){window[callback]=undefined;}
+              if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);pollScript=null;
+              if(result&&result.ok&&result.status==='completed'&&result.storyboard){settled=true;$('storyboard').value=result.storyboard;storyboardApproved=false;saveDraft();setStoryboardStatus('Storyboard selesai. Periksa dan edit arahan visual sebelum menyetujui pembuatan gambar.');$('storyboard').scrollIntoView({behavior:'smooth',block:'start'});resolve();return;}
+              if(result&&result.status==='failed'){settled=true;reject(new Error(result.error||'AI gagal membuat storyboard.'));return;}
+              if(Date.now()-started>20*60*1000){settled=true;reject(new Error('Pembuatan storyboard melewati batas 20 menit.'));return;}
+              setStoryboardStatus('AI sedang menyusun arahan visual untuk '+approvedGroups.length+' kelompok adegan...');
+              timer=setTimeout(poll,2500);
             };
-
-            pollScript = document.createElement('script');
-            pollScript.src = backendUrl + '?' + new URLSearchParams({
-              action: 'storyboardStatus',
-              jobId,
-              callback: callbackName
-            }).toString();
-            pollScript.onerror = () => {
-              if(settled) return;
-              if(Date.now() - startedWaiting > 30000){
-                settled = true;
-                reject(new Error('Gagal membaca status pekerjaan dari Google Apps Script selama 30 detik. Periksa URL deployment dan akses web app.'));
-                return;
-              }
-              pollTimer = setTimeout(poll, 3000);
-            };
-            pollScript.onload = () => {
-              if(pollScript && pollScript.parentNode) pollScript.parentNode.removeChild(pollScript);
-              pollScript = null;
-            };
+            pollScript=document.createElement('script');pollScript.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({action:'storyboardStatus',jobId,callback,_:String(Date.now())}).toString();
+            pollScript.onerror=()=>{if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);pollScript=null;timer=setTimeout(poll,3500);};
             document.head.appendChild(pollScript);
-          };
-
-          pollTimer = setTimeout(poll, 1000);
-          overallTimeoutId = setTimeout(() => {
-            if(settled) return;
-            settled = true;
-            reject(new Error('Batas waktu 300 detik tercapai. Apps Script belum mengembalikan hasil. Periksa riwayat eksekusi sebelum mencoba lagi.'));
-          }, 300000);
+          };poll();
         });
-
-        updateProgress('Tahap 5/5 — Storyboard diterima. Menyimpan hasil ke browser...');
-        $('storyboard').value = String(result).trim();
-        storyboardApproved = false;
-        safeStorage.removeItem('whatif_active_storyboard_job');
-        saveDraft();
-        const elapsed = Math.round((Date.now() - startedAt) / 1000);
-        const successMessage = 'Selesai — storyboard berhasil dibuat dan disimpan (' + elapsed + ' detik). Periksa dan edit setiap adegan sebelum menyetujuinya.';
-        statusElement.textContent = successMessage;
-        setStoryboardStatus(successMessage);
-        $('storyboard').focus();
-      } catch(error) {
-        const elapsed = Math.round((Date.now() - startedAt) / 1000);
-        const errorMessage = 'GAGAL setelah ' + elapsed + ' detik — ' + (error && error.message ? error.message : String(error));
-        statusElement.textContent = errorMessage;
-        setStoryboardStatus(errorMessage);
-      } finally {
-        cleanup();
-        statusElement.classList.remove('busy');
-        approveButton.disabled = false;
-        approveButton.textContent = 'Setujui narasi';
-      }
+      } catch(error) { setStoryboardStatus('GAGAL — '+(error.message||error)); }
+      finally { cleanup();button.disabled=false;button.textContent='Buat storyboard dari kelompok'; }
     }
+    $('generateStoryboardFromGroups').addEventListener('click',()=>startStoryboard(reviewState.groups));
     $('storyboard').addEventListener('input', () => {
       storyboardApproved = false;
     });
@@ -743,7 +617,7 @@
 
         const payload = isResume
           ? { type: 'imageResume', jobId }
-          : { type: 'imageStart', jobId, storyboard, format: $('format').value || '9:16' };
+          : { type: 'imageStart', jobId, storyboard, format: $('format').value || '9:16', ...(isSingleScene ? { sceneNumber: Number(singleSceneNumber) } : {}) };
         const payloadInput = document.createElement('input');
         payloadInput.type = 'hidden';
         payloadInput.name = 'payload';
@@ -888,31 +762,16 @@
     });
     $('approveScript').addEventListener('click', () => {
       if(!$('script').value.trim()){
-        $('storyboardStatus').classList.remove('busy');
-        setStoryboardStatus( 'Narasi masih kosong. Tunggu narasi AI terhubung atau masukkan naskah terlebih dahulu.');
-        $('script').focus();
-        return;
+        $('scriptApprovalStatus').textContent='Narasi masih kosong. Masukkan narasi terlebih dahulu.';
+        $('script').focus();return;
       }
-      // Every narration approval requests a fresh storyboard, regardless of old storyboard content.
-      if (safeStorage.getItem('whatif_active_storyboard_job')) {
-        scriptApproved = true;
-        safeStorage.setItem('whatif_script_approved', 'true');
-        $('generateVoiceOver').disabled = false;
-        $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-        $('scriptApprovalStatus').textContent = 'Narasi disetujui. Storyboard mulai diproses.';
-        setStoryboardStatus( 'Storyboard sebelumnya masih diproses. Tunggu proses itu selesai sebelum meminta storyboard baru.');
-        return;
-      }
-      scriptApproved = true;
-      safeStorage.setItem('whatif_script_approved', 'true');
-      storyboardApproved = false;
-      $('generateVoiceOver').disabled = false;
-      $('voiceStatus').textContent = 'Narasi disetujui. Kamu bisa membuat voice-over kapan saja.';
-      $('scriptApprovalStatus').textContent = 'Narasi disetujui. Storyboard mulai diproses.';
-      $('storyboard').value = '';
-      saveDraft();
-      setStoryboardStatus( 'Narasi disetujui. Storyboard baru mulai dibuat otomatis.');
-      startStoryboard();
+      scriptApproved=true;storyboardApproved=false;
+      safeStorage.setItem('whatif_script_approved','true');
+      $('generateVoiceOver').disabled=false;
+      $('storyboard').value='';saveDraft();
+      $('scriptApprovalStatus').textContent='Narasi disetujui. Langkah berikutnya: buat voice-over, lalu ambil timestamp.';
+      $('voiceStatus').textContent='Narasi disetujui. Kamu bisa membuat voice-over.';
+      setStoryboardStatus('Storyboard menunggu timestamp dan pengelompokan adegan.');
     });
 
     $('generateVoiceOver').addEventListener('click', async () => {
