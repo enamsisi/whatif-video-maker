@@ -316,13 +316,8 @@
               recoveredLocalDraft = true;
             }
           });
-          // Remove stale local-only keys, except protected non-empty drafts merged above.
-          Object.keys(localData).forEach(key => {
-            if (!Object.prototype.hasOwnProperty.call(serverData, key)) {
-              localStorage.removeItem(key);
-              changed = true;
-            }
-          });
+          // A missing server key is not proof that local data is stale.
+          // Preserve local-only values; explicit empty values from the server still replace them.
           Object.keys(serverData).forEach(key => {
             if (localData[key] !== serverData[key]) changed = true;
             localStorage.setItem(key, String(serverData[key]));
@@ -1641,7 +1636,7 @@
 
       // Subtle activity indicator for every live progress line.
       const progressStatusIds = ['narrativeStatus','scriptApprovalStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
-      const progressPattern = /sedang|membuatmenghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
+      const progressPattern = /sedang|membuat|menghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
       const failurePattern = /gagal|belum berhasil|tidak berhasil|error|tetap tersedia untuk diunduh/i;
       progressStatusIds.forEach((id) => {
         const element = document.getElementById(id);
