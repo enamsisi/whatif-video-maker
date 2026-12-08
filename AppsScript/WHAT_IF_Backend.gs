@@ -129,7 +129,7 @@ function doGet(e) {
       const format = String(params.format || "9:16");
       const resolution = String(params.resolution || "1080x1920");
 
-      if (!script) throw new Error("Narasi masih kosong.");
+      if (!script && (!groups || !groups.length)) throw new Error("Narasi atau kelompok timestamp masih kosong.");
       if (!Number.isFinite(duration) || duration < 15 || duration > 600) {
         throw new Error("Durasi harus 15 sampai 600 detik.");
       }
