@@ -199,7 +199,7 @@
       setItem(key, value) { try { window.localStorage.setItem(key, String(value)); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } },
       removeItem(key) { try { window.localStorage.removeItem(key); return true; } catch (error) { console.warn('Local storage unavailable:', error); return false; } }
     };
-    // One active project: browser storage is the fast cache; Google Sheets is the recovery copy.
+    // One active project: restore server data before treating browser cache as current.
     let projectSyncReady = false;
     let projectSaveTimer = null;
     let projectSaveInFlight = false;
@@ -218,77 +218,105 @@
       }
       return data;
     }
+    function hasMeaningfulLocalProjectData(data) {
+      return ['whatif_idea','whatif_script','whatif_last_voice_url','whatif_review_state','whatif_last_images','whatif_storyboard']
+        .some(key => data[key] && data[key] !== '[]');
+    }
+    function requestProjectLoad(callback) {
+      const callbackName = '__whatifProjectLoad_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+      const script = document.createElement('script');
+      const cleanup = () => { try { delete window[callbackName]; } catch (_) {} script.remove(); };
+      const timeout = setTimeout(() => { cleanup(); callback({ok:false,error:'Waktu pemulihan habis.'}); }, 15000);
+      window[callbackName] = result => { clearTimeout(timeout); cleanup(); callback(result || {ok:false}); };
+      script.onerror = () => { clearTimeout(timeout); cleanup(); callback({ok:false,error:'Tidak dapat menghubungi server progres.'}); };
+      script.src = APPS_SCRIPT_URL + '?action=projectLoad&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+      document.head.appendChild(script);
+    }
     function scheduleProjectSave() {
       if (!projectSyncReady) return;
       clearTimeout(projectSaveTimer);
       setProjectSaveStatus('Menyimpan progres...', false);
-      projectSaveTimer = setTimeout(saveProjectToServer, 1400);
+      projectSaveTimer = setTimeout(saveProjectToServer, 900);
     }
-    async function saveProjectToServer() {
+    function saveProjectToServer() {
       if (!projectSyncReady) return;
       if (projectSaveInFlight) { projectSavePending = true; return; }
       projectSaveInFlight = true;
       projectSavePending = false;
-      try {
-        const data = collectProjectData();
-        const response = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'text/plain;charset=utf-8'},
-          body: JSON.stringify({type:'saveProject', data:data})
-        });
-        const result = JSON.parse(await response.text());
-        if (!response.ok || !result.ok) throw new Error(result.error || 'Server tidak mengonfirmasi penyimpanan.');
-        setProjectSaveStatus('Progres tersimpan otomatis · ' + new Date(result.savedAt).toLocaleTimeString('id-ID'), false);
-      } catch (error) {
-        console.warn('WHAT IF project save failed:', error);
-        setProjectSaveStatus('Gagal menyimpan ke server. Data lokal masih tersedia; ubah data lagi untuk mencoba ulang.', true);
-      } finally {
+      const data = collectProjectData();
+      const iframe = document.createElement('iframe');
+      const form = document.createElement('form');
+      const requestId = 'save_' + Date.now();
+      iframe.name = 'whatifSaveFrame_' + requestId;
+      iframe.style.display = 'none';
+      form.method = 'POST';
+      form.action = APPS_SCRIPT_URL;
+      form.target = iframe.name;
+      form.style.display = 'none';
+      const payload = document.createElement('input');
+      payload.type = 'hidden';
+      payload.name = 'payload';
+      payload.value = JSON.stringify({type:'saveProject',data:data});
+      form.appendChild(payload);
+      let requestStarted = false;
+      let timeoutId = null;
+      const finish = (message, failed) => {
+        if (timeoutId) clearTimeout(timeoutId);
+        iframe.remove();
+        form.remove();
         projectSaveInFlight = false;
+        setProjectSaveStatus(message, failed);
         if (projectSavePending) scheduleProjectSave();
-      }
-    }
-    function requestProjectLoad(callback) {
-      const callbackName = '__whatifProjectLoad_' + Date.now();
-      const script = document.createElement('script');
-      const cleanup = () => { try { delete window[callbackName]; } catch (_) {} script.remove(); };
-      const timeout = setTimeout(() => { cleanup(); callback({ok:false,error:'Waktu pemulihan habis.'}); }, 12000);
-      window[callbackName] = result => { clearTimeout(timeout); cleanup(); callback(result || {ok:false}); };
-      script.onerror = () => { clearTimeout(timeout); cleanup(); callback({ok:false,error:'Tidak dapat menghubungi server progres.'}); };
-      script.src = APPS_SCRIPT_URL + '?action=projectLoad&callback=' + encodeURIComponent(callbackName);
-      document.head.appendChild(script);
-    }
-    function hasLocalProjectData() {
-      return ['whatif_idea','whatif_script','whatif_last_voice_url','whatif_review_state','whatif_last_images','whatif_storyboard']
-        .some(key => { const value = localStorage.getItem(key); return value && value !== '[]'; });
+      };
+      iframe.onload = () => {
+        if (!requestStarted) {
+          requestStarted = true;
+          form.submit();
+          setProjectSaveStatus('Mengirim progres ke server...', false);
+          return;
+        }
+        requestProjectLoad(result => {
+          const keys = Object.keys(data);
+          const verified = result && result.ok &&
+            keys.every(key => result.data && result.data[key] === data[key]);
+          finish(verified
+            ? 'Progres tersimpan dan terverifikasi di server · ' + new Date().toLocaleTimeString('id-ID')
+            : 'Server belum mengonfirmasi semua data tersimpan. Coba lagi.', !verified);
+        });
+      };
+      document.body.append(iframe, form);
+      timeoutId = setTimeout(() => finish('Penyimpanan server belum terkonfirmasi. Periksa koneksi lalu coba lagi.', true), 30000);
     }
     function restoreProjectFromServerIfNeeded() {
-      if (hasLocalProjectData()) {
-        projectSyncReady = true;
-        scheduleProjectSave();
-        return;
-      }
-      if (sessionStorage.getItem('whatif_restore_attempted') === 'true') {
-        projectSyncReady = true;
-        return;
-      }
-      sessionStorage.setItem('whatif_restore_attempted', 'true');
       setProjectSaveStatus('Memeriksa progres tersimpan di server...', false);
       requestProjectLoad(result => {
-        if (result && result.ok && result.exists && result.data && Object.keys(result.data).length) {
-          try {
-            Object.keys(result.data).forEach(key => localStorage.setItem(key, String(result.data[key])));
-            setProjectSaveStatus('Progres ditemukan. Memulihkan tampilan...', false);
+        if (!result || !result.ok) {
+          projectSyncReady = true;
+          setProjectSaveStatus('Tidak dapat memeriksa server. Progres lokal tetap digunakan.', true);
+          return;
+        }
+        const serverData = result.exists && result.data ? result.data : {};
+        const localData = collectProjectData();
+        if (Object.keys(serverData).length) {
+          let changed = false;
+          Object.keys(serverData).forEach(key => {
+            if (localData[key] !== serverData[key]) changed = true;
+            localStorage.setItem(key, String(serverData[key]));
+          });
+          if (changed && sessionStorage.getItem('whatif_server_restore_reload') !== '1') {
+            sessionStorage.setItem('whatif_server_restore_reload', '1');
             location.reload();
             return;
-          } catch (error) {
-            setProjectSaveStatus('Progres server ditemukan, tetapi browser gagal memulihkannya: ' + (error.message || error), true);
           }
-        } else if (result && result.ok) {
-          setProjectSaveStatus('Siap. Progres akan disimpan otomatis.', false);
-        } else {
-          setProjectSaveStatus('Belum dapat memeriksa progres server. Data lokal tetap tersedia.', true);
+          sessionStorage.removeItem('whatif_server_restore_reload');
+          projectSyncReady = true;
+          setProjectSaveStatus('Progres terakhir berhasil dipulihkan dari server.', false);
+          return;
         }
+        sessionStorage.removeItem('whatif_server_restore_reload');
         projectSyncReady = true;
+        if (hasMeaningfulLocalProjectData(localData)) scheduleProjectSave();
+        else setProjectSaveStatus('Siap. Belum ada progres tersimpan.', false);
       });
     }
     const originalStorageSetItem = Storage.prototype.setItem;
@@ -298,15 +326,8 @@
     };
     window.addEventListener('load', restoreProjectFromServerIfNeeded, {once:true});
     window.addEventListener('pagehide', () => {
-      if (projectSyncReady) {
-        try {
-          const data = collectProjectData();
-          const body = JSON.stringify({type:'saveProject',data:data});
-          if (navigator.sendBeacon) navigator.sendBeacon(APPS_SCRIPT_URL, new Blob([body], {type:'text/plain;charset=utf-8'}));
-        } catch (_) {}
-      }
+      if (projectSyncReady) scheduleProjectSave();
     });
-
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
@@ -473,16 +494,25 @@
       const player = $('voicePlayer');
       const playerWrap = $('voicePlayerWrap');
       player.controls = true;
+      player.preload = 'auto';
       player.src = savedVoiceUrl;
-      player.style.cssText = 'display:block!important;width:100%;height:54px;min-height:54px';
-      if(playerWrap) playerWrap.style.display = 'block';
+      player.style.cssText = 'display:block!important;visibility:visible;opacity:1;width:100%;height:54px;min-height:54px';
+      if(playerWrap) {
+        playerWrap.hidden = false;
+        playerWrap.style.display = 'block';
+        playerWrap.style.visibility = 'visible';
+      }
       player.load();
       const download = $('voiceDownload');
       download.href = savedVoiceUrl;
       download.style.display = 'inline-block';
-      $('voiceStatus').textContent = 'Voice-over terakhir dimuat dari penyimpanan browser. Tekan putar untuk mendengarkan.';
+      $('voiceStatus').textContent = 'Memuat audio voice-over...';
+      player.addEventListener('canplay', () => {
+        $('voiceStatus').textContent = 'Audio voice-over siap diputar.';
+      }, {once:true});
       player.addEventListener('error', () => {
-        $('voiceStatus').textContent = 'Data voice-over masih tersimpan, tetapi file audio tidak dapat dimuat dari alamat penyimpanannya.';
+        const code = player.error ? player.error.code : 'tidak diketahui';
+        $('voiceStatus').textContent = 'Audio belum dapat diputar (kode media ' + code + '). Coba buka/unduh file audio.';
       }, {once:true});
       return true;
     }
@@ -990,7 +1020,7 @@
               restoreSavedVoiceOver();
               const elapsed = Math.round((Date.now() - startedAt) / 1000);
               $('voiceStatus').classList.remove('busy');
-              $('voiceStatus').textContent = 'Selesai — voice-over berhasil dibuat oleh Gemini, disimpan di R2 (' + elapsed + ' detik). Tekan putar untuk mendengarkan.';
+              $('voiceStatus').textContent = 'Voice-over selesai dibuat (' + elapsed + ' detik). Memeriksa kesiapan audio...';
               refreshAssemblerStatus();
               cleanup();
               button.disabled = false;
