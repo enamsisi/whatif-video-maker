@@ -228,7 +228,7 @@ function doPost(e) {
       if (!/^sb_[0-9]+_[0-9]+$/.test(jobId)) {
         throw new Error("ID pekerjaan storyboard tidak valid.");
       }
-      if (!script) throw new Error("Narasi masih kosong.");
+      if (!script && (!groups || !groups.length)) throw new Error("Narasi atau kelompok timestamp masih kosong.");
       if (!Number.isFinite(duration) || duration < 15 || duration > 600) {
         throw new Error("Durasi harus 15 sampai 600 detik.");
       }
