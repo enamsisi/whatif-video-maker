@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17191d">
+<title>WHAT IF? — Uji Audio R2</title>
+<style>
+:root{color-scheme:dark;--bg:#17191d;--panel:#22252b;--muted:#aaa49b;--accent:#c18b65;--line:#3a3e45}
+*{box-sizing:border-box}body{margin:0;padding:22px 16px;background:var(--bg);color:#eee9e1;font:16px/1.55 system-ui,sans-serif}
+main{max-width:650px;margin:auto}.eyebrow{color:var(--accent);font-size:.75rem;font-weight:800;letter-spacing:.14em}
+h1{font-size:2rem;margin:8px 0}.muted{color:var(--muted);font-size:.92rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+button,a{display:inline-block;border:0;border-radius:9px;padding:12px 16px;background:#a97652;color:#fff;text-decoration:none;font-weight:700;font-size:.92rem}
+button:disabled{opacity:.5}audio{width:100%;margin-top:16px}
+.status{margin-top:14px;color:#d7c8b9;overflow-wrap:anywhere}.status.error{color:#ffad9d}.status.ok{color:#a9d5ad}
+.meta{font-size:.85rem;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">WHAT IF? / EKSPERIMEN</div>
+<h1>Uji pengambilan VO dari R2</h1>
+<p class="muted">Halaman ini mengambil alamat voice-over terakhir yang disimpan WHAT IF di browser, lalu mengunduh audio langsung dari R2. Belum menjalankan transkripsi.</p>
+<section class="panel">
+<button id="load" type="button">Ambil VO terakhir dari R2</button>
+<div id="status" class="status" role="status">Tekan tombol untuk mengambil voice-over terakhir.</div>
+<div id="meta" class="meta"></div>
+<audio id="player" controls preload="none" hidden></audio>
+</section>
+<p class="muted"><a href="./">Kembali ke WHAT IF?</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('load').addEventListener('click',async()=>{
+ const button=$('load'),status=$('status'),meta=$('meta'),player=$('player');
+ button.disabled=true;status.className='status';status.textContent='Mencari alamat VO terakhir di penyimpanan browser...';meta.textContent='';player.hidden=true;player.removeAttribute('src');
+ try{
+  let url='';
+  try{url=localStorage.getItem('whatif_last_voice_url')||'';}catch(e){throw new Error('Penyimpanan browser tidak dapat diakses. Buka halaman ini dari browser yang sama dengan WHAT IF.');}
+  if(!url)throw new Error('Alamat VO terakhir tidak ditemukan. Buka WHAT IF, buat voice-over, lalu kembali ke halaman uji ini.');
+  if(!/^https:\/\//i.test(url))throw new Error('Alamat VO tersimpan bukan URL HTTPS yang valid.');
+  status.textContent='Mengambil file audio dari Cloudflare R2...';
+  const response=await fetch(url,{mode:'cors',cache:'no-store'});
+  if(!response.ok)throw new Error('R2 mengembalikan HTTP '+response.status+'.');
+  const blob=await response.blob();
+  if(!blob.size)throw new Error('File audio dari R2 kosong.');
+  const objectUrl=URL.createObjectURL(blob);
+  player.src=objectUrl;player.hidden=false;player.load();
+  status.className='status ok';status.textContent='Berhasil! Voice-over berhasil diambil dari R2 dan siap diputar.';
+  meta.textContent='Ukuran file: '+(blob.size/1024/1024).toFixed(2)+' MB • Tipe: '+(blob.type||'tidak diketahui');
+ }catch(error){
+  status.className='status error';
+  const message=error&&error.message?error.message:String(error);
+  status.textContent=message.includes('Failed to fetch')||message.includes('NetworkError')
+   ?'Gagal mengambil audio. Kemungkinan CORS R2 belum mengizinkan domain GitHub Pages, atau koneksi terputus. Detail: '+message
+   :'Gagal: '+message;
+ }finally{button.disabled=false;}
+});
+</script>
+</body>
+</html>
