@@ -254,9 +254,13 @@
         }
       };
       timeoutId = setTimeout(() => finish({ok:false,error:'Server tidak merespons dalam 15 detik.'}), 15000);
-      window[callbackName] = result => finish(result);
+      window[callbackName] = result => {
+        setProjectSaveStatus('Server merespons. Memeriksa data progres...', false);
+        finish(result);
+      };
       script.onerror = () => finish({ok:false,error:'Permintaan ke Apps Script gagal dimuat.'});
       script.src = APPS_SCRIPT_URL + '?action=projectLoad&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+      setProjectSaveStatus('Menghubungi server untuk mengambil progres...', false);
       try { document.head.appendChild(script); }
       catch (error) { finish({ok:false,error:'Tidak dapat memulai permintaan: ' + (error.message || error)}); }
     }
@@ -324,6 +328,7 @@
           if (hasMeaningfulLocalProjectData(collectProjectData())) scheduleProjectSave();
           return;
         }
+        setProjectSaveStatus('Server merespons. Menerapkan data progres ke halaman...', false);
         const serverData = result.exists && result.data ? {...result.data} : {};
         const localData = collectProjectData();
         let recoveredLocalData = false;
