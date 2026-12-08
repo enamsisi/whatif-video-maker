@@ -196,6 +196,37 @@
     <footer>WHAT IF? Video Maker • Progres aktif tersimpan otomatis di browser dan server.</footer>
   </main>
   <script>
+    // Pemantau awal berjalan sebelum aplikasi utama, agar error startup terlihat di halaman.
+    (() => {
+      const status = document.getElementById('projectSaveStatus');
+      window.__whatifProjectRestoreStarted = false;
+      window.__whatifProjectRestoreFinished = false;
+      const showStartupFailure = (message) => {
+        if (window.__whatifProjectRestoreFinished || !status) return;
+        status.textContent = 'GAGAL MEMULAI / MENJALANKAN PEMULIHAN PROGRES: ' + message;
+        status.style.color = '#e4a09a';
+      };
+      window.addEventListener('error', (event) => {
+        if (!window.__whatifProjectRestoreFinished) {
+          const detail = event.message || 'Kesalahan JavaScript tidak diketahui';
+          const location = event.filename ? ' (' + event.filename.split('/').pop() + ':' + (event.lineno || '?') + ')' : '';
+          showStartupFailure(detail + location);
+        }
+      });
+      window.addEventListener('unhandledrejection', (event) => {
+        if (!window.__whatifProjectRestoreFinished) {
+          const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || 'Kesalahan proses tidak diketahui');
+          showStartupFailure(reason);
+        }
+      });
+      setTimeout(() => {
+        if (!window.__whatifProjectRestoreStarted && !window.__whatifProjectRestoreFinished) {
+          showStartupFailure('Pemicu pemeriksaan otomatis tidak pernah dijalankan. Muat ulang halaman; jika berulang, laporkan pesan ini.');
+        }
+      }, 10000);
+    })();
+  </script>
+  <script>
     const $ = (id) => document.getElementById(id);
     (() => { const main=document.querySelector("main"), review=$("reviewPanel"), storyboard=$("storyboard").closest(".panel"), images=$("sceneGallery").closest(".panel"); main.insertBefore(review,storyboard); main.insertBefore(storyboard,images); })();
     // Browser storage is optional: never let it prevent the app or its buttons from starting.
@@ -246,11 +277,15 @@
         script.onload = null;
         script.onerror = null;
         script.remove();
-        try { callback(result || {ok:false,error:'Server mengirim respons kosong.'}); }
+        try {
+          callback(result || {ok:false,error:'Server mengirim respons kosong.'});
+          window.__whatifProjectRestoreFinished = true;
+        }
         catch (error) {
           console.error('Pemulihan progres gagal:', error);
-          setProjectSaveStatus('Respons server diterima, tetapi gagal diterapkan: ' + (error.message || error), true);
+          setProjectSaveStatus('GAGAL menerapkan progres: ' + (error.message || error), true);
           projectSyncReady = true;
+          window.__whatifProjectRestoreFinished = true;
         }
       };
       timeoutId = setTimeout(() => finish({ok:false,error:'Server tidak merespons dalam 15 detik.'}), 15000);
@@ -387,6 +422,7 @@
     function startProjectRestoreOnce() {
       if (projectRestoreStarted) return;
       projectRestoreStarted = true;
+      window.__whatifProjectRestoreStarted = true;
       restoreProjectFromServerIfNeeded();
     }
     if (document.readyState === 'loading') {
