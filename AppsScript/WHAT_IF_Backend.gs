@@ -1175,11 +1175,10 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
       // Hindari status antrean palsu yang menggantung bila dispatch sebelumnya tidak pernah membuat run.
       const checkResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/runs?event=workflow_dispatch&per_page=30");
       const checkRuns = JSON.parse(checkResponse.getContentText()).workflow_runs || [];
-      const activeRun = checkRuns.find(item =>
-        String(item.display_title || "") === "Transcribe VO " + jobId &&
-        item.status !== "completed"
+      const existingRun = checkRuns.find(item =>
+        String(item.display_title || "") === "Transcribe VO " + jobId
       );
-      if (activeRun) return;
+      if (existingRun && (existingRun.status !== "completed" || existingRun.conclusion === "success")) return;
       cache.remove(jobKey);
     }
   }
