@@ -1,6 +1,12 @@
 name: WHAT IF VO Transcription
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "subtitle-worker/**"
+      - ".github/workflows/transcribe-voiceover.yml"
   workflow_dispatch:
     inputs:
       audio_url:
@@ -20,7 +26,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check Python syntax
+        run: python -m py_compile subtitle-worker/transcribe.py
+
   transcribe:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
