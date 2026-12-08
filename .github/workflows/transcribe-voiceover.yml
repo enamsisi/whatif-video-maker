@@ -1,4 +1,5 @@
 name: WHAT IF VO Transcription
+run-name: Transcribe VO ${{ inputs.job_id }}
 
 on:
   push:
