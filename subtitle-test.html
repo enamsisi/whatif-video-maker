@@ -24,9 +24,9 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 <main>
 <div class="eyebrow">WHAT IF? / EKSPERIMEN</div>
 <h1>Uji subtitle dari VO</h1>
-<p class="muted">Model Whisper diunduh dan disimpan di penyimpanan browser saat pertama kali disiapkan. Transkripsi berikutnya menggunakan file model tersimpan, tanpa mengunduh ulang selama penyimpanan browser tidak dihapus atau dibersihkan. Audio tetap diproses lokal di browser.</p>
+<p class="muted">VO diambil dari R2, lalu URL-nya dikirim ke GitHub Actions. Whisper dijalankan di komputer virtual GitHub, bukan di HP. Setelah selesai, hasil JSON timestamp kata dan SRT tersedia sebagai artifact pada halaman run GitHub Actions.</p>
 <section class="panel">
-<div class="actions"><button id="prepare">Unduh &amp; siapkan model Whisper</button><button id="load" class="secondary">Ambil VO terakhir dari R2</button><button id="transcribe" class="secondary" disabled>Transkripsikan VO</button></div>
+<div class="actions"><button id="load">Ambil VO terakhir dari R2</button><button id="copyUrl" class="secondary" disabled>Salin URL VO</button><a id="openActions" href="https://github.com/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml" target="_blank" rel="noopener">Buka GitHub Actions</a></div>
 <div id="status" class="status">Mulai dengan mengambil VO terakhir.</div>
 <div class="bar"><div id="progress"></div></div>
 <div id="meta" class="meta"></div>
@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 </section>
 <section class="panel">
 <strong>Hasil transkripsi</strong>
-<p class="muted">Whisper akan mencoba mengenali bahasa Indonesia dan menghasilkan timestamp tiap kata. Timestamp ini masih perkiraan model, bukan forced alignment.</p>
+<p class="muted">Untuk uji pertama, jalankan workflow GitHub setelah menyalin URL VO. Pilih workflow “WHAT IF VO Transcription”, tekan “Run workflow”, tempel URL ke kolom audio_url, lalu tunggu proses selesai. Unduh artifact whatif-subtitles dari halaman run. Model small menghasilkan timestamp kata melalui Whisper.</p>
 <textarea id="transcript" placeholder="Hasil transkripsi akan muncul di sini..." readonly></textarea>
 <div class="actions"><button id="downloadSrt" class="secondary" disabled>Unduh subtitle SRT</button><button id="downloadJson" class="secondary" disabled>Unduh timestamp JSON</button></div>
 <div id="wordTable"></div>
@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 <script type="module">
 let pipeline, env;
 const $=id=>document.getElementById(id);
-let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='', currentStage='menyiapkan';
+let audioBlob=null, audioUrl='', wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='', currentStage='menyiapkan';
 let modelReady=false;
 const MODEL='onnx-community/whisper-tiny';
 // Model disiapkan terpisah. Transformers.js memakai Cache API browser (env.useBrowserCache) untuk memakai ulang file model pada kunjungan berikutnya.
@@ -92,10 +92,11 @@ $('load').addEventListener('click',async()=>{
   const response=await fetch(url,{mode:'cors',cache:'no-store'});
   if(!response.ok)throw new Error('R2 mengembalikan HTTP '+response.status+'.');
   audioBlob=await response.blob();if(!audioBlob.size)throw new Error('File audio kosong.');
+  audioUrl=url;$('copyUrl').disabled=false;
   if(audioObjectUrl)URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=URL.createObjectURL(audioBlob);
   $('player').src=audioObjectUrl;$('player').hidden=false;$('player').load();
   $('meta').textContent='Audio: '+(audioBlob.size/1024/1024).toFixed(2)+' MB • '+(audioBlob.type||'format audio');
-  $('transcribe').disabled=!modelReady;setStatus('VO berhasil diambil dari R2.'+(modelReady?' Model siap ditranskripsikan.':' Siapkan model Whisper terlebih dahulu.'),'ok');
+  setStatus('VO berhasil diambil dari R2. Sekarang salin URL dan jalankan workflow GitHub.','ok');
  }catch(e){console.error(e);setStatus('Gagal mengambil VO: '+(e.message||e),'error');}
  finally{button.disabled=false;}
 });
