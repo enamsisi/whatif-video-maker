@@ -26,6 +26,14 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.TEXT);
   }
 
+  if (action === "projectLoad") {
+    try {
+      return jsonp_(callback, loadActiveProject_());
+    } catch (projectError) {
+      return jsonp_(callback, { ok: false, error: projectError.message || "Gagal memuat progres WHAT IF." });
+    }
+  }
+
   if (action === "imageStatus") {
     const jobId = String(params.jobId || "");
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
@@ -156,6 +164,12 @@ function doPost(e) {
       body = JSON.parse(e.parameter.payload);
     } else if (e && e.postData && e.postData.contents) {
       body = JSON.parse(e.postData.contents || "{}");
+    }
+
+    if (body.type === "saveProject") {
+      const saved = saveActiveProject_(body.data || {});
+      return ContentService.createTextOutput(JSON.stringify(saved))
+        .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (body.type === "transcriptionStart") {
@@ -1064,6 +1078,73 @@ function uploadImageToR2_(base64Image, objectKey) {
     }
     throw new Error("Upload R2 gagal (HTTP " + status + "): " + detail);
   }
+}
+
+// --- Single active WHAT IF project persistence (Google Sheets) ---
+const ACTIVE_PROJECT_PROPERTY = "WHATIF_ACTIVE_PROJECT_SHEET_ID";
+const ACTIVE_PROJECT_SHEET_NAME = "WHAT IF - Progres Aktif";
+
+function getActiveProjectSheet_() {
+  const properties = PropertiesService.getScriptProperties();
+  let spreadsheetId = properties.getProperty(ACTIVE_PROJECT_PROPERTY);
+  let spreadsheet;
+  if (spreadsheetId) {
+    try {
+      spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    } catch (error) {
+      throw new Error("Spreadsheet progres WHAT IF tidak dapat dibuka: " + error.message);
+    }
+  } else {
+    spreadsheet = SpreadsheetApp.create(ACTIVE_PROJECT_SHEET_NAME);
+    spreadsheetId = spreadsheet.getId();
+    properties.setProperty(ACTIVE_PROJECT_PROPERTY, spreadsheetId);
+    const sheet = spreadsheet.getSheets()[0];
+    sheet.setName("Progres");
+    sheet.getRange(1, 1, 1, 3).setValues([["Kunci", "Data", "Diperbarui"]]);
+    sheet.setFrozenRows(1);
+    sheet.getRange("A1:C1").setFontWeight("bold");
+  }
+  return spreadsheet.getSheetByName("Progres") || spreadsheet.insertSheet("Progres");
+}
+
+function saveActiveProject_(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Data progres tidak valid.");
+  const keys = Object.keys(data);
+  if (keys.length > 250) throw new Error("Terlalu banyak bagian data progres.");
+  const rows = [["Kunci", "Data", "Diperbarui"]];
+  const updatedAt = new Date().toISOString();
+  keys.forEach(function(key) {
+    if (!/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) return;
+    const value = String(data[key] == null ? "" : data[key]);
+    if (value.length > 45000) throw new Error("Data " + key + " terlalu besar untuk satu sel spreadsheet.");
+    rows.push([key, value, updatedAt]);
+  });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("Penyimpanan progres sedang sibuk. Coba sebentar lagi.");
+  try {
+    const sheet = getActiveProjectSheet_();
+    sheet.clearContents();
+    sheet.getRange(1, 1, rows.length, 3).setValues(rows);
+    sheet.setFrozenRows(1);
+    return { ok: true, savedAt: updatedAt, keysSaved: rows.length - 1 };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function loadActiveProject_() {
+  const spreadsheetId = PropertiesService.getScriptProperties().getProperty(ACTIVE_PROJECT_PROPERTY);
+  if (!spreadsheetId) return { ok: true, exists: false, data: {} };
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  const sheet = spreadsheet.getSheetByName("Progres");
+  if (!sheet || sheet.getLastRow() < 2) return { ok: true, exists: false, data: {} };
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+  const data = {};
+  values.forEach(function(row) {
+    const key = String(row[0] || "");
+    if (/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) data[key] = String(row[1] == null ? "" : row[1]);
+  });
+  return { ok: true, exists: Object.keys(data).length > 0, data: data };
 }
 
 function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
