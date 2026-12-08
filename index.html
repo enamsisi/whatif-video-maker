@@ -192,7 +192,7 @@
       <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
-    <div id="projectSaveStatus" role="status" aria-live="polite" style="text-align:center;font-size:.82rem;color:#a5a19a;margin:18px 0 6px">Progres akan disimpan otomatis.</div>
+    <div id="projectSaveStatus" role="status" aria-live="polite" style="text-align:center;font-size:.82rem;color:#a5a19a;margin:18px 0 6px">Memeriksa progres tersimpan di server...</div>
     <footer>WHAT IF? Video Maker • Progres aktif tersimpan otomatis di browser dan server.</footer>
   </main>
   <script>
@@ -298,7 +298,7 @@
       requestProjectLoad(result => {
         if (!result || !result.ok) {
           projectSyncReady = true;
-          setProjectSaveStatus('Tidak dapat memeriksa server. Progres lokal tetap digunakan; mencoba menyimpan salinan lokal.', true);
+          setProjectSaveStatus('Gagal memeriksa progres server: ' + (result && result.error ? result.error : 'respons server tidak valid') + '. Progres lokal tetap digunakan.', true);
           if (hasMeaningfulLocalProjectData(collectProjectData())) scheduleProjectSave();
           return;
         }
