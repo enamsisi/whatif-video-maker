@@ -1255,6 +1255,10 @@ function saveActiveProject_(data) {
       if (!/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) return;
       const value = String(data[key] == null ? "" : data[key]);
       if (value.length > 45000) throw new Error("Data " + key + " terlalu besar untuk satu sel spreadsheet.");
+      // A blank/stale browser snapshot must not erase the active idea or narration.
+      // These two fields are replaced only when a non-empty value is submitted.
+      if ((key === "whatif_idea" || key === "whatif_script") && value.trim() === "" &&
+          String(merged[key] || "").trim() !== "") return;
       merged[key] = value;
     });
     const rows = [["Kunci", "Data", "Diperbarui"]];
