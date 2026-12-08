@@ -296,6 +296,12 @@
         return Number(match&&match[1])===Number(sceneNumber);
       })?.trim()||'';
     }
+    function replaceStoryboardBlock(sceneNumber,value){
+      const raw=String($('storyboard').value||'').replace(/\r/g,'');
+      const blocks=raw.split(/(?=^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|)/mi);
+      const index=blocks.findIndex(block=>{const match=block.match(/^\s*(?:GAMBAR|ADEGAN)\s+(\d+)\s*\|/mi);return Number(match&&match[1])===Number(sceneNumber);});
+      if(index>=0){blocks[index]=String(value||'').trim();$('storyboard').value=blocks.join('').trim();}
+    }
     function renderSceneImages(images, merge=false){
       let visibleImages=Array.isArray(images)?images:[];
       if(merge){
@@ -319,6 +325,14 @@
         card.className = 'scene-card';
         const title = document.createElement('strong');
         title.textContent = 'Adegan ' + sceneNumber;
+        const linkedScene=typeof reviewState!=='undefined'?reviewState.scenes.find(item=>Number(item.scene)===Number(sceneNumber)):null;
+        if(linkedScene){
+          const timing=document.createElement('div');timing.className='review-small';timing.style.margin='7px 0';timing.textContent=formatReviewTime(linkedScene.start)+' – '+formatReviewTime(linkedScene.end);
+          const narration=document.createElement('p');narration.style.cssText='font-size:.88rem;margin:6px 0 10px;color:#e6ded3';narration.textContent=linkedScene.segmentVo||'';
+          const editor=document.createElement('textarea');editor.style.cssText='min-height:115px;font-size:.82rem;margin:8px 0';editor.value=getStoryboardBlock(sceneNumber);editor.setAttribute('aria-label','Edit storyboard adegan '+sceneNumber);
+          editor.addEventListener('input',()=>{replaceStoryboardBlock(sceneNumber,editor.value);storyboardApproved=false;saveDraft();});
+          card.append(timing,narration,editor);
+        }
         if (url) {
           const img = document.createElement('img');
           img.src = url;
@@ -1037,8 +1051,6 @@
       if(active){const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]),img=imgs.find(x=>Number(x.scene)===Number(active.imageScene));const url=img&&(img.public_url||img.background_url);if(url&&$('reviewPreviewImage').src!==url)$('reviewPreviewImage').src=url;$('reviewPreviewScene').textContent='Adegan '+active.scene+' · Gambar '+active.imageScene;}
     }
     $('reviewAudio').addEventListener('timeupdate',updateReviewPreview);
-    $('prepareReview').addEventListener('click',startGrouping);
-    $('saveReview').addEventListener('click',()=>{syncReviewSceneRows();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Pengelompokan tersimpan di browser ini.',true);});
     $('transcriptionFile').addEventListener('change',async event=>{
       const file=event.target.files&&event.target.files[0];if(!file)return;
       try{const data=JSON.parse(await file.text());const phrases=Array.isArray(data.subtitle_phrases)?data.subtitle_phrases:[];if(!phrases.length)throw new Error('File tidak memiliki subtitle_phrases. Pastikan memilih transcription.json, bukan subtitles.srt.');
