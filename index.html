@@ -552,7 +552,7 @@
     // Image jobs are never resumed or polled automatically.
     loadDraft();
     const voiceOverRestored = restoreSavedVoiceOver();
-    $('generateVoiceOver').disabled = !$('script').value.trim();
+    updateVoiceOverButtonState();
     // Do not overwrite the restored-audio status after a page reload.
     if (!voiceOverRestored) {
       $('voiceStatus').textContent = $('script').value.trim()
@@ -618,6 +618,7 @@
           choice.textContent = line.replace(/^\d+[.)]\s*/, '');
           choice.addEventListener('click', () => {
             $('idea').value = choice.textContent;
+            if (!projectSyncReady) projectDirtyKeys.add('whatif_idea');
             saveDraft();
             result.textContent = 'Ide dipilih. Kamu bisa langsung klik “Buat narasi dengan AI”.';
             $('idea').focus();
