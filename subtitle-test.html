@@ -92,6 +92,7 @@ $('transcribe').addEventListener('click',async()=>{
    };
    transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
    $('meta').textContent+=' • Mesin: WASM CPU hemat memori';
+  }
   setProgress(100);setStatus('Membaca dan menyiapkan audio...');
   const bytes=await audioBlob.arrayBuffer();
   let ctx;
