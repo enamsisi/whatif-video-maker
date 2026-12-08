@@ -1157,10 +1157,10 @@ function validateTranscriptionAudioUrl_(audioUrl, jobId) {
   if (!audioUrl || audioUrl.length > 2048) throw new Error("URL voice-over tidak valid.");
   let parsed;
   try { parsed = new URL(audioUrl); } catch (_) { throw new Error("URL voice-over tidak valid."); }
-  if (parsed.protocol !== "https:" || !/^[a-z0-9-]+\\.r2\\.dev$/i.test(parsed.hostname)) {
+  if (parsed.protocol !== "https:" || !/^[a-z0-9-]+\.r2\.dev$/i.test(parsed.hostname)) {
     throw new Error("Transkripsi hanya menerima URL HTTPS publik dari Cloudflare R2.");
   }
-  if (!/^\\/whatif-audio\\/voiceover\\.wav$/i.test(parsed.pathname)) {
+  if (!/^\/whatif-audio\/voiceover\.wav$/i.test(parsed.pathname)) {
     throw new Error("File yang dikirim bukan voice-over WHAT IF dari R2.");
   }
   const version = parsed.searchParams.get("v");
@@ -1217,7 +1217,6 @@ function getTranscriptionStatus_(jobId) {
     return { ok: false, status: "not_found", error: "Pekerjaan transkripsi belum ditemukan. Jalankan transkripsi dari aplikasi." };
   }
   const job = JSON.parse(cachedJob);
-  const encodedTitle = encodeURIComponent("Transcribe VO " + jobId);
   const runsResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/runs?event=workflow_dispatch&per_page=30");
   const runs = (JSON.parse(runsResponse.getContentText()).workflow_runs || []);
   const run = runs.find(item => String(item.display_title || "") === "Transcribe VO " + jobId);
@@ -1240,7 +1239,7 @@ function getTranscriptionStatus_(jobId) {
   if (!artifact) throw new Error("Proses Whisper selesai, tetapi file hasil transcription.json tidak ditemukan.");
   const zipResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/artifacts/" + artifact.id + "/zip");
   const files = Utilities.unzip(zipResponse.getBlob());
-  const jsonFile = files.find(file => /(^|\\/)transcription\\.json$/i.test(file.getName()));
+  const jsonFile = files.find(file => /(^|\/)transcription\.json$/i.test(file.getName()));
   if (!jsonFile) throw new Error("transcription.json tidak ditemukan di dalam artifact GitHub.");
   const transcription = JSON.parse(jsonFile.getDataAsString("UTF-8"));
   const result = { ok: true, status: "completed", jobId: jobId, transcription: transcription };
