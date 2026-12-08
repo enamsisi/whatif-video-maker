@@ -70,7 +70,7 @@
   <main>
     <div class="eyebrow">EDUKASI • EKSPERIMEN PIKIRAN</div>
     <h1>WHAT IF<span>?</span></h1>
-    <p class="intro">Masukkan satu pertanyaan. WHAT IF? mengubahnya menjadi narasi, storyboard, ilustrasi per adegan, lalu satu video lengkap dengan voice-over.</p>
+    <p class="intro">Masukkan satu pertanyaan. WHAT IF? membuat narasi, voice-over, timestamp, kelompok adegan, storyboard, ilustrasi, lalu video lengkap.</p>
 
     <section class="panel">
       <h2>01 — Ide video</h2>
@@ -154,15 +154,39 @@
     </section>
 
     <section class="panel" id="reviewPanel">
-      <h2>06 — Review subtitle & perpindahan gambar</h2>
-      <p class="hint">Transkripsikan voice-over terakhir secara otomatis dengan Whisper di GitHub Actions. Setelah selesai, subtitle dan timestamp masuk ke editor ini. File JSON tetap bisa diimpor manual bila diperlukan.</p>
-      <div class="actions"><button id="transcribeVoice" type="button">Transkripsikan VO otomatis</button></div>
-      <label for="transcriptionFile">Atau impor hasil transkripsi Whisper (JSON)</label>
+      <h2>04 — Timestamp & pengelompokan adegan</h2>
+      <p class="hint">Whisper mengambil waktu ucapan dari voice-over. AI mengusulkan kelompok adegan berdasarkan kesinambungan makna. Kamu bisa menggabungkan atau memecah kelompok sebelum storyboard dibuat.</p>
+      <div class="actions"><button id="transcribeVoice" type="button">Buat timestamp dari voice-over</button></div>
+      <label for="transcriptionFile">Impor hasil Whisper (opsional, JSON)</label>
       <input id="transcriptionFile" type="file" accept=".json,application/json">
-      <div class="actions"><button class="secondary" id="prepareReview" type="button">Susun pilihan gambar dari timestamp</button><button class="secondary" id="saveReview" type="button">Simpan koreksi</button><button id="approveReview" type="button">Setujui untuk perakitan</button></div>
-      <div class="status" id="reviewStatus">Belum ada hasil transkripsi yang dimuat. Impor JSON Whisper agar subtitle memakai timestamp VO.</div>
-      <div id="reviewPreview" class="review-preview" hidden><img id="reviewPreviewImage" alt="Pratinjau gambar pada waktu VO"><div><div class="review-small">PRATINJAU BERDASARKAN WAKTU VO</div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle" style="font-size:1.05rem;font-weight:750;margin-top:12px;color:#f1d4bb">Subtitle muncul di sini</div><div id="reviewPreviewScene" class="review-small"></div></div></div>
-      <h3 style="font-size:.95rem;margin:18px 0 6px">Subtitle, timestamp, dan pilihan gambar</h3><div class="review-small">Pilih gambar langsung di samping waktu mulai setiap kalimat. Thumbnail menunjukkan gambar yang sedang dipilih.</div><div id="reviewSubtitleList"></div><div id="reviewSceneList" hidden></div>
+      <div class="actions">
+        <button class="secondary" id="prepareReview" type="button">Usulkan pengelompokan AI</button>
+        <button class="secondary" id="saveReview" type="button">Simpan pengelompokan</button>
+        <button id="generateStoryboardFromGroups" type="button">Buat storyboard dari kelompok</button>
+        <button class="secondary" id="approveReview" type="button">Setujui timeline untuk perakitan</button>
+      </div>
+      <div class="status" id="reviewStatus">Buat voice-over, lalu jalankan transkripsi agar timestamp tersedia.</div>
+      <div id="reviewSubtitleList"></div>
+      <div id="reviewSceneList" hidden></div>
+      <div id="reviewPreview" hidden><img id="reviewPreviewImage" alt="Pratinjau adegan"><div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle"></div><div id="reviewPreviewScene"></div></div></div>
+    </section>
+
+    <section class="panel">
+      <h2>05 — Storyboard per adegan</h2>
+      <label for="storyboard" style="margin-top:16px">Arahan visual (bisa diedit)</label>
+      <textarea id="storyboard" style="min-height:300px" placeholder="Storyboard akan dibuat berdasarkan kelompok timestamp yang sudah disetujui."></textarea>
+      <div class="actions">
+        <button class="secondary" id="saveStoryboard" type="button">Simpan edit storyboard</button>
+        <button id="approveStoryboard" type="button">Setujui storyboard & buat gambar</button>
+      </div>
+      <div class="status" id="storyboardStatus" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <h2>06 — Gambar setiap adegan</h2>
+      <div class="status" id="imageStatus" role="status" aria-live="polite"></div>
+      <div class="actions"><button class="secondary" id="resumeImageGeneration" type="button" hidden>Lanjutkan adegan yang gagal</button></div>
+      <div id="sceneGallery" class="scene-gallery"></div>
     </section>
 
     <section class="panel">
@@ -184,6 +208,7 @@
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    (() => { const main=document.querySelector("main"), review=$("reviewPanel"), storyboard=$("storyboard").closest(".panel"), images=$("sceneGallery").closest(".panel"); main.insertBefore(review,storyboard); main.insertBefore(storyboard,images); })();
     // Browser storage is optional: never let it prevent the app or its buttons from starting.
     const safeStorage = {
       getItem(key) { try { return window.localStorage.getItem(key); } catch (error) { console.warn('Local storage unavailable:', error); return null; } },
