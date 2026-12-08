@@ -155,8 +155,9 @@
 
     <section class="panel" id="reviewPanel">
       <h2>06 — Review subtitle & perpindahan gambar</h2>
-      <p class="hint">Masukkan file <b>transcription.json</b> dari hasil GitHub Actions. Periksa dan koreksi teks serta waktunya. Atur durasi, urutan, dan gambar untuk setiap bagian sebelum video dirakit.</p>
-      <label for="transcriptionFile">Impor hasil transkripsi Whisper (JSON)</label>
+      <p class="hint">Transkripsikan voice-over terakhir secara otomatis dengan Whisper di GitHub Actions. Setelah selesai, subtitle dan timestamp masuk ke editor ini. File JSON tetap bisa diimpor manual bila diperlukan.</p>
+      <div class="actions"><button id="transcribeVoice" type="button">Transkripsikan VO otomatis</button></div>
+      <label for="transcriptionFile">Atau impor hasil transkripsi Whisper (JSON)</label>
       <input id="transcriptionFile" type="file" accept=".json,application/json">
       <div class="actions"><button class="secondary" id="prepareReview" type="button">Siapkan editor dari storyboard</button><button class="secondary" id="saveReview" type="button">Simpan koreksi</button><button id="approveReview" type="button">Setujui untuk perakitan</button></div>
       <div class="status" id="reviewStatus">Belum ada hasil transkripsi yang dimuat. Impor JSON Whisper agar subtitle memakai timestamp VO.</div>
@@ -1073,6 +1074,49 @@
         if(!reviewState.scenes.length)prepareReviewScenes();renderReview();reviewStatus('Berhasil memuat '+reviewState.subtitleCues.length+' subtitle dari Whisper. Dengarkan VO dan koreksi bagian yang keliru.',true);
       }catch(error){reviewStatus('Gagal membaca JSON: '+(error.message||error));}
       event.target.value='';
+    });
+    $('transcribeVoice').addEventListener('click',()=>{
+      const button=$('transcribeVoice');
+      const audioUrl=safeStorage.getItem('whatif_last_voice_url');
+      const jobId=safeStorage.getItem('whatif_last_voice_job') || (audioUrl&&((audioUrl.match(/[?&]v=([^&]+)/)||[])[1]||''));
+      if(!audioUrl||!jobId){reviewStatus('Voice-over terakhir belum ditemukan. Buat voice-over terlebih dahulu.');return;}
+      if(!/^[-A-Za-z0-9_]{8,100}$/.test(jobId)){reviewStatus('ID voice-over tidak valid. Buat ulang voice-over agar ID pekerjaannya tersimpan.');return;}
+      button.disabled=true;button.textContent='Mengirim ke GitHub...';
+      reviewStatus('Mengirim voice-over ke GitHub Actions untuk diproses Whisper. Jangan tutup halaman dulu.');
+      const frame=document.createElement('iframe');frame.name='whatifTranscriptionFrame_'+jobId;frame.style.display='none';document.body.appendChild(frame);
+      const form=document.createElement('form');form.method='POST';form.action=APPS_SCRIPT_URL;form.target=frame.name;form.style.display='none';
+      const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify({type:'transcriptionStart',jobId:jobId,audioUrl:audioUrl});form.appendChild(input);document.body.appendChild(form);form.submit();form.remove();
+      const startedAt=Date.now();let timer=null,script=null,settled=false;
+      const finish=(message,ok=false)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(script&&script.parentNode)script.parentNode.removeChild(script);try{delete window[callbackName];}catch(_){}button.disabled=false;button.textContent='Transkripsikan VO otomatis';reviewStatus(message,ok);if(frame.parentNode)frame.parentNode.removeChild(frame);};
+      let callbackName='';
+      const poll=()=>{
+        if(settled)return;
+        if(Date.now()-startedAt>30*60*1000){finish('Waktu tunggu Whisper melebihi 30 menit. Periksa GitHub Actions sebelum mencoba ulang.');return;}
+        callbackName='__whatifTranscription_'+Date.now()+'_'+Math.floor(Math.random()*100000);
+        window[callbackName]=(payload)=>{
+          try{delete window[callbackName];}catch(_){window[callbackName]=undefined;}
+          if(script&&script.parentNode)script.parentNode.removeChild(script);script=null;
+          if(payload&&payload.status==='completed'&&payload.transcription){
+            const data=payload.transcription,phrases=Array.isArray(data.subtitle_phrases)?data.subtitle_phrases:[];
+            if(!phrases.length){finish('Whisper selesai, tetapi JSON tidak berisi subtitle_phrases.');return;}
+            reviewState.subtitleCues=phrases.map(x=>({start:Number(x.start),end:Number(x.end),text:String(x.text||'')})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start&&x.text.trim());
+            reviewState.duration=Number(data.duration)||0;reviewState.source='Whisper '+String(data.model||'');reviewState.approved=false;
+            try{if(!reviewState.scenes.length)prepareReviewScenes();renderReview();safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();}catch(error){finish('Transkripsi selesai, tetapi editor gagal disiapkan: '+(error.message||error));return;}
+            finish('Berhasil! '+reviewState.subtitleCues.length+' subtitle dari Whisper sudah dimasukkan otomatis. Dengarkan VO dan koreksi hasilnya.',true);return;
+          }
+          if(payload&&['failed','needs_token','not_found'].includes(payload.status)){
+            finish(payload.error||'Proses transkripsi tidak dapat dilanjutkan.');return;
+          }
+          button.textContent=payload&&payload.status==='queued'?'Menunggu antrean GitHub...':'Whisper sedang memproses VO...';
+          reviewStatus((payload&&payload.message)||'Whisper sedang memproses voice-over di GitHub Actions.');
+          timer=setTimeout(poll,7000);
+        };
+        script=document.createElement('script');
+        script.src=APPS_SCRIPT_URL+'?'+new URLSearchParams({action:'transcriptionStatus',jobId:jobId,callback:callbackName,_:String(Date.now())}).toString();
+        script.onerror=()=>{if(script&&script.parentNode)script.parentNode.removeChild(script);script=null;timer=setTimeout(poll,10000);};
+        document.head.appendChild(script);
+      };
+      timer=setTimeout(poll,3000);
     });
     $('prepareReview').addEventListener('click',()=>{try{prepareReviewScenes();reviewState.approved=false;refreshAssemblerStatus();reviewStatus('Editor timeline siap. Impor transcription.json untuk mendapatkan timestamp kata dari Whisper.');}catch(error){reviewStatus(error.message||String(error));}});
     $('saveReview').addEventListener('click',()=>{if(!reviewState.scenes.length){reviewStatus('Siapkan editor terlebih dahulu.');return;}safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));reviewStatus('Koreksi tersimpan di browser ini. Kamu masih bisa mengubahnya sebelum disetujui.',true);});
