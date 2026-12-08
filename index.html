@@ -345,7 +345,14 @@
         requestProjectLoad(result => {
           const keys = Object.keys(data);
           const verified = result && result.ok &&
-            keys.every(key => result.data && result.data[key] === data[key]);
+            keys.every(key => {
+              if (!result.data || !Object.prototype.hasOwnProperty.call(result.data, key)) return false;
+              const submitted = String(data[key] == null ? '' : data[key]);
+              const stored = String(result.data[key] == null ? '' : result.data[key]);
+              // The backend deliberately protects an existing idea/narration from blank saves.
+              if ((key === 'whatif_idea' || key === 'whatif_script') && submitted.trim() === '' && stored.trim() !== '') return true;
+              return stored === submitted;
+            });
           finish(verified
             ? 'Progres tersimpan dan terverifikasi di server · ' + new Date().toLocaleTimeString('id-ID')
             : 'Server belum mengonfirmasi semua data tersimpan. Coba lagi.', !verified);
