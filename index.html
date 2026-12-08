@@ -1325,19 +1325,6 @@
         const audioElement=new Audio(audioBlobUrl);audioElement.preload='auto';await mediaReady(audioElement,'loadedmetadata');
         const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
         $('renderStatus').textContent='Menyesuaikan durasi adegan dan subtitle dengan panjang voice-over...';
-        // Tanpa layanan transkripsi berbayar: gunakan estimasi lokal berdasarkan SEGMENT_VO.
-        const segmentWeights=timeline.map(item=>{
-          const words=String(item.segmentVo||'').trim().split(/\\s+/).filter(Boolean).length;
-          return words>0?words:item.duration;
-        });
-        const totalWeight=segmentWeights.reduce((sum,value)=>sum+value,0)||1;
-        let cursor=0;
-        timeline.forEach((item,index)=>{
-          item.start=cursor;
-          item.duration=segmentWeights[index]/totalWeight*audioDuration;
-          item.end=cursor+item.duration;
-          cursor=item.end;
-        });
         const sceneWeights=timeline.map(item=>Math.max(.2,Number(item.duration)||.2));const sceneWeightTotal=sceneWeights.reduce((a,b)=>a+b,0)||1;let sceneCursor=0;timeline.forEach((item,index)=>{item.start=sceneCursor;item.duration=sceneWeights[index]/sceneWeightTotal*audioDuration;item.end=item.start+item.duration;sceneCursor=item.end;});
         assemblyState.subtitleCues=reviewState.subtitleCues.map(x=>({start:Math.max(0,Number(x.start)||0),end:Math.min(audioDuration,Math.max(Number(x.start)+.05,Number(x.end)||Number(x.start)+.25)),text:String(x.text||'').trim()})).filter(x=>x.text&&x.end>x.start);
         const canvas=$('assemblyCanvas'),stream=canvas.captureStream(12),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
@@ -1370,7 +1357,7 @@
         const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
         $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download=finalName;$('videoDownload').style.display='inline-block';
-        if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh.'+(alignmentWarning?' '+alignmentWarning:(alignment?' Sinkronisasi memakai timestamp kata dari voice-over.':''));
+        if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh. Subtitle memakai timestamp hasil review VO.';
         $('assemblyProgress').style.width='100%';
       }catch(error){
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
