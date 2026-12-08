@@ -192,10 +192,15 @@ function doPost(e) {
 
       const cache = CacheService.getScriptCache();
       const cacheKey = VOICEOVER_CACHE_PREFIX + jobId;
-      cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing" }), 21600);
+      const setVoiceStage = function(stage, message) {
+        cache.put(cacheKey, JSON.stringify({ ok: true, status: "processing", jobId: jobId, stage: stage, message: message }), 21600);
+      };
+      setVoiceStage("accepted", "Apps Script menerima pekerjaan voice-over.");
       try {
         // WHAT IF hanya menyimpan satu voice-over aktif; hapus file lama sebelum membuat yang baru.
+        setVoiceStage("cleanup_r2", "Menghapus voice-over lama di R2.");
         clearR2Prefix_("whatif-audio/");
+        setVoiceStage("gemini_tts", "Mengirim narasi ke Gemini TTS.");
         const audioUrl = generateAndStoreVoiceOver_(narration, jobId, voiceStyle);
         cache.put(cacheKey, JSON.stringify({
           ok: true,
@@ -1362,6 +1367,12 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
   const audioBytes = Utilities.base64Decode(audioBase64);
   if (!audioBytes || !audioBytes.length) throw new Error("Data audio WAV dari Gemini kosong.");
 
+  // Catat perpindahan tahap berdasarkan respons nyata Gemini dan proses upload.
+  CacheService.getScriptCache().put(VOICEOVER_CACHE_PREFIX + jobId, JSON.stringify({
+    ok: true, status: "processing", jobId: jobId,
+    stage: "upload_r2", message: "Gemini mengirim audio. Mengunggah file WAV ke R2."
+  }), 21600);
+
   // Satu file voice-over aktif; PUT ke object key yang sama menggantikan audio sebelumnya.
   const objectKey = "whatif-audio/voiceover.wav";
   uploadBytesToR2_(audioBytes, objectKey, "audio/wav");
@@ -1369,7 +1380,12 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
   const encodedKey = objectKey.split("/").map(function (part) {
     return encodeURIComponent(part);
   }).join("/");
-  return publicBase + "/" + encodedKey + "?v=" + encodeURIComponent(jobId);
+  const publicUrl = publicBase + "/" + encodedKey + "?v=" + encodeURIComponent(jobId);
+  CacheService.getScriptCache().put(VOICEOVER_CACHE_PREFIX + jobId, JSON.stringify({
+    ok: true, status: "processing", jobId: jobId,
+    stage: "r2_uploaded", message: "Upload R2 mendapat respons sukses."
+  }), 21600);
+  return publicUrl;
 }
 
 function uploadBytesToR2_(payload, objectKey, contentType) {
