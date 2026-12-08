@@ -192,7 +192,7 @@
       <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
-    <div id="projectSaveStatus" role="status" aria-live="polite" style="text-align:center;font-size:.82rem;color:#a5a19a;margin:18px 0 6px">Memeriksa progres tersimpan di server...</div>
+    <div id="projectSaveStatus" role="status" aria-live="polite" style="text-align:center;font-size:.82rem;color:#a5a19a;margin:18px 0 6px">Pemeriksaan progres server belum dimulai.</div>
     <footer>WHAT IF? Video Maker • Progres aktif tersimpan otomatis di browser dan server.</footer>
   </main>
   <script>
@@ -377,7 +377,18 @@
       originalStorageRemoveItem.call(this, key);
       if (this === window.localStorage && /^whatif_/.test(String(key))) scheduleProjectSave();
     };
-    document.addEventListener('DOMContentLoaded', restoreProjectFromServerIfNeeded, {once:true});
+    // Start restoration whether this script runs before or after DOMContentLoaded.
+    let projectRestoreStarted = false;
+    function startProjectRestoreOnce() {
+      if (projectRestoreStarted) return;
+      projectRestoreStarted = true;
+      restoreProjectFromServerIfNeeded();
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startProjectRestoreOnce, {once:true});
+    } else {
+      startProjectRestoreOnce();
+    }
     window.addEventListener('pagehide', () => {
       if (!projectSyncReady) return;
       clearTimeout(projectSaveTimer);
