@@ -15,8 +15,8 @@ on:
         required: true
         type: string
       job_id:
-        description: "ID pekerjaan (opsional, untuk menandai hasil)"
-        required: false
+        description: "ID pekerjaan voice-over WHAT IF"
+        required: true
         type: string
 
 permissions:
