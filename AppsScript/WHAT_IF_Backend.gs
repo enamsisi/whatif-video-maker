@@ -1261,7 +1261,37 @@ function getTranscriptionStatus_(jobId) {
   const artifacts = (JSON.parse(artifactsResponse.getContentText()).artifacts || []);
   const artifact = artifacts.find(item => item.name === "whatif-subtitles-" + run.id && !item.expired);
   if (!artifact) throw new Error("Proses Whisper selesai, tetapi file hasil transcription.json tidak ditemukan.");
-  const zipResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/artifacts/" + artifact.id + "/zip");
+  // GitHub redirects artifact downloads to Azure Blob Storage.
+  // Keep the GitHub token on the API request only; Azure uses its own signed URL.
+  const artifactApiUrl = "https://api.github.com/repos/enamsisi/whatif-video-maker/actions/artifacts/" + artifact.id + "/zip";
+  const artifactRedirect = UrlFetchApp.fetch(artifactApiUrl, {
+    method: "get",
+    headers: {
+      Authorization: "Bearer " + PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN"),
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    },
+    followRedirects: false,
+    muteHttpExceptions: true
+  });
+  const redirectCode = artifactRedirect.getResponseCode();
+  if (redirectCode !== 302 && redirectCode !== 301) {
+    throw new Error("GitHub gagal memberikan tautan unduhan artifact (HTTP " + redirectCode + "): " +
+      artifactRedirect.getContentText().slice(0, 300));
+  }
+  const redirectHeaders = artifactRedirect.getAllHeaders();
+  const artifactDownloadUrl = redirectHeaders.Location || redirectHeaders.location;
+  if (!artifactDownloadUrl) throw new Error("GitHub tidak memberikan alamat unduhan artifact.");
+  // The signed URL is fetched without forwarding GitHub Authorization.
+  const zipResponse = UrlFetchApp.fetch(artifactDownloadUrl, {
+    method: "get",
+    followRedirects: true,
+    muteHttpExceptions: true
+  });
+  if (zipResponse.getResponseCode() < 200 || zipResponse.getResponseCode() >= 300) {
+    throw new Error("Unduhan artifact gagal (HTTP " + zipResponse.getResponseCode() + "): " +
+      zipResponse.getContentText().slice(0, 300));
+  }
   const files = Utilities.unzip(zipResponse.getBlob());
   const jsonFile = files.find(file => /(^|\/)transcription\.json$/i.test(file.getName()));
   if (!jsonFile) throw new Error("transcription.json tidak ditemukan di dalam artifact GitHub.");
