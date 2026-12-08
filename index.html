@@ -302,11 +302,19 @@
           setProjectSaveStatus('Tidak dapat memeriksa server. Progres lokal tetap digunakan.', true);
           return;
         }
-        const serverData = result.exists && result.data ? result.data : {};
+        const serverData = result.exists && result.data ? {...result.data} : {};
         const localData = collectProjectData();
         if (Object.keys(serverData).length) {
           let changed = false;
-          // Server is the source of truth: remove stale local keys no longer in the active project.
+          // Never discard a non-empty idea or narration draft just because an older server snapshot lacks it.
+          ['whatif_idea','whatif_script'].forEach(key => {
+            if ((!Object.prototype.hasOwnProperty.call(serverData, key) || !String(serverData[key] || '').trim()) &&
+                localData[key] && String(localData[key]).trim()) {
+              serverData[key] = localData[key];
+              changed = true;
+            }
+          });
+          // Remove stale local-only keys, except protected non-empty drafts merged above.
           Object.keys(localData).forEach(key => {
             if (!Object.prototype.hasOwnProperty.call(serverData, key)) {
               localStorage.removeItem(key);
