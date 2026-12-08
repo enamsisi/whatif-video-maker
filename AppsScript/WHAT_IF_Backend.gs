@@ -42,7 +42,7 @@ function doGet(e) {
     const jobId = String(params.jobId || "");
     if (!/^gr_[0-9]+_[0-9]+$/.test(jobId)) return jsonp_(callback, { ok: false, status: "failed", error: "ID pengelompokan tidak valid." });
     const cached = CacheService.getScriptCache().get(GROUPING_CACHE_PREFIX + jobId);
-    return jsonp_(callback, cached ? JSON.parse(cached) : { ok: false, status: "failed", error: "Hasil pengelompokan tidak ditemukan atau kedaluwarsa." });
+    return jsonp_(callback, cached ? JSON.parse(cached) : { ok: true, status: "queued", message: "Menunggu Apps Script memulai pengelompokan." });
   }
 
   if (action === "voiceoverStatus") {
