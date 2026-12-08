@@ -153,6 +153,18 @@
       <div id="sceneGallery" class="scene-gallery"></div>
     </section>
 
+    <section class="panel" id="reviewPanel">
+      <h2>06 — Review subtitle & perpindahan gambar</h2>
+      <p class="hint">Masukkan file <b>transcription.json</b> dari hasil GitHub Actions. Periksa dan koreksi teks serta waktunya. Atur durasi, urutan, dan gambar untuk setiap bagian sebelum video dirakit.</p>
+      <label for="transcriptionFile">Impor hasil transkripsi Whisper (JSON)</label>
+      <input id="transcriptionFile" type="file" accept=".json,application/json">
+      <div class="actions"><button class="secondary" id="prepareReview" type="button">Siapkan editor dari storyboard</button><button class="secondary" id="saveReview" type="button">Simpan koreksi</button><button id="approveReview" type="button">Setujui untuk perakitan</button></div>
+      <div class="status" id="reviewStatus">Belum ada hasil transkripsi yang dimuat. Impor JSON Whisper agar subtitle memakai timestamp VO.</div>
+      <div id="reviewPreview" class="review-preview" hidden><img id="reviewPreviewImage" alt="Pratinjau gambar pada waktu VO"><div><div class="review-small">PRATINJAU BERDASARKAN WAKTU VO</div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle" style="font-size:1.05rem;font-weight:750;margin-top:12px;color:#f1d4bb">Subtitle muncul di sini</div><div id="reviewPreviewScene" class="review-small"></div></div></div>
+      <h3 style="font-size:.95rem;margin:18px 0 6px">Subtitle — teks dan timestamp kata</h3><div id="reviewSubtitleList"></div>
+      <h3 style="font-size:.95rem;margin:18px 0 6px">Timeline gambar — durasi dan pilihan ilustrasi</h3><div class="review-small">Durasi tiap bagian akan disesuaikan proporsional dengan panjang VO saat dirakit. Pilih gambar yang sama pada beberapa bagian bila konteks visual masih berlanjut.</div><div id="reviewSceneList"></div>
+    </section>
+
     <section class="panel">
       <h2>07 — Video akhir</h2>
       <p class="hint">Sistem menggabungkan seluruh ilustrasi dan voice-over menjadi satu video, lalu mencoba menghasilkan MP4 otomatis.</p>
@@ -977,9 +989,6 @@
     });
 
     const assemblyState = { clips: [], running: false, lastUrl: null, subtitleCues: [] };
-    // Render saved images only after assemblyState exists; renderSceneImages calls refreshAssemblerStatus().
-    renderSceneImages(imagesToShow);
-    $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
     function readStoryboardScenes(){
       const raw = String($('storyboard').value || '').replace(/\r/g,'');
       // Backend storyboard uses GAMBAR; accept ADEGAN too for older saved drafts.
@@ -998,6 +1007,10 @@
     }
 
     const reviewState={subtitleCues:[],scenes:[],approved:false,source:'',duration:0};
+    // Render saved images only after assemblyState exists; renderSceneImages calls refreshAssemblerStatus().
+    renderSceneImages(imagesToShow);
+    $('imageStatus').textContent = imagesToShow.length + ' gambar tersedia. Tidak ada proses pembuatan gambar yang berjalan.';
+
     function reviewStatus(message,ok=false){const el=$('reviewStatus');el.classList.remove('busy');el.textContent=message;el.style.color=ok?'#a9d5ad':'';}
     function prepareReviewScenes(){
       const base=readStoryboardScenes();
