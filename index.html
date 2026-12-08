@@ -306,12 +306,14 @@
         const localData = collectProjectData();
         if (Object.keys(serverData).length) {
           let changed = false;
+          let recoveredLocalDraft = false;
           // Never discard a non-empty idea or narration draft just because an older server snapshot lacks it.
           ['whatif_idea','whatif_script'].forEach(key => {
             if ((!Object.prototype.hasOwnProperty.call(serverData, key) || !String(serverData[key] || '').trim()) &&
                 localData[key] && String(localData[key]).trim()) {
               serverData[key] = localData[key];
               changed = true;
+              recoveredLocalDraft = true;
             }
           });
           // Remove stale local-only keys, except protected non-empty drafts merged above.
@@ -333,6 +335,7 @@
           sessionStorage.removeItem('whatif_server_restore_reload');
           projectSyncReady = true;
           setProjectSaveStatus('Progres terakhir berhasil dipulihkan dari server.', false);
+          if (recoveredLocalDraft) scheduleProjectSave();
           return;
         }
         sessionStorage.removeItem('whatif_server_restore_reload');
