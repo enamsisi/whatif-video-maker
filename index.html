@@ -206,6 +206,7 @@
     };
     // One active project: restore server data before treating browser cache as current.
     let projectSyncReady = false;
+    const projectDirtyKeys = new Set();
     let projectSaveTimer = null;
     let projectSaveInFlight = false;
     let projectSavePending = false;
@@ -297,13 +298,21 @@
       requestProjectLoad(result => {
         if (!result || !result.ok) {
           projectSyncReady = true;
-          setProjectSaveStatus('Tidak dapat memeriksa server. Progres lokal tetap digunakan.', true);
+          setProjectSaveStatus('Tidak dapat memeriksa server. Progres lokal tetap digunakan; mencoba menyimpan salinan lokal.', true);
+          if (hasMeaningfulLocalProjectData(collectProjectData())) scheduleProjectSave();
           return;
         }
         const serverData = result.exists && result.data ? {...result.data} : {};
         const localData = collectProjectData();
+        let recoveredLocalData = false;
+        // Keep edits made while the asynchronous server restore was in progress.
+        projectDirtyKeys.forEach(key => {
+          if (Object.prototype.hasOwnProperty.call(localData, key)) {
+            serverData[key] = localData[key];
+            recoveredLocalData = true;
+          }
+        });
         if (Object.keys(serverData).length) {
-          let recoveredLocalData = false;
           // Missing or blank server values must never erase a non-empty value still present locally.
           Object.keys(localData).forEach(key => {
             if ((!Object.prototype.hasOwnProperty.call(serverData, key) || String(serverData[key] || '') === '') &&
@@ -318,7 +327,7 @@
           });
           // Apply restored values to visible fields immediately; do not depend on a second page reload.
           loadDraft();
-          $('generateVoiceOver').disabled = !$('script').value.trim();
+          updateVoiceOverButtonState();
           const restoredVoice = restoreSavedVoiceOver();
           if (!restoredVoice) {
             $('voiceStatus').textContent = $('script').value.trim()
@@ -387,6 +396,10 @@
     const VOICEOVER_BACKEND_URL = APPS_SCRIPT_URL;
     let storyboardApproved = false;
     const keys = ['idea','duration','format','resolution','voice','style','script','storyboard'];
+    function updateVoiceOverButtonState(){
+      const button = $('generateVoiceOver');
+      if (button) button.disabled = button.dataset.generating === 'true' || !$('script').value.trim();
+    }
     function loadDraft(){
       for(const key of keys){
         const saved = safeStorage.getItem('whatif_'+key);
@@ -395,8 +408,7 @@
       // Lock the visual direction to the agreed WHAT IF 2D outline illustration.
       $('style').value = '2d_illustration';
       safeStorage.setItem('whatif_style', '2d_illustration');
-      const voiceButton = $('generateVoiceOver');
-      if (voiceButton) voiceButton.disabled = !$('script').value.trim();
+      updateVoiceOverButtonState();
     }
     function saveDraft(){
       for(const key of keys) safeStorage.setItem('whatif_'+key, $(key).value);
@@ -555,7 +567,11 @@
     }
     // Status storyboard dipantau langsung melalui Google Apps Script saat proses berjalan.
 
-    for(const key of keys) $(key).addEventListener('input', saveDraft);
+    for(const key of keys) $(key).addEventListener('input', () => {
+      if (!projectSyncReady) projectDirtyKeys.add('whatif_' + key);
+      saveDraft();
+      if (key === 'script') updateVoiceOverButtonState();
+    });
     // An interrupted browser session can be resumed explicitly without regenerating completed scenes.
     safeStorage.removeItem('whatif_active_image_job');
     const resumeImageButton = $('resumeImageGeneration');
@@ -634,7 +650,7 @@
       $('voiceDownload').removeAttribute('href');
       $('voiceDownload').style.display = 'none';
       saveDraft();
-      $('generateVoiceOver').disabled = !$('script').value.trim();
+      updateVoiceOverButtonState();
       $('voiceStatus').textContent = $('script').value.trim()
         ? 'Narasi diperbarui dan tersimpan. Buat ulang voice-over agar suaranya sesuai dengan naskah terbaru.'
         : 'Narasi kosong. Masukkan narasi terlebih dahulu untuk membuat voice-over.';
@@ -957,11 +973,13 @@
         $('voiceStatus').textContent = 'GAGAL setelah ' + elapsed + ' detik — ' + message;
         safeStorage.removeItem('whatif_active_voice_job');
         cleanup();
-        button.disabled = false;
+        button.dataset.generating = 'false';
+        updateVoiceOverButtonState();
         button.textContent = 'Buat voice-over';
       };
 
-      button.disabled = true;
+      button.dataset.generating = 'true';
+      updateVoiceOverButtonState();
       button.textContent = 'Sedang membuat suara...';
       $('voiceStatus').textContent = 'Tahap 1/3 — Mengirim narasi ke Google Apps Script...';
       $('voicePlayer').pause();
@@ -1029,7 +1047,8 @@
               $('voiceStatus').textContent = 'Voice-over selesai dibuat (' + elapsed + ' detik). Memeriksa kesiapan audio...';
               refreshAssemblerStatus();
               cleanup();
-              button.disabled = false;
+              button.dataset.generating = 'false';
+              updateVoiceOverButtonState();
               button.textContent = 'Buat voice-over';
               return;
             }
