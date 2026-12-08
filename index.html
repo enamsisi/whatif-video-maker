@@ -326,7 +326,12 @@
     };
     window.addEventListener('load', restoreProjectFromServerIfNeeded, {once:true});
     window.addEventListener('pagehide', () => {
-      if (projectSyncReady) scheduleProjectSave();
+      if (!projectSyncReady) return;
+      clearTimeout(projectSaveTimer);
+      try {
+        const body = JSON.stringify({type:'saveProject',data:collectProjectData()});
+        if (navigator.sendBeacon) navigator.sendBeacon(APPS_SCRIPT_URL, new Blob([body], {type:'text/plain;charset=utf-8'}));
+      } catch (_) {}
     });
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
