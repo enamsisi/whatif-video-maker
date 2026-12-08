@@ -299,6 +299,13 @@
         const localData = collectProjectData();
         if (Object.keys(serverData).length) {
           let changed = false;
+          // Server is the source of truth: remove stale local keys no longer in the active project.
+          Object.keys(localData).forEach(key => {
+            if (!Object.prototype.hasOwnProperty.call(serverData, key)) {
+              localStorage.removeItem(key);
+              changed = true;
+            }
+          });
           Object.keys(serverData).forEach(key => {
             if (localData[key] !== serverData[key]) changed = true;
             localStorage.setItem(key, String(serverData[key]));
@@ -320,8 +327,13 @@
       });
     }
     const originalStorageSetItem = Storage.prototype.setItem;
+    const originalStorageRemoveItem = Storage.prototype.removeItem;
     Storage.prototype.setItem = function(key, value) {
       originalStorageSetItem.call(this, key, value);
+      if (this === window.localStorage && /^whatif_/.test(String(key))) scheduleProjectSave();
+    };
+    Storage.prototype.removeItem = function(key) {
+      originalStorageRemoveItem.call(this, key);
       if (this === window.localStorage && /^whatif_/.test(String(key))) scheduleProjectSave();
     };
     window.addEventListener('load', restoreProjectFromServerIfNeeded, {once:true});
