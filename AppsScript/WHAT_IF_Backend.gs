@@ -1230,18 +1230,32 @@ function saveActiveProject_(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Data progres tidak valid.");
   const keys = Object.keys(data);
   if (keys.length > 250) throw new Error("Terlalu banyak bagian data progres.");
-  const rows = [["Kunci", "Data", "Diperbarui"]];
   const updatedAt = new Date().toISOString();
-  keys.forEach(function(key) {
-    if (!/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) return;
-    const value = String(data[key] == null ? "" : data[key]);
-    if (value.length > 45000) throw new Error("Data " + key + " terlalu besar untuk satu sel spreadsheet.");
-    rows.push([key, value, updatedAt]);
-  });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) throw new Error("Penyimpanan progres sedang sibuk. Coba sebentar lagi.");
   try {
     const sheet = getActiveProjectSheet_();
+    // Merge incoming keys into the existing project snapshot. A partial or stale
+    // browser save must not erase project fields that were not included in its payload.
+    const merged = {};
+    if (sheet.getLastRow() >= 2) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues().forEach(function(row) {
+        const existingKey = String(row[0] || "");
+        if (/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(existingKey)) {
+          merged[existingKey] = String(row[1] == null ? "" : row[1]);
+        }
+      });
+    }
+    keys.forEach(function(key) {
+      if (!/^whatif_[a-zA-Z0-9_-]{1,100}$/.test(key)) return;
+      const value = String(data[key] == null ? "" : data[key]);
+      if (value.length > 45000) throw new Error("Data " + key + " terlalu besar untuk satu sel spreadsheet.");
+      merged[key] = value;
+    });
+    const rows = [["Kunci", "Data", "Diperbarui"]];
+    Object.keys(merged).sort().forEach(function(key) {
+      rows.push([key, merged[key], updatedAt]);
+    });
     sheet.clearContents();
     sheet.getRange(1, 1, rows.length, 3).setValues(rows);
     sheet.setFrozenRows(1);
