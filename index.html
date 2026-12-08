@@ -511,7 +511,7 @@
       try {
         iframe=document.createElement('iframe');iframe.name='whatifGroupedStoryboard_'+jobId;iframe.style.display='none';document.body.appendChild(iframe);
         form=document.createElement('form');form.method='POST';form.action=APPS_SCRIPT_URL;form.target=iframe.name;form.style.display='none';
-        const payload={type:'storyboard',jobId,groups:approvedGroups.map((group,index)=>({scene:index+1,start:Number(group.start),end:Number(group.end),text:String(group.text||'')})),duration:Number($('duration').value)||60,format:$('format').value||'9:16',resolution:$('resolution').value||'1080x1920'};
+        const payload={type:'storyboard',jobId,groups:approvedGroups.map((group,index)=>({scene:index+1,start:Number(group.start),end:Number(group.end),text:String(group.segmentVo||group.text||'')})),duration:Number($('duration').value)||60,format:$('format').value||'9:16',resolution:$('resolution').value||'1080x1920'};
         const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify(payload);form.appendChild(input);document.body.appendChild(form);form.submit();
         await new Promise(resolve=>setTimeout(resolve,1200));
         await new Promise((resolve,reject)=>{
@@ -985,10 +985,12 @@
     function invalidateSceneAssets(){
       storyboardApproved=false;reviewState.approved=false;
       safeStorage.setItem('whatif_last_images','[]');$('sceneGallery').replaceChildren();
+      $('storyboard').value='';saveDraft();
       safeStorage.removeItem('whatif_review_state');refreshAssemblerStatus();
     }
     function prepareReviewScenes(){
       if(!reviewState.subtitleCues.length)throw new Error('Transkripsikan voice-over terlebih dahulu agar timestamp tersedia.');
+      invalidateSceneAssets();
       reviewState.subtitleCues.sort((a,b)=>a.start-b.start);
       reviewState.groups=reviewState.subtitleCues.map((cue,index)=>({cueIndices:[index]}));
       syncReviewSceneRows();reviewState.approved=false;renderReview();
@@ -1013,6 +1015,7 @@
     async function startGrouping(){
       if(!reviewState.subtitleCues.length){reviewStatus('Timestamp Whisper belum tersedia.');return;}
       const button=$('prepareReview'),jobId='gr_'+Date.now()+'_'+Math.floor(Math.random()*1000000);
+      invalidateSceneAssets();
       button.disabled=true;button.textContent='AI mengelompokkan...';reviewStatus('AI sedang membaca kesinambungan narasi dan mengelompokkan timestamp...');
       let iframe=null,form=null,pollScript=null,timer=null,settled=false;
       const cleanup=()=>{if(timer)clearTimeout(timer);if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);if(form&&form.parentNode)form.parentNode.removeChild(form);if(iframe&&iframe.parentNode)iframe.parentNode.removeChild(iframe);};
