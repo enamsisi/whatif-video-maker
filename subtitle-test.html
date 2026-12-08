@@ -83,26 +83,14 @@ $('transcribe').addEventListener('click',async()=>{
  $('transcript').value='';$('wordTable').replaceChildren();setProgress(2);
  try{
   if(!transcriber){
-   setStatus('Menyiapkan mesin Whisper versi terbaru. Mencoba GPU HP jika didukung...');
+   setStatus('Menyiapkan mesin Whisper dalam mode CPU hemat memori. GPU otomatis dinonaktifkan untuk menghindari proses kompilasi yang macet di sebagian HP...');
    const progress_callback=p=>{
     if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper: '+(p.file||'komponen model')+' ('+Math.round(p.progress)+'%)');}
     else if(p.status==='progress_total'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper ('+Math.round(p.progress)+'%)');}
-    else if(p.status==='done')setStatus('Komponen model siap...');
+    else if(p.status==='done')setStatus('Unduhan model selesai. Menyiapkan mesin pengenal suara di HP...');
    };
-   if(navigator.gpu){
-    try{
-     transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'webgpu',progress_callback});
-     $('meta').textContent+=' • Mesin: WebGPU';
-    }catch(gpuError){
-     console.warn('WebGPU tidak berhasil, beralih ke WASM:',gpuError);
-     setStatus('GPU tidak cocok di HP ini. Beralih ke mode CPU yang lebih ringan...');
-    }
-   }
-   if(!transcriber){
-    transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q8',device:'wasm',progress_callback});
-    $('meta').textContent+=' • Mesin: WASM CPU';
-   }
-  }
+   transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
+   $('meta').textContent+=' • Mesin: WASM CPU hemat memori';
   setProgress(100);setStatus('Membaca dan menyiapkan audio...');
   const bytes=await audioBlob.arrayBuffer();
   let ctx;
