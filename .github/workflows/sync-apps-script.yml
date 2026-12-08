@@ -36,12 +36,7 @@ jobs:
         working-directory: AppsScript
         run: clasp push --force
 
-      - name: List current Apps Script deployments
+      - name: Create a new Apps Script version for Library
         working-directory: AppsScript
-        run: clasp list-deployments
-
-
-      - name: Deploy backend Library project (/exec)
-        working-directory: AppsScript
-        run: clasp create-deployment --deploymentId "AKfycbzTO8AZP930pjtmtSD91R7fMKFviCLYPJFRua1dTs2FfzsZmlKNyikvgQkVeeHG_ES0" --description "GitHub Actions backend sync"
+        run: clasp version "WHAT IF backend update from GitHub Actions"
 
