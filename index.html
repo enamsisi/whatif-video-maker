@@ -55,7 +55,7 @@
     .review-grid input,.review-grid select{padding:9px;font-size:.9rem}
     .review-preview{display:grid;grid-template-columns:minmax(100px,34%) 1fr;gap:12px;align-items:center;margin-top:12px}
     .review-preview img{width:100%;max-height:240px;object-fit:contain;background:#111;border-radius:8px}
-    .review-cue{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+    .review-cue{display:grid;grid-template-columns:minmax(92px,1fr) minmax(150px,1.4fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.review-cue .cue-image-picker{display:flex;align-items:center;gap:7px;min-width:0}.review-cue .cue-image-thumb{width:46px;height:46px;flex:0 0 46px;object-fit:cover;border-radius:7px;background:#292d34;border:1px solid var(--line)}.review-cue .cue-image-picker select{width:100%;min-width:0;padding:8px;font-size:.82rem}.review-cue textarea{grid-column:1/-1}
     .review-cue textarea{grid-column:1/-1;min-height:64px;padding:9px}
     .review-cue input{padding:8px;font-size:.85rem}
     .review-small{font-size:.78rem;color:var(--muted)}
@@ -162,8 +162,7 @@
       <div class="actions"><button class="secondary" id="prepareReview" type="button">Susun pilihan gambar dari timestamp</button><button class="secondary" id="saveReview" type="button">Simpan koreksi</button><button id="approveReview" type="button">Setujui untuk perakitan</button></div>
       <div class="status" id="reviewStatus">Belum ada hasil transkripsi yang dimuat. Impor JSON Whisper agar subtitle memakai timestamp VO.</div>
       <div id="reviewPreview" class="review-preview" hidden><img id="reviewPreviewImage" alt="Pratinjau gambar pada waktu VO"><div><div class="review-small">PRATINJAU BERDASARKAN WAKTU VO</div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle" style="font-size:1.05rem;font-weight:750;margin-top:12px;color:#f1d4bb">Subtitle muncul di sini</div><div id="reviewPreviewScene" class="review-small"></div></div></div>
-      <h3 style="font-size:.95rem;margin:18px 0 6px">Subtitle — teks dan timestamp kata</h3><div id="reviewSubtitleList"></div>
-      <h3 style="font-size:.95rem;margin:18px 0 6px">Pilih gambar untuk setiap kalimat</h3><div class="review-small">Setiap baris mengikuti timestamp hasil Whisper. Pilih ilustrasi dari daftar gambar di atas; waktu tampil dan perpindahan gambar akan diatur otomatis sampai kalimat berikutnya.</div><div id="reviewSceneList"></div>
+      <h3 style="font-size:.95rem;margin:18px 0 6px">Subtitle, timestamp, dan pilihan gambar</h3><div class="review-small">Pilih gambar langsung di samping waktu mulai setiap kalimat. Thumbnail menunjukkan gambar yang sedang dipilih.</div><div id="reviewSubtitleList"></div><div id="reviewSceneList" hidden></div>
     </section>
 
     <section class="panel">
@@ -1069,38 +1068,16 @@
         const start=document.createElement('input');start.type='text';start.inputMode='decimal';start.value=formatReviewTime(cue.start);start.setAttribute('aria-label','Waktu mulai subtitle '+(index+1));
         const end=document.createElement('input');end.type='text';end.inputMode='decimal';end.value=formatReviewTime(cue.end);end.setAttribute('aria-label','Waktu akhir subtitle '+(index+1));
         const text=document.createElement('textarea');text.value=cue.text||'';text.setAttribute('aria-label','Teks subtitle '+(index+1));
+        const scene=reviewState.scenes[index];const imgs=getReviewImages();const picker=document.createElement('div');picker.className='cue-image-picker';const thumb=document.createElement('img');thumb.className='cue-image-thumb';thumb.alt='Thumbnail gambar terpilih';const imageSelect=document.createElement('select');imageSelect.setAttribute('aria-label','Pilih gambar untuk kalimat '+(index+1));imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});if(scene&&imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);const updateThumb=()=>{const selected=imgs.find(img=>Number(img.scene)===Number(imageSelect.value));const url=selected&&(selected.public_url||selected.background_url);thumb.src=url||'';thumb.hidden=!url;};updateThumb();imageSelect.addEventListener('change',()=>{if(scene){scene.imageScene=Number(imageSelect.value);reviewState.approved=false;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();updateReviewPreview();}});picker.append(thumb,imageSelect);
         start.addEventListener('change',()=>{const parsed=parseReviewTime(start.value);if(Number.isFinite(parsed))cue.start=Math.max(0,parsed);else start.value=formatReviewTime(cue.start);syncReviewSceneRows();reviewState.approved=false;renderReview();refreshAssemblerStatus();});
         end.addEventListener('change',()=>{const parsed=parseReviewTime(end.value);cue.end=Number.isFinite(parsed)?Math.max(cue.start+.05,parsed):Math.max(cue.start+.05,cue.end);reviewState.approved=false;renderReview();refreshAssemblerStatus();});
         text.addEventListener('input',()=>{cue.text=text.value;if(reviewState.scenes[index])reviewState.scenes[index].segmentVo=cue.text;reviewState.approved=false;refreshAssemblerStatus();});
         const tools=document.createElement('div');tools.style.cssText='grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap';
         const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah subtitle';split.addEventListener('click',()=>{const words=String(cue.text).trim().split(/\\s+/);if(words.length<2)return;const cut=Math.ceil(words.length/2),mid=(cue.start+cue.end)/2,firstText=words.slice(0,cut).join(' '),secondText=words.slice(cut).join(' '),priorScene=reviewState.scenes[index]?{...reviewState.scenes[index]}:null;reviewState.subtitleCues.splice(index,1,{start:cue.start,end:mid,text:firstText},{start:mid,end:cue.end,text:secondText});if(priorScene)reviewState.scenes.splice(index,1,{...priorScene,start:cue.start,segmentVo:firstText},{...priorScene,start:mid,segmentVo:secondText});syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
         const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.subtitleCues.length-1;merge.addEventListener('click',()=>{const next=reviewState.subtitleCues[index+1];cue.end=next.end;cue.text=(cue.text+' '+next.text).trim();reviewState.subtitleCues.splice(index+1,1);reviewState.scenes.splice(index+1,1);syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
-        tools.append(split,merge);row.append(start,end,text,tools);subtitleRoot.append(row);
+        tools.append(split,merge);row.append(start,picker,end,text,tools);subtitleRoot.append(row);
       });
-      const imgs=getReviewImages();
-      reviewState.scenes.forEach((scene,index)=>{
-        const row=document.createElement('div');row.className='review-row';
-        const head=document.createElement('div');head.className='review-row-head';
-        const title=document.createElement('strong');
-        const next=reviewState.scenes[index+1];
-        const end=next?Number(next.start):Number(reviewState.duration)||Number($('voicePlayer').duration)||null;
-        const formatTime=formatReviewTime;
-        title.textContent=formatTime(scene.start)+' – '+(end!==null?formatTime(end):'akhir VO');
-        const imageSelect=document.createElement('select');imageSelect.className='review-image-select';imageSelect.setAttribute('aria-label','Pilih gambar untuk timestamp '+formatTime(scene.start));imageSelect.style.cssText='width:min(48%,190px);padding:9px;border-radius:8px;background:#202630;color:#f2f2f2;border:1px solid #59616d;font:inherit';
-        imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});
-        if(imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);
-        const note=document.createElement('div');note.className='review-small';
-        const updateNote=()=>{note.textContent='Gambar '+scene.imageScene+' tampil mulai '+formatTime(scene.start)+' hingga timestamp berikutnya.';};
-        updateNote();
-        imageSelect.addEventListener('change',()=>{
-          scene.imageScene=Number(imageSelect.value);reviewState.approved=false;
-          safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));
-          refreshAssemblerStatus();updateReviewPreview();updateNote();
-        });
-        head.append(title,imageSelect);
-        const sentence=document.createElement('div');sentence.className='review-small';sentence.style.margin='8px 0 4px';sentence.textContent=scene.segmentVo||'Kalimat '+(index+1);
-        row.append(head,sentence,note);sceneRoot.append(row);
-      });
+      sceneRoot.replaceChildren();
       $('reviewPreview').hidden=!reviewState.scenes.length;
       if(reviewState.scenes.length){const audio=$('reviewAudio');const voice=safeStorage.getItem('whatif_last_voice_url');if(voice&&audio.src!==voice)audio.src=voice;updateReviewPreview();}
     }
