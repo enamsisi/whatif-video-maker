@@ -1168,7 +1168,20 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
   const existing = cache.get(jobKey);
   if (existing) {
     const saved = JSON.parse(existing);
-    if (saved.status === "queued" || saved.status === "in_progress" || saved.status === "completed") return;
+    if (saved.status === "completed") return;
+    if (saved.status === "queued" || saved.status === "in_progress") {
+      const age = Date.now() - Date.parse(saved.startedAt || "");
+      if (Number.isFinite(age) && age < 5 * 60 * 1000) return;
+      // Hindari status antrean palsu yang menggantung bila dispatch sebelumnya tidak pernah membuat run.
+      const checkResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/runs?event=workflow_dispatch&per_page=30");
+      const checkRuns = JSON.parse(checkResponse.getContentText()).workflow_runs || [];
+      const activeRun = checkRuns.find(item =>
+        String(item.display_title || "") === "Transcribe VO " + jobId &&
+        item.status !== "completed"
+      );
+      if (activeRun) return;
+      cache.remove(jobKey);
+    }
   }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) throw new Error("Antrean transkripsi sedang sibuk. Coba lagi sebentar.");
