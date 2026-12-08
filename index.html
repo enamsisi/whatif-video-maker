@@ -343,15 +343,13 @@
           return;
         }
         requestProjectLoad(result => {
-          const keys = Object.keys(data);
+          // Verify only meaningful project content. UI status/progress keys are not project data.
+          const criticalKeys = ['whatif_idea','whatif_script','whatif_review_state','whatif_storyboard','whatif_last_voice_url','whatif_last_images'];
+          const keysToVerify = criticalKeys.filter(key => String(data[key] == null ? '' : data[key]).trim() !== '');
           const verified = result && result.ok &&
-            keys.every(key => {
+            keysToVerify.every(key => {
               if (!result.data || !Object.prototype.hasOwnProperty.call(result.data, key)) return false;
-              const submitted = String(data[key] == null ? '' : data[key]);
-              const stored = String(result.data[key] == null ? '' : result.data[key]);
-              // The backend deliberately protects an existing idea/narration from blank saves.
-              if ((key === 'whatif_idea' || key === 'whatif_script') && submitted.trim() === '' && stored.trim() !== '') return true;
-              return stored === submitted;
+              return String(result.data[key] == null ? '' : result.data[key]) === String(data[key]);
             });
           finish(verified
             ? 'Progres tersimpan dan terverifikasi di server · ' + new Date().toLocaleTimeString('id-ID')
@@ -397,6 +395,18 @@
           // Apply restored values to visible fields immediately; do not depend on a second page reload.
           loadDraft();
           updateVoiceOverButtonState();
+          // Render restored project content from the actual saved data, not from progress flags.
+          const restoredReview = safeJsonParse(safeStorage.getItem('whatif_review_state') || 'null', null);
+          if (restoredReview && Array.isArray(restoredReview.subtitleCues)) {
+            Object.assign(reviewState, restoredReview);
+            if (!Array.isArray(reviewState.groups) || !reviewState.groups.length) {
+              reviewState.groups = reviewState.subtitleCues.map((cue, index) => ({cueIndices:[index]}));
+            }
+            syncReviewSceneRows();
+            renderReview();
+          }
+          const restoredImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
+          renderSceneImages(Array.isArray(restoredImages) ? restoredImages : []);
           const restoredVoice = restoreSavedVoiceOver();
           if (!restoredVoice) {
             $('voiceStatus').textContent = $('script').value.trim()
