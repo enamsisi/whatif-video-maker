@@ -4,59 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#17191d">
-<title>WHAT IF? — Uji Audio R2</title>
+<title>WHAT IF? — Uji Subtitle VO</title>
 <style>
 :root{color-scheme:dark;--bg:#17191d;--panel:#22252b;--muted:#aaa49b;--accent:#c18b65;--line:#3a3e45}
 *{box-sizing:border-box}body{margin:0;padding:22px 16px;background:var(--bg);color:#eee9e1;font:16px/1.55 system-ui,sans-serif}
-main{max-width:650px;margin:auto}.eyebrow{color:var(--accent);font-size:.75rem;font-weight:800;letter-spacing:.14em}
+main{max-width:720px;margin:auto}.eyebrow{color:var(--accent);font-size:.75rem;font-weight:800;letter-spacing:.14em}
 h1{font-size:2rem;margin:8px 0}.muted{color:var(--muted);font-size:.92rem}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
 button,a{display:inline-block;border:0;border-radius:9px;padding:12px 16px;background:#a97652;color:#fff;text-decoration:none;font-weight:700;font-size:.92rem}
-button:disabled{opacity:.5}audio{width:100%;margin-top:16px}
-.status{margin-top:14px;color:#d7c8b9;overflow-wrap:anywhere}.status.error{color:#ffad9d}.status.ok{color:#a9d5ad}
-.meta{font-size:.85rem;color:var(--muted);margin-top:10px}
+button.secondary{background:#353941}button:disabled{opacity:.48}
+audio{width:100%;margin-top:16px}.status{margin-top:14px;color:#d7c8b9;overflow-wrap:anywhere}.status.error{color:#ffad9d}.status.ok{color:#a9d5ad}
+.meta{font-size:.85rem;color:var(--muted);margin-top:10px}.bar{height:7px;background:#3a3e45;border-radius:8px;overflow:hidden;margin-top:10px}.bar>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+textarea{width:100%;min-height:130px;background:#17191d;color:#eee;border:1px solid var(--line);border-radius:8px;padding:12px;font: .9rem/1.5 monospace}
+table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line)}th{color:#d9b394}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
 </style>
 </head>
 <body>
 <main>
 <div class="eyebrow">WHAT IF? / EKSPERIMEN</div>
-<h1>Uji pengambilan VO dari R2</h1>
-<p class="muted">Halaman ini mengambil alamat voice-over terakhir yang disimpan WHAT IF di browser, lalu mengunduh audio langsung dari R2. Belum menjalankan transkripsi.</p>
+<h1>Uji subtitle dari VO</h1>
+<p class="muted">Mengambil voice-over terakhir dari R2, lalu menjalankan Whisper secara lokal di browser. Audio tidak dikirim ke API transkripsi. Model AI diunduh dari Hugging Face saat pertama kali dipakai.</p>
 <section class="panel">
-<button id="load" type="button">Ambil VO terakhir dari R2</button>
-<div id="status" class="status" role="status">Tekan tombol untuk mengambil voice-over terakhir.</div>
+<div class="actions"><button id="load">Ambil VO terakhir dari R2</button><button id="transcribe" class="secondary" disabled>Transkripsikan VO</button></div>
+<div id="status" class="status">Mulai dengan mengambil VO terakhir.</div>
+<div class="bar"><div id="progress"></div></div>
 <div id="meta" class="meta"></div>
 <audio id="player" controls preload="none" hidden></audio>
 </section>
+<section class="panel">
+<strong>Hasil transkripsi</strong>
+<p class="muted">Whisper akan mencoba mengenali bahasa Indonesia dan menghasilkan timestamp tiap kata. Timestamp ini masih perkiraan model, bukan forced alignment.</p>
+<textarea id="transcript" placeholder="Hasil transkripsi akan muncul di sini..." readonly></textarea>
+<div class="actions"><button id="downloadSrt" class="secondary" disabled>Unduh subtitle SRT</button><button id="downloadJson" class="secondary" disabled>Unduh timestamp JSON</button></div>
+<div id="wordTable"></div>
+</section>
 <p class="muted"><a href="./">Kembali ke WHAT IF?</a></p>
 </main>
-<script>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
 const $=id=>document.getElementById(id);
+let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='';
+const MODEL='onnx-community/whisper-tiny';
+env.allowLocalModels=false;
+env.useBrowserCache=true;
+function setStatus(message,type=''){const el=$('status');el.className='status '+type;el.textContent=message;}
+function setProgress(value){$('progress').style.width=Math.max(0,Math.min(100,value))+'%';}
+function stamp(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),z=ms%1000;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(z).padStart(3,'0');}
+function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function makeSrt(chunks){return chunks.map((w,i)=>(i+1)+'\n'+stamp(w.timestamp[0])+' --> '+stamp(w.timestamp[1])+'\n'+w.text.trim()+'\n').join('\n');}
+function renderWords(chunks){
+ const table=document.createElement('table');table.innerHTML='<thead><tr><th>Mulai</th><th>Selesai</th><th>Kata</th></tr></thead>';
+ const body=document.createElement('tbody');
+ chunks.forEach(w=>{const tr=document.createElement('tr');[w.timestamp?.[0],w.timestamp?.[1],w.text].forEach((v,i)=>{const td=document.createElement('td');td.textContent=i<2?(Number.isFinite(v)?v.toFixed(2)+' dtk':'—'):String(v||'');tr.appendChild(td);});body.appendChild(tr);});
+ table.appendChild(body);$('wordTable').replaceChildren(table);
+}
 $('load').addEventListener('click',async()=>{
- const button=$('load'),status=$('status'),meta=$('meta'),player=$('player');
- button.disabled=true;status.className='status';status.textContent='Mencari alamat VO terakhir di penyimpanan browser...';meta.textContent='';player.hidden=true;player.removeAttribute('src');
+ const button=$('load');button.disabled=true;$('transcribe').disabled=true;setProgress(0);setStatus('Mencari alamat VO terakhir di penyimpanan browser...');
  try{
-  let url='';
-  try{url=localStorage.getItem('whatif_last_voice_url')||'';}catch(e){throw new Error('Penyimpanan browser tidak dapat diakses. Buka halaman ini dari browser yang sama dengan WHAT IF.');}
-  if(!url)throw new Error('Alamat VO terakhir tidak ditemukan. Buka WHAT IF, buat voice-over, lalu kembali ke halaman uji ini.');
-  if(!/^https:\/\//i.test(url))throw new Error('Alamat VO tersimpan bukan URL HTTPS yang valid.');
-  status.textContent='Mengambil file audio dari Cloudflare R2...';
+  const url=localStorage.getItem('whatif_last_voice_url')||'';
+  if(!url)throw new Error('Alamat VO tidak ditemukan. Buka WHAT IF dan buat voice-over terlebih dahulu.');
   const response=await fetch(url,{mode:'cors',cache:'no-store'});
   if(!response.ok)throw new Error('R2 mengembalikan HTTP '+response.status+'.');
-  const blob=await response.blob();
-  if(!blob.size)throw new Error('File audio dari R2 kosong.');
-  const objectUrl=URL.createObjectURL(blob);
-  player.src=objectUrl;player.hidden=false;player.load();
-  status.className='status ok';status.textContent='Berhasil! Voice-over berhasil diambil dari R2 dan siap diputar.';
-  meta.textContent='Ukuran file: '+(blob.size/1024/1024).toFixed(2)+' MB • Tipe: '+(blob.type||'tidak diketahui');
- }catch(error){
-  status.className='status error';
-  const message=error&&error.message?error.message:String(error);
-  status.textContent=message.includes('Failed to fetch')||message.includes('NetworkError')
-   ?'Gagal mengambil audio. Kemungkinan CORS R2 belum mengizinkan domain GitHub Pages, atau koneksi terputus. Detail: '+message
-   :'Gagal: '+message;
- }finally{button.disabled=false;}
+  audioBlob=await response.blob();if(!audioBlob.size)throw new Error('File audio kosong.');
+  if(audioObjectUrl)URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=URL.createObjectURL(audioBlob);
+  $('player').src=audioObjectUrl;$('player').hidden=false;$('player').load();
+  $('meta').textContent='Audio: '+(audioBlob.size/1024/1024).toFixed(2)+' MB • '+(audioBlob.type||'format audio');
+  $('transcribe').disabled=false;setStatus('VO berhasil diambil dari R2. Siap ditranskripsikan.','ok');
+ }catch(e){setStatus('Gagal mengambil VO: '+(e.message||e),'error');}
+ finally{button.disabled=false;}
 });
+$('transcribe').addEventListener('click',async()=>{
+ if(!audioBlob)return;
+ const button=$('transcribe');button.disabled=true;$('load').disabled=true;$('downloadSrt').disabled=true;$('downloadJson').disabled=true;
+ $('transcript').value='';$('wordTable').replaceChildren();setProgress(2);
+ try{
+  if(!transcriber){
+   setStatus('Mengunduh mesin Whisper dan model Tiny. Pertama kali bisa memerlukan waktu dan data cukup besar...');
+   transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q8',device:'wasm',progress_callback:p=>{
+    if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper: '+p.file+' ('+Math.round(p.progress)+'%)');}
+    else if(p.status==='done')setStatus('Komponen model siap. Menyiapkan audio...');
+   }});
+  }
+  setProgress(100);setStatus('Membaca dan menyiapkan audio untuk Whisper...');
+  const bytes=await audioBlob.arrayBuffer();
+  const ctx=new AudioContext();
+  const decoded=await ctx.decodeAudioData(bytes.slice(0));
+  const targetLength=Math.ceil(decoded.duration*16000);
+  const offline=new OfflineAudioContext(1,targetLength,16000);
+  const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start(0);
+  const resampled=await offline.startRendering();const samples=resampled.getChannelData(0);
+  await ctx.close();
+  setStatus('Whisper sedang mengenali ucapan dan memperkirakan waktu tiap kata. HP mungkin terasa berat...');
+  const result=await transcriber(samples,{sampling_rate:16000,language:'indonesian',task:'transcribe',return_timestamps:'word',chunk_length_s:30,stride_length_s:5});
+  transcriptResult=result;$('transcript').value=result.text||'';
+  wordChunks=(result.chunks||[]).filter(x=>Array.isArray(x.timestamp)&&Number.isFinite(x.timestamp[0])&&Number.isFinite(x.timestamp[1]));
+  if(!wordChunks.length)throw new Error('Transkripsi menghasilkan teks, tetapi timestamp kata tidak tersedia. Model mungkin tidak mengeluarkan alignment.');
+  renderWords(wordChunks);$('downloadSrt').disabled=false;$('downloadJson').disabled=false;setProgress(100);
+  setStatus('Berhasil! '+wordChunks.length+' potongan kata memiliki timestamp. Periksa hasilnya terhadap audio.','ok');
+ }catch(e){console.error(e);setStatus('Transkripsi gagal: '+(e.message||e)+'. Jika HP kehabisan memori atau browser menutup halaman, coba VO yang lebih pendek.','error');}
+ finally{button.disabled=false;$('load').disabled=false;}
+});
+$('downloadSrt').addEventListener('click',()=>download('whatif-subtitle-test.srt',makeSrt(wordChunks),'text/plain;charset=utf-8'));
+$('downloadJson').addEventListener('click',()=>download('whatif-word-timestamps.json',JSON.stringify({text:transcriptResult?.text||'',chunks:wordChunks},null,2),'application/json'));
 </script>
 </body>
 </html>
