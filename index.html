@@ -1342,8 +1342,8 @@
       const { FFmpeg } = await import(packageBase+'/index.js');
       const ffmpeg = new FFmpeg();
       const cdnBases=[
-        {name:'jsDelivr',worker:'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd'},
-        {name:'unpkg',worker:'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd'}
+        {name:'jsDelivr',worker:'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm'},
+        {name:'unpkg',worker:'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm',core:'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm'}
       ];
       let classWorkerBlobURL='';
       let coreBlobURL='';
@@ -1372,7 +1372,7 @@
             if(!coreResponse.ok||!wasmResponse.ok)throw new Error('file mesin gagal diunduh (JS '+coreResponse.status+', WASM '+wasmResponse.status+')');
             coreBlobURL=URL.createObjectURL(new Blob([await coreResponse.arrayBuffer()],{type:'text/javascript'}));
             wasmBlobURL=URL.createObjectURL(new Blob([await wasmResponse.arrayBuffer()],{type:'application/wasm'}));
-            $('renderStatus').textContent='Memuat mesin konversi MP4 dari '+cdn.name+' (maksimal 2 menit)...';
+            $('renderStatus').textContent='Memuat mesin konversi MP4 versi ESM dari '+cdn.name+' (maksimal 2 menit)...';
             await withTimeout(ffmpeg.load({classWorkerURL:classWorkerBlobURL,coreURL:coreBlobURL,wasmURL:wasmBlobURL}),120000,'Pemuatan mesin MP4 macet lebih dari 2 menit.');
             loaded=true;
             break;
