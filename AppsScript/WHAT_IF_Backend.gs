@@ -1,6 +1,8 @@
 const MODEL = "gemini-3.5-flash-lite";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
 const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
+const TRANSCRIPTION_CACHE_PREFIX = "whatif_transcription_job_";
+const TRANSCRIPTION_RESULT_PREFIX = "whatif_transcription_result_";
 
 function jsonp_(callback, result) {
   return ContentService
@@ -66,6 +68,18 @@ function doGet(e) {
     return jsonp_(callback, JSON.parse(cached));
   }
 
+  if (action === "transcriptionStatus") {
+    const jobId = String(params.jobId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) {
+      return jsonp_(callback, { ok: false, status: "failed", error: "ID pekerjaan transkripsi tidak valid." });
+    }
+    try {
+      return jsonp_(callback, getTranscriptionStatus_(jobId));
+    } catch (transcriptionError) {
+      return jsonp_(callback, { ok: false, status: "failed", error: transcriptionError.message || "Gagal membaca hasil transkripsi." });
+    }
+  }
+
   let result;
 
   try {
@@ -119,6 +133,16 @@ function doPost(e) {
       body = JSON.parse(e.parameter.payload);
     } else if (e && e.postData && e.postData.contents) {
       body = JSON.parse(e.postData.contents || "{}");
+    }
+
+    if (body.type === "transcriptionStart") {
+      const jobId = String(body.jobId || "");
+      const audioUrl = String(body.audioUrl || "").trim();
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan transkripsi tidak valid.");
+      validateTranscriptionAudioUrl_(audioUrl, jobId);
+      startTranscriptionWorkflow_(jobId, audioUrl);
+      return ContentService.createTextOutput("TRANSCRIPTION_JOB_RECEIVED")
+        .setMimeType(ContentService.MimeType.TEXT);
     }
 
     if (body.type === "voiceoverStart") {
@@ -1103,4 +1127,126 @@ function awsEncode_(value) {
   return encodeURIComponent(String(value)).replace(/[!'()*]/g, function (character) {
     return "%" + character.charCodeAt(0).toString(16).toUpperCase();
   });
+}
+
+
+// --- GitHub Actions Whisper transcription bridge ---
+function githubApiRequest_(path, options) {
+  const token = PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
+  if (!token) throw new Error("Token GitHub belum disimpan. Tambahkan GITHUB_TOKEN di Script Properties Apps Script.");
+  const response = UrlFetchApp.fetch("https://api.github.com" + path, Object.assign({
+    method: "get",
+    headers: {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    },
+    muteHttpExceptions: true
+  }, options || {}));
+  const code = response.getResponseCode();
+  const body = response.getContentText();
+  if (code < 200 || code >= 300) {
+    let detail = body;
+    try { const parsed = JSON.parse(body); detail = parsed.message || body; } catch (_) {}
+    throw new Error("GitHub API (" + code + "): " + String(detail).slice(0, 300));
+  }
+  return response;
+}
+
+function validateTranscriptionAudioUrl_(audioUrl, jobId) {
+  if (!audioUrl || audioUrl.length > 2048) throw new Error("URL voice-over tidak valid.");
+  let parsed;
+  try { parsed = new URL(audioUrl); } catch (_) { throw new Error("URL voice-over tidak valid."); }
+  if (parsed.protocol !== "https:" || !/^[a-z0-9-]+\\.r2\\.dev$/i.test(parsed.hostname)) {
+    throw new Error("Transkripsi hanya menerima URL HTTPS publik dari Cloudflare R2.");
+  }
+  if (!/^\\/whatif-audio\\/voiceover\\.wav$/i.test(parsed.pathname)) {
+    throw new Error("File yang dikirim bukan voice-over WHAT IF dari R2.");
+  }
+  const version = parsed.searchParams.get("v");
+  if (version && version !== jobId) throw new Error("ID pekerjaan tidak cocok dengan file voice-over.");
+}
+
+function startTranscriptionWorkflow_(jobId, audioUrl) {
+  const cache = CacheService.getScriptCache();
+  const jobKey = TRANSCRIPTION_CACHE_PREFIX + jobId;
+  const existing = cache.get(jobKey);
+  if (existing) {
+    const saved = JSON.parse(existing);
+    if (saved.status === "queued" || saved.status === "in_progress" || saved.status === "completed") return;
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw new Error("Antrean transkripsi sedang sibuk. Coba lagi sebentar.");
+  try {
+    const countKey = "whatif_transcription_dispatch_hour";
+    const count = Number(cache.get(countKey) || 0);
+    if (count >= 5) throw new Error("Batas keamanan tercapai: maksimal 5 transkripsi per jam. Coba lagi nanti.");
+    cache.put(countKey, String(count + 1), 3600);
+    cache.put(jobKey, JSON.stringify({ ok: true, status: "queued", jobId: jobId, startedAt: new Date().toISOString() }), 21600);
+    const payload = {
+      ref: "main",
+      inputs: { audio_url: audioUrl, job_id: jobId }
+    };
+    try {
+      githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/dispatches", {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify(payload)
+      });
+    } catch (error) {
+      cache.remove(jobKey);
+      cache.put(countKey, String(Math.max(0, count)), 3600);
+      throw error;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getTranscriptionStatus_(jobId) {
+  const cache = CacheService.getScriptCache();
+  const resultKey = TRANSCRIPTION_RESULT_PREFIX + jobId;
+  const cachedResult = cache.get(resultKey);
+  if (cachedResult) return JSON.parse(cachedResult);
+  const jobKey = TRANSCRIPTION_CACHE_PREFIX + jobId;
+  const cachedJob = cache.get(jobKey);
+  if (!cachedJob) {
+    if (!PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) {
+      return { ok: false, status: "needs_token", error: "Token GitHub belum disimpan di Script Properties Apps Script." };
+    }
+    return { ok: false, status: "not_found", error: "Pekerjaan transkripsi belum ditemukan. Jalankan transkripsi dari aplikasi." };
+  }
+  const job = JSON.parse(cachedJob);
+  const encodedTitle = encodeURIComponent("Transcribe VO " + jobId);
+  const runsResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/workflows/transcribe-voiceover.yml/runs?event=workflow_dispatch&per_page=30");
+  const runs = (JSON.parse(runsResponse.getContentText()).workflow_runs || []);
+  const run = runs.find(item => String(item.display_title || "") === "Transcribe VO " + jobId);
+  if (!run) {
+    const started = Date.parse(job.startedAt || "");
+    if (started && Date.now() - started > 15 * 60 * 1000) {
+      return { ok: false, status: "failed", error: "GitHub tidak menemukan proses transkripsi setelah 15 menit. Coba jalankan ulang." };
+    }
+    return { ok: true, status: "queued", jobId: jobId, message: "Menunggu GitHub Actions memulai Whisper..." };
+  }
+  if (run.status !== "completed") {
+    return { ok: true, status: run.status === "queued" ? "queued" : "in_progress", jobId: jobId, message: "Whisper sedang memproses voice-over di GitHub Actions." };
+  }
+  if (run.conclusion !== "success") {
+    return { ok: false, status: "failed", jobId: jobId, error: "Proses Whisper berakhir dengan status " + String(run.conclusion || "unknown") + ". Buka riwayat GitHub Actions untuk detail." };
+  }
+  const artifactsResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/runs/" + run.id + "/artifacts");
+  const artifacts = (JSON.parse(artifactsResponse.getContentText()).artifacts || []);
+  const artifact = artifacts.find(item => item.name === "whatif-subtitles-" + run.id && !item.expired);
+  if (!artifact) throw new Error("Proses Whisper selesai, tetapi file hasil transcription.json tidak ditemukan.");
+  const zipResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/artifacts/" + artifact.id + "/zip");
+  const files = Utilities.unzip(zipResponse.getBlob());
+  const jsonFile = files.find(file => /(^|\\/)transcription\\.json$/i.test(file.getName()));
+  if (!jsonFile) throw new Error("transcription.json tidak ditemukan di dalam artifact GitHub.");
+  const transcription = JSON.parse(jsonFile.getDataAsString("UTF-8"));
+  const result = { ok: true, status: "completed", jobId: jobId, transcription: transcription };
+  const serialized = JSON.stringify(result);
+  if (serialized.length > 95000) throw new Error("Hasil transkripsi terlalu besar untuk dikirim ke editor.");
+  cache.put(resultKey, serialized, 21600);
+  cache.put(jobKey, JSON.stringify({ ok: true, status: "completed", jobId: jobId, runId: run.id }), 21600);
+  return result;
 }
