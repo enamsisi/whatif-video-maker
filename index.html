@@ -960,7 +960,7 @@
         const indices=Array.isArray(group.cueIndices)?group.cueIndices:[];
         const first=cues[indices[0]],last=cues[indices[indices.length-1]];
         const text=indices.map(i=>cues[i]&&cues[i].text||'').join(' ').replace(/\s+/g,' ').trim();
-        return {scene:index+1,start:first?Number(first.start)||0:0,end:last?Number(last.end)||0:0,imageScene:index+1,storyboardScene:index+1,segmentVo:text,cueIndices:indices.slice(),order:index};
+        return {scene:index+1,start:first?Number(first.start)||0:0,end:last?Number(last.end)||0,imageScene:index+1,storyboardScene:index+1,segmentVo:typeof group.editedText==='string'?group.editedText:text,cueIndices:indices.slice(),order:index};
       });
     }
     function invalidateSceneAssets(){
@@ -983,13 +983,26 @@
         const head=document.createElement('div');head.className='review-row-head';
         const title=document.createElement('strong');title.textContent='Kelompok '+(index+1)+' · '+formatReviewTime(scene.start)+' – '+formatReviewTime(scene.end);
         const count=document.createElement('span');count.className='review-small';count.textContent=group.cueIndices.length+' bagian ucapan';head.append(title,count);
-        const text=document.createElement('p');text.style.cssText='margin:8px 0 12px;color:#e8e0d6';text.textContent=scene.segmentVo;
+        const textLabel=document.createElement('label');textLabel.textContent='Narasi kelompok (bisa dikoreksi)';textLabel.style.cssText='display:block;margin:10px 0 5px;color:#c9bfb3;font-size:13px';
+        const text=document.createElement('textarea');text.value=scene.segmentVo;text.rows=3;text.style.cssText='width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px;border:1px solid #65594e;border-radius:8px;background:#171513;color:#fff;font:inherit;resize:vertical';
+        text.addEventListener('input',()=>{group.editedText=text.value;reviewState.approved=false;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();});
+        const cueDetails=document.createElement('details');cueDetails.style.cssText='margin:4px 0 12px;padding:8px;border:1px solid #4d443c;border-radius:8px';
+        const cueSummary=document.createElement('summary');cueSummary.textContent='Edit timestamp dan teks ucapan ('+group.cueIndices.length+' bagian)';cueSummary.style.cursor='pointer';cueDetails.append(cueSummary);
+        group.cueIndices.forEach((cueIndex,partIndex)=>{const cue=reviewState.subtitleCues[cueIndex];if(!cue)return;
+          const cueRow=document.createElement('div');cueRow.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px';
+          const startWrap=document.createElement('label');startWrap.textContent='Mulai (detik)';const startInput=document.createElement('input');startInput.type='number';startInput.step='0.01';startInput.min='0';startInput.value=Number(cue.start).toFixed(2);startInput.style.width='100%';
+          const endWrap=document.createElement('label');endWrap.textContent='Selesai (detik)';const endInput=document.createElement('input');endInput.type='number';endInput.step='0.01';endInput.min='0';endInput.value=Number(cue.end).toFixed(2);endInput.style.width='100%';
+          const cueTextWrap=document.createElement('label');cueTextWrap.textContent='Teks ucapan';cueTextWrap.style.cssText='grid-column:1/-1';const cueText=document.createElement('textarea');cueText.rows=2;cueText.value=cue.text;cueText.style.cssText='width:100%;box-sizing:border-box;margin-top:4px';
+          const updateCue=()=>{const start=Number(startInput.value),end=Number(endInput.value);if(Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end>start){cue.start=start;cue.end=end;cue.text=cueText.value;group.editedText=undefined;reviewState.approved=false;renderReview();reviewStatus('Timestamp dan teks ucapan diperbarui.',true);}else{reviewStatus('Waktu tidak valid. Waktu selesai harus lebih besar dari waktu mulai.');}};
+          startInput.addEventListener('change',updateCue);endInput.addEventListener('change',updateCue);cueText.addEventListener('change',updateCue);
+          startWrap.append(startInput);endWrap.append(endInput);cueTextWrap.append(cueText);cueRow.append(startWrap,endWrap,cueTextWrap);cueDetails.append(cueRow);
+        });
         const tools=document.createElement('div');tools.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
         const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.groups.length-1;
         merge.addEventListener('click',()=>{const next=reviewState.groups[index+1];group.cueIndices=group.cueIndices.concat(next.cueIndices);reviewState.groups.splice(index+1,1);invalidateSceneAssets();renderReview();reviewStatus('Kelompok digabung. Storyboard dan gambar lama perlu dibuat ulang.',true);});
         const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah kelompok';split.disabled=group.cueIndices.length<2;
         split.addEventListener('click',()=>{const cut=Math.ceil(group.cueIndices.length/2),first=group.cueIndices.slice(0,cut),second=group.cueIndices.slice(cut);reviewState.groups.splice(index,1,{cueIndices:first},{cueIndices:second});invalidateSceneAssets();renderReview();reviewStatus('Kelompok dipecah. Storyboard dan gambar lama perlu dibuat ulang.',true);});
-        tools.append(merge,split);row.append(head,text,tools);root.append(row);
+        tools.append(merge,split);row.append(head,textLabel,text,cueDetails,tools);root.append(row);
       });
       $('reviewPreview').hidden=true;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();
     }
