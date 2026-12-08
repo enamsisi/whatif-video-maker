@@ -262,12 +262,32 @@
         audio.load();
       });
     }
-    function renderSceneImages(images){
-      safeStorage.setItem('whatif_last_images', JSON.stringify(images));
+    function getStoryboardBlock(sceneNumber){
+      const raw=String($('storyboard').value||'').replace(/\r/g,'');
+      const blocks=raw.split(/(?=^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|)/mi)
+        .filter(block=>/^\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|/mi.test(block));
+      return blocks.find(block=>{
+        const match=block.match(/^\s*(?:GAMBAR|ADEGAN)\s+(\d+)\s*\|/mi);
+        return Number(match&&match[1])===Number(sceneNumber);
+      })?.trim()||'';
+    }
+    function renderSceneImages(images, merge=false){
+      let visibleImages=Array.isArray(images)?images:[];
+      if(merge){
+        const existing=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]);
+        const merged=Array.isArray(existing)?existing.slice():[];
+        visibleImages.forEach(next=>{
+          const index=merged.findIndex(item=>Number(item.scene)===Number(next.scene));
+          if(index>=0)merged[index]={...merged[index],...next};
+          else merged.push(next);
+        });
+        visibleImages=merged.sort((a,b)=>Number(a.scene||0)-Number(b.scene||0));
+      }
+      safeStorage.setItem('whatif_last_images', JSON.stringify(visibleImages));
       refreshAssemblerStatus();
       const gallery = $('sceneGallery');
       gallery.replaceChildren();
-      images.forEach((scene, index) => {
+      visibleImages.forEach((scene, index) => {
         const sceneNumber = scene.scene || index + 1;
         const url = scene.public_url || scene.background_url;
         const card = document.createElement('article');
@@ -298,8 +318,21 @@
           missing.textContent = 'Gambar belum tersedia untuk adegan ini.';
           card.append(title, missing);
         }
+        const regenerate=document.createElement('button');
+        regenerate.type='button';
+        regenerate.className='secondary';
+        regenerate.textContent='Generate ulang';
+        const storyboardBlock=getStoryboardBlock(sceneNumber);
+        regenerate.disabled=!storyboardBlock;
+        regenerate.title=storyboardBlock?'Buat ulang hanya gambar adegan ini menggunakan storyboard saat ini.':'Storyboard untuk adegan ini tidak ditemukan.';
+        regenerate.addEventListener('click',()=>{
+          if(!storyboardBlock)return;
+          startImageGeneration(storyboardBlock,null,sceneNumber);
+        });
+        card.appendChild(regenerate);
         gallery.appendChild(card);
       });
+      if(typeof reviewState!=='undefined'&&reviewState.subtitleCues.length)renderReview();
     }
     function restoreSavedVoiceOver() {
       const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
@@ -603,15 +636,16 @@
       $('storyboardStatus').classList.toggle('busy', running);
       safeStorage.setItem('whatif_image_status', message);
     }
-    async function startImageGeneration(storyboardSnapshot, resumeJobId){
+    async function startImageGeneration(storyboardSnapshot, resumeJobId, singleSceneNumber){
       const isResume = !!resumeJobId;
+      const isSingleScene = singleSceneNumber !== undefined && singleSceneNumber !== null;
       const storyboard = String(storyboardSnapshot || '').trim();
       if(!isResume && !storyboard){
         setImageStatus('Storyboard masih kosong.');
         $('storyboard').focus();
         return;
       }
-      if(!isResume && !storyboardApproved){
+      if(!isResume && !isSingleScene && !storyboardApproved){
         setImageStatus('Setujui storyboard terlebih dahulu sebelum membuat gambar.');
         $('approveStoryboard').focus();
         return;
@@ -645,7 +679,7 @@
         if(settled) return;
         settled = true;
         safeStorage.setItem('whatif_image_job_failed', 'true');
-        resumeImageButton.hidden = false;
+        resumeImageButton.hidden = isSingleScene;
         setImageStatus('GAGAL — ' + message);
         $('imageStatus').classList.remove('busy');
         $('storyboardStatus').classList.remove('busy');
@@ -653,18 +687,18 @@
         cleanup();
       };
 
-      setImageStatus(isResume ? 'Melanjutkan antrean lama dari adegan yang gagal. Gambar yang sudah selesai tidak dibuat ulang...' : 'Menyiapkan antrean gambar di Google Apps Script...');
+      setImageStatus(isResume ? 'Melanjutkan antrean lama dari adegan yang gagal. Gambar yang sudah selesai tidak dibuat ulang...' : (isSingleScene ? 'Menyiapkan generate ulang gambar adegan ' + singleSceneNumber + '...' : 'Menyiapkan antrean gambar di Google Apps Script...'));
       safeStorage.setItem('whatif_active_image_job', jobId);
       safeStorage.setItem('whatif_last_image_job', jobId);
       safeStorage.setItem('whatif_image_job_failed', 'false');
       resumeImageButton.hidden = true;
 
-      if(!isResume){
-        // A new story starts a clean gallery; resuming preserves every completed scene.
+      if(!isResume && !isSingleScene){
+        // A new story starts a clean gallery; resuming or regenerating one scene preserves completed images.
         safeStorage.setItem('whatif_last_images', '[]');
         $('sceneGallery').replaceChildren();
       }
-      if (typeof assemblyState !== 'undefined') {
+      if (!isSingleScene && typeof assemblyState !== 'undefined') {
         assemblyState.clips = [];
         if (typeof renderMotionClipList === 'function') renderMotionClipList();
       }
@@ -710,7 +744,7 @@
               return;
             }
             if(Array.isArray(payload.images) && payload.images.length && payload.images.length !== lastProgressCount){
-              renderSceneImages(payload.images);
+              renderSceneImages(payload.images, isSingleScene);
               lastProgressCount = payload.images.length;
             }
             if(payload.status === 'completed'){
@@ -720,7 +754,7 @@
               }
               settled = true;
               const elapsed = Math.round((Date.now() - startedAt) / 1000);
-              setImageStatus(payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
+              setImageStatus(isSingleScene ? 'Adegan ' + singleSceneNumber + ' berhasil dibuat ulang. Gambar lain tetap dipertahankan (' + elapsed + ' detik).' : payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
               safeStorage.removeItem('whatif_active_image_job');
               safeStorage.setItem('whatif_last_image_job', jobId);
               safeStorage.setItem('whatif_image_job_failed', 'false');
