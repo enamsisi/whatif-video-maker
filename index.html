@@ -1062,22 +1062,35 @@
       if(!available.length)reviewStatus('Gambar belum ditemukan.');
     }
     function renderReview(){
-      const subtitleRoot=$('reviewSubtitleList'),sceneRoot=$('reviewSceneList');subtitleRoot.replaceChildren();sceneRoot.replaceChildren();
+      const subtitleRoot=$('reviewSubtitleList'),sceneRoot=$('reviewSceneList');
+      subtitleRoot.replaceChildren();sceneRoot.replaceChildren();
+      syncReviewSceneRows();
+      const imgs=getReviewImages();
       reviewState.subtitleCues.forEach((cue,index)=>{
+        const scene=reviewState.scenes[index];
         const row=document.createElement('div');row.className='review-cue';
         const start=document.createElement('input');start.type='text';start.inputMode='decimal';start.value=formatReviewTime(cue.start);start.setAttribute('aria-label','Waktu mulai subtitle '+(index+1));
         const end=document.createElement('input');end.type='text';end.inputMode='decimal';end.value=formatReviewTime(cue.end);end.setAttribute('aria-label','Waktu akhir subtitle '+(index+1));
         const text=document.createElement('textarea');text.value=cue.text||'';text.setAttribute('aria-label','Teks subtitle '+(index+1));
-        const scene=reviewState.scenes[index];const imgs=getReviewImages();const picker=document.createElement('div');picker.className='cue-image-picker';const thumb=document.createElement('img');thumb.className='cue-image-thumb';thumb.alt='Thumbnail gambar terpilih';const imageSelect=document.createElement('select');imageSelect.setAttribute('aria-label','Pilih gambar untuk kalimat '+(index+1));imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});if(scene&&imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);const updateThumb=()=>{const selected=imgs.find(img=>Number(img.scene)===Number(imageSelect.value));const url=selected&&(selected.public_url||selected.background_url);thumb.src=url||'';thumb.hidden=!url;};updateThumb();imageSelect.addEventListener('change',()=>{if(scene){scene.imageScene=Number(imageSelect.value);reviewState.approved=false;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshAssemblerStatus();updateReviewPreview();}});picker.append(thumb,imageSelect);
+        const range=document.createElement('div');range.className='review-time-range';range.style.cssText='grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+        const rangeLabel=document.createElement('strong');rangeLabel.textContent=formatReviewTime(cue.start)+' – '+formatReviewTime(reviewState.subtitleCues[index+1]?reviewState.subtitleCues[index+1].start:(reviewState.duration||cue.end));rangeLabel.style.cssText='font-size:.88rem;white-space:nowrap';
+        const picker=document.createElement('div');picker.className='cue-image-picker';picker.style.cssText='flex:1 1 180px;max-width:100%';
+        const thumb=document.createElement('img');thumb.className='cue-image-thumb';thumb.alt='Thumbnail gambar terpilih';thumb.loading='lazy';
+        const imageSelect=document.createElement('select');imageSelect.className='review-image-select';imageSelect.setAttribute('aria-label','Pilih gambar untuk kalimat '+(index+1));
+        imgs.forEach(img=>{const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar '+img.scene;imageSelect.append(option);});
+        if(imgs.some(img=>Number(img.scene)===Number(scene.imageScene)))imageSelect.value=String(scene.imageScene);
+        const refreshThumb=()=>{const chosen=imgs.find(img=>Number(img.scene)===Number(scene.imageScene));const url=chosen&&(chosen.public_url||chosen.background_url);thumb.src=url||'';thumb.hidden=!url;};
+        refreshThumb();
+        imageSelect.addEventListener('change',()=>{scene.imageScene=Number(imageSelect.value);reviewState.approved=false;safeStorage.setItem('whatif_review_state',JSON.stringify(reviewState));refreshThumb();refreshAssemblerStatus();updateReviewPreview();});
+        picker.append(thumb,imageSelect);range.append(rangeLabel,picker);
         start.addEventListener('change',()=>{const parsed=parseReviewTime(start.value);if(Number.isFinite(parsed))cue.start=Math.max(0,parsed);else start.value=formatReviewTime(cue.start);syncReviewSceneRows();reviewState.approved=false;renderReview();refreshAssemblerStatus();});
         end.addEventListener('change',()=>{const parsed=parseReviewTime(end.value);cue.end=Number.isFinite(parsed)?Math.max(cue.start+.05,parsed):Math.max(cue.start+.05,cue.end);reviewState.approved=false;renderReview();refreshAssemblerStatus();});
-        text.addEventListener('input',()=>{cue.text=text.value;if(reviewState.scenes[index])reviewState.scenes[index].segmentVo=cue.text;reviewState.approved=false;refreshAssemblerStatus();});
+        text.addEventListener('input',()=>{cue.text=text.value;scene.segmentVo=cue.text;reviewState.approved=false;refreshAssemblerStatus();});
         const tools=document.createElement('div');tools.style.cssText='grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap';
-        const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah subtitle';split.addEventListener('click',()=>{const words=String(cue.text).trim().split(/\\s+/);if(words.length<2)return;const cut=Math.ceil(words.length/2),mid=(cue.start+cue.end)/2,firstText=words.slice(0,cut).join(' '),secondText=words.slice(cut).join(' '),priorScene=reviewState.scenes[index]?{...reviewState.scenes[index]}:null;reviewState.subtitleCues.splice(index,1,{start:cue.start,end:mid,text:firstText},{start:mid,end:cue.end,text:secondText});if(priorScene)reviewState.scenes.splice(index,1,{...priorScene,start:cue.start,segmentVo:firstText},{...priorScene,start:mid,segmentVo:secondText});syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
+        const split=document.createElement('button');split.type='button';split.className='secondary';split.textContent='Pecah subtitle';split.addEventListener('click',()=>{const words=String(cue.text).trim().split(/\\s+/);if(words.length<2)return;const cut=Math.ceil(words.length/2),mid=(cue.start+cue.end)/2,firstText=words.slice(0,cut).join(' '),secondText=words.slice(cut).join(' '),priorScene={...scene};reviewState.subtitleCues.splice(index,1,{start:cue.start,end:mid,text:firstText},{start:mid,end:cue.end,text:secondText});reviewState.scenes.splice(index,1,{...priorScene,start:cue.start,segmentVo:firstText},{...priorScene,scene:index+2,start:mid,segmentVo:secondText});syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
         const merge=document.createElement('button');merge.type='button';merge.className='secondary';merge.textContent='Gabung berikutnya';merge.disabled=index===reviewState.subtitleCues.length-1;merge.addEventListener('click',()=>{const next=reviewState.subtitleCues[index+1];cue.end=next.end;cue.text=(cue.text+' '+next.text).trim();reviewState.subtitleCues.splice(index+1,1);reviewState.scenes.splice(index+1,1);syncReviewSceneRows();reviewState.approved=false;refreshAssemblerStatus();renderReview();});
-        tools.append(split,merge);row.append(start,picker,end,text,tools);subtitleRoot.append(row);
+        tools.append(split,merge);row.append(range,start,end,text,tools);subtitleRoot.append(row);
       });
-      sceneRoot.replaceChildren();
       $('reviewPreview').hidden=!reviewState.scenes.length;
       if(reviewState.scenes.length){const audio=$('reviewAudio');const voice=safeStorage.getItem('whatif_last_voice_url');if(voice&&audio.src!==voice)audio.src=voice;updateReviewPreview();}
     }
