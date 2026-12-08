@@ -500,7 +500,8 @@
       $('narrativeStatus').textContent = 'Edit narasi tersimpan di browser ini.';
     });
     async function startStoryboard(groups) {
-      const approvedGroups = Array.isArray(groups) && groups.length ? groups : reviewState.groups;
+      syncReviewSceneRows();
+      const approvedGroups = reviewState.scenes;
       if (!approvedGroups.length) { reviewStatus('Belum ada kelompok timestamp. Jalankan pengelompokan terlebih dahulu.'); return; }
       const button = $('generateStoryboardFromGroups');
       const jobId = 'sb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
