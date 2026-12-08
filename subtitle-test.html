@@ -24,9 +24,9 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 <main>
 <div class="eyebrow">WHAT IF? / EKSPERIMEN</div>
 <h1>Uji subtitle dari VO</h1>
-<p class="muted">Mengambil voice-over terakhir dari R2, lalu menjalankan Whisper secara lokal di browser. Audio tidak dikirim ke API transkripsi. Model AI diunduh dari Hugging Face saat pertama kali dipakai.</p>
+<p class="muted">Model Whisper diunduh dan disimpan di penyimpanan browser saat pertama kali disiapkan. Transkripsi berikutnya menggunakan file model tersimpan, tanpa mengunduh ulang selama penyimpanan browser tidak dihapus atau dibersihkan. Audio tetap diproses lokal di browser.</p>
 <section class="panel">
-<div class="actions"><button id="load">Ambil VO terakhir dari R2</button><button id="transcribe" class="secondary" disabled>Transkripsikan VO</button></div>
+<div class="actions"><button id="prepare">Unduh &amp; siapkan model Whisper</button><button id="load" class="secondary">Ambil VO terakhir dari R2</button><button id="transcribe" class="secondary" disabled>Transkripsikan VO</button></div>
 <div id="status" class="status">Mulai dengan mengambil VO terakhir.</div>
 <div class="bar"><div id="progress"></div></div>
 <div id="meta" class="meta"></div>
@@ -45,8 +45,9 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}td,th
 let pipeline, env;
 const $=id=>document.getElementById(id);
 let audioBlob=null, wordChunks=[], transcriptResult=null, transcriber=null, audioObjectUrl='', currentStage='menyiapkan';
+let modelReady=false;
 const MODEL='onnx-community/whisper-tiny';
-// Pustaka Whisper dimuat hanya saat tombol transkripsi ditekan agar tombol ambil VO tetap aktif jika CDN pustaka bermasalah.
+// Model disiapkan terpisah. Transformers.js memakai Cache API browser (env.useBrowserCache) untuk memakai ulang file model pada kunjungan berikutnya.
 function setStatus(message,type=''){const el=$('status');el.className='status '+type;el.textContent=message;}
 function setProgress(value){$('progress').style.width=Math.max(0,Math.min(100,value))+'%';}
 function stamp(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),z=ms%1000;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(z).padStart(3,'0');}
@@ -58,6 +59,31 @@ function renderWords(chunks){
  chunks.forEach(w=>{const tr=document.createElement('tr');[w.timestamp?.[0],w.timestamp?.[1],w.text].forEach((v,i)=>{const td=document.createElement('td');td.textContent=i<2?(Number.isFinite(v)?v.toFixed(2)+' dtk':'—'):String(v||'');tr.appendChild(td);});body.appendChild(tr);});
  table.appendChild(body);$('wordTable').replaceChildren(table);
 }
+async function prepareWhisper(){
+ if(transcriber){modelReady=true;return;}
+ currentStage='memuat pustaka Whisper';setStatus('Memuat pustaka Whisper...');
+ const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+ pipeline=lib.pipeline;env=lib.env;
+ env.allowLocalModels=false;env.useBrowserCache=true;
+ if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
+ try{if(navigator.storage?.persist){const persisted=await navigator.storage.persist();$('meta').textContent='Penyimpanan model: '+(persisted?'diizinkan agar tidak mudah dibersihkan browser':'browser belum menjamin penyimpanan permanen');}}catch(_){}
+ currentStage='mengunduh dan menyimpan model Whisper';
+ setStatus('Menyiapkan Whisper. Unduhan pertama disimpan di cache browser; proses ini bisa memerlukan waktu dan kuota...');
+ const progress_callback=p=>{
+  if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh/menyiapkan model: '+(p.file||'komponen model')+' ('+Math.round(p.progress)+'%)');}
+  else if(p.status==='progress_total'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh/menyiapkan model ('+Math.round(p.progress)+'%)');}
+  else if(p.status==='done')setStatus('File model siap. Menyelesaikan pemuatan mesin Whisper...');
+ };
+ transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
+ modelReady=true;$('meta').textContent+=' • Model Whisper siap • WASM CPU Q4';
+ setProgress(100);setStatus('Model Whisper berhasil disiapkan. File model disimpan di cache browser untuk digunakan kembali.','ok');
+}
+$('prepare').addEventListener('click',async()=>{
+ const b=$('prepare');b.disabled=true;$('load').disabled=true;$('transcribe').disabled=true;setProgress(0);
+ try{await prepareWhisper();$('transcribe').disabled=!audioBlob;}
+ catch(e){console.error('Whisper preparation failure',currentStage,e,e?.stack);setStatus('Gagal saat '+currentStage+'. '+(e?.name||'Error')+': '+(e?.message||String(e)),'error');}
+ finally{b.disabled=false;$('load').disabled=false;}
+});
 $('load').addEventListener('click',async()=>{
  const button=$('load');button.disabled=true;$('transcribe').disabled=true;setProgress(0);setStatus('Mencari alamat VO terakhir di penyimpanan browser...');
  try{
@@ -69,30 +95,16 @@ $('load').addEventListener('click',async()=>{
   if(audioObjectUrl)URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=URL.createObjectURL(audioBlob);
   $('player').src=audioObjectUrl;$('player').hidden=false;$('player').load();
   $('meta').textContent='Audio: '+(audioBlob.size/1024/1024).toFixed(2)+' MB • '+(audioBlob.type||'format audio');
-  $('transcribe').disabled=false;setStatus('VO berhasil diambil dari R2. Siap ditranskripsikan.','ok');
+  $('transcribe').disabled=!modelReady;setStatus('VO berhasil diambil dari R2.'+(modelReady?' Model siap ditranskripsikan.':' Siapkan model Whisper terlebih dahulu.'),'ok');
  }catch(e){console.error(e);setStatus('Gagal mengambil VO: '+(e.message||e),'error');}
  finally{button.disabled=false;}
 });
 $('transcribe').addEventListener('click',async()=>{
  if(!audioBlob)return;
+ if(!modelReady||!transcriber){setStatus('Siapkan model Whisper terlebih dahulu dengan tombol Unduh & siapkan model Whisper.');return;}
  const button=$('transcribe');button.disabled=true;$('load').disabled=true;$('downloadSrt').disabled=true;$('downloadJson').disabled=true;
  $('transcript').value='';$('wordTable').replaceChildren();setProgress(2);
  try{
-  if(!transcriber){
-   currentStage='memuat pustaka Whisper';setStatus('Memuat pustaka Whisper dari CDN...');
-   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-   pipeline=lib.pipeline;env=lib.env;
-   env.allowLocalModels=false;env.useBrowserCache=true;
-   if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
-   currentStage='menyiapkan mesin Whisper';setStatus('Menyiapkan mesin Whisper dalam mode CPU hemat memori. GPU otomatis dinonaktifkan untuk menghindari proses kompilasi yang macet di sebagian HP...');
-   const progress_callback=p=>{
-    if(p.status==='progress'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper: '+(p.file||'komponen model')+' ('+Math.round(p.progress)+'%)');}
-    else if(p.status==='progress_total'&&Number.isFinite(p.progress)){setProgress(p.progress);setStatus('Mengunduh model Whisper ('+Math.round(p.progress)+'%)');}
-    else if(p.status==='done')setStatus('Unduhan model selesai. Menyiapkan mesin pengenal suara di HP...');
-   };
-   currentStage='mengunduh dan memuat model Whisper';transcriber=await pipeline('automatic-speech-recognition',MODEL,{dtype:'q4',device:'wasm',progress_callback});
-   $('meta').textContent+=' • Mesin: WASM CPU hemat memori';
-  }
   currentStage='membaca file audio';setProgress(100);setStatus('Membaca dan menyiapkan audio...');
   const bytes=await audioBlob.arrayBuffer();
   let ctx;
