@@ -36,7 +36,6 @@ jobs:
         working-directory: AppsScript
         run: clasp push --force
 
-      - name: Create a new Apps Script version for Library
+      - name: Deploy Apps Script as Web App
         working-directory: AppsScript
-        run: clasp version "WHAT IF backend update from GitHub Actions"
-
+        run: clasp create-deployment --description "WHAT IF single /exec endpoint test"
