@@ -163,7 +163,7 @@
       <div class="status" id="reviewStatus">Belum ada hasil transkripsi yang dimuat. Impor JSON Whisper agar subtitle memakai timestamp VO.</div>
       <div id="reviewPreview" class="review-preview" hidden><img id="reviewPreviewImage" alt="Pratinjau gambar pada waktu VO"><div><div class="review-small">PRATINJAU BERDASARKAN WAKTU VO</div><audio id="reviewAudio" controls style="width:100%;margin-top:8px"></audio><div id="reviewPreviewSubtitle" style="font-size:1.05rem;font-weight:750;margin-top:12px;color:#f1d4bb">Subtitle muncul di sini</div><div id="reviewPreviewScene" class="review-small"></div></div></div>
       <h3 style="font-size:.95rem;margin:18px 0 6px">Subtitle — teks dan timestamp kata</h3><div id="reviewSubtitleList"></div>
-      <h3 style="font-size:.95rem;margin:18px 0 6px">Timeline gambar — durasi dan pilihan ilustrasi</h3><div class="review-small">Durasi tiap bagian akan disesuaikan proporsional dengan panjang VO saat dirakit. Pilih gambar yang sama pada beberapa bagian bila konteks visual masih berlanjut.</div><div id="reviewSceneList"></div>
+      <h3 style="font-size:.95rem;margin:18px 0 6px">Timeline gambar — waktu mulai tampil</h3><div class="review-small">Atur detik kemunculan setiap gambar. Gambar akan tetap tampil sampai gambar berikutnya mulai muncul; tidak perlu mengatur durasi satu per satu. Gambar pertama otomatis mulai dari detik 0.</div><div id="reviewSceneList"></div>
     </section>
 
     <section class="panel">
@@ -1048,7 +1048,7 @@
         const actions=document.createElement('div');actions.className='actions';actions.style.margin='0';
         ['↑','↓'].forEach((symbol,move)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=symbol;b.disabled=move===0?index===0:index===reviewState.scenes.length-1;b.addEventListener('click',()=>{const target=move===0?index-1:index+1;[reviewState.scenes[index],reviewState.scenes[target]]=[reviewState.scenes[target],reviewState.scenes[index]];[reviewState.scenes[index].start,reviewState.scenes[target].start]=[reviewState.scenes[target].start,reviewState.scenes[index].start];reviewState.approved=false;refreshAssemblerStatus();renderReview();});actions.append(b);});head.append(title,actions);
         const grid=document.createElement('div');grid.className='review-grid';
-        const startWrap=document.createElement('div'),startLabel=document.createElement('label');startLabel.textContent='Mulai tampil pada detik ke';const startInput=document.createElement('input');startInput.type='number';startInput.min='0';startInput.step='.1';startInput.value=Number(scene.start||0).toFixed(1);startInput.addEventListener('change',()=>{scene.start=Math.max(0,Number(startInput.value)||0);reviewState.approved=false;refreshAssemblerStatus();});startWrap.append(startLabel,startInput);
+        const startWrap=document.createElement('div'),startLabel=document.createElement('label');startLabel.textContent='Mulai tampil pada detik ke';const startInput=document.createElement('input');startInput.type='number';startInput.min='0';startInput.step='.1';startInput.value=Number(scene.start||0).toFixed(1);startInput.disabled=index===0;startInput.addEventListener('change',()=>{scene.start=Math.max(0,Number(startInput.value)||0);reviewState.approved=false;refreshAssemblerStatus();});startWrap.append(startLabel,startInput);
         const imageWrap=document.createElement('div'),imageLabel=document.createElement('label');imageLabel.textContent='Ilustrasi yang digunakan';const select=document.createElement('select');
         imgs.forEach(img=>{const url=img.public_url||img.background_url;if(!url)return;const option=document.createElement('option');option.value=String(img.scene);option.textContent='Gambar adegan '+img.scene;select.append(option);});
         select.value=String(scene.imageScene);select.addEventListener('change',()=>{scene.imageScene=Number(select.value);reviewState.approved=false;refreshAssemblerStatus();});imageWrap.append(imageLabel,select);grid.append(startWrap,imageWrap);
@@ -1407,7 +1407,7 @@
         $('renderStatus').textContent='Belum berhasil merakit video: '+(error.message||error)+'. Jika masalahnya CORS, akses media Cloudflare R2 perlu diizinkan untuk domain website.';
       }finally{temporary.forEach(url=>URL.revokeObjectURL(url));assemblyState.running=false;refreshAssemblerStatus();}
     });
-    const restoredReview=safeJsonParse(safeStorage.getItem('whatif_review_state')||'null',null);if(restoredReview&&Array.isArray(restoredReview.scenes)){Object.assign(reviewState,restoredReview);renderReview();}
+    const restoredReview=safeJsonParse(safeStorage.getItem('whatif_review_state')||'null',null);if(restoredReview&&Array.isArray(restoredReview.scenes)){Object.assign(reviewState,restoredReview);if(reviewState.scenes.some(x=>!Number.isFinite(Number(x.start)))){let oldCursor=0;reviewState.scenes.forEach(x=>{x.start=oldCursor;oldCursor+=Math.max(.2,Number(x.duration)||.2);});}renderReview();}
     const savedImages = JSON.parse(safeStorage.getItem('whatif_last_images') || '[]');
     renderSceneImages(savedImages.length ? savedImages : RECOVERABLE_IMAGES);
     $('imageStatus').textContent = safeStorage.getItem('whatif_image_status') || (savedImages.length
