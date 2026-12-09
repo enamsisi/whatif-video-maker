@@ -193,6 +193,7 @@
       <div style="height:8px;background:#353941;border-radius:8px;overflow:hidden;margin-top:10px"><div id="assemblyProgress" style="height:100%;width:0;background:#c58d68"></div></div>
       <video id="videoPlayer" class="video-result" controls playsinline style="display:none;width:100%;margin-top:12px"></video>
       <a id="videoDownload" class="video-download" href="#" target="_blank" rel="noopener" style="display:none">Unduh video hasil rakitan</a>
+      <button id="retryMp4Conversion" class="secondary" type="button" style="display:none;margin-top:10px">Konversi ulang ke MP4</button>
       <canvas id="assemblyCanvas" width="720" height="1280" style="display:none"></canvas>
     </section>
 
@@ -1642,6 +1643,34 @@
         ffmpeg.terminate();
       }
     }
+    $('retryMp4Conversion').addEventListener('click',async()=>{
+      const button=$('retryMp4Conversion');
+      if(button.dataset.running==='true')return;
+      button.dataset.running='true';button.disabled=true;button.textContent='Sedang mengonversi ke MP4...';
+      $('renderStatus').textContent='Menyiapkan konversi ulang dari video WebM tersimpan...';
+      $('assemblyProgress').style.width='0%';
+      try{
+        const saved=await loadAssembledVideo();
+        if(!saved||!saved.blob)throw new Error('Video tersimpan tidak ditemukan. Rakit video kembali terlebih dahulu.');
+        if(saved.blob.type==='video/mp4'||/\\.mp4$/i.test(saved.name||''))throw new Error('Video terakhir sudah berformat MP4.');
+        const mp4Blob=await convertWebmToMp4(saved.blob);
+        const mp4Name=(saved.name||makeVideoFilenameBase()+'.webm').replace(/\\.webm$/i,'')+'.mp4';
+        await saveAssembledVideo(mp4Blob,mp4Name);
+        const url=URL.createObjectURL(mp4Blob);
+        if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);
+        assemblyState.lastUrl=url;
+        $('videoPlayer').src=url;$('videoPlayer').style.display='block';
+        $('videoDownload').href=url;$('videoDownload').download=mp4Name;$('videoDownload').style.display='inline-block';
+        button.style.display='none';
+        $('renderStatus').textContent='Berhasil! Video sudah dikonversi ke MP4 dan tersimpan. Silakan unduh.';
+        $('assemblyProgress').style.width='100%';
+      }catch(error){
+        $('renderStatus').textContent='Konversi ulang MP4 gagal: '+(error.message||error)+'. File WebM asli tetap tersimpan dan tidak dihapus.';
+        $('assemblyProgress').style.width='0%';
+      }finally{
+        button.dataset.running='false';button.disabled=false;button.textContent='Konversi ulang ke MP4';
+      }
+    });
     $('assembleVideo').addEventListener('click',async()=>{
       if(assemblyState.running)return;
       $('renderStatus').textContent='Memeriksa bahan video sebelum perakitan...';
@@ -1696,6 +1725,7 @@
             finalName=filenameBase+'.webm';
             $('renderStatus').classList.remove('busy');
             $('renderStatus').textContent='Konversi MP4 belum berhasil: '+(conversionError.message||conversionError)+'. Video WebM tetap tersedia untuk diunduh.';
+            $('retryMp4Conversion').style.display='inline-block';
           }
         }
         try{
@@ -1707,6 +1737,7 @@
         const url=URL.createObjectURL(finalBlob);
         if(assemblyState.lastUrl)URL.revokeObjectURL(assemblyState.lastUrl);assemblyState.lastUrl=url;
         $('videoPlayer').src=url;$('videoPlayer').style.display='block';$('videoDownload').href=url;$('videoDownload').download=finalName;$('videoDownload').style.display='inline-block';
+        $('retryMp4Conversion').style.display=finalBlob.type==='video/mp4'?'none':'inline-block';
         if(finalName==='what-if-video.mp4')$('renderStatus').textContent='Selesai! Video MP4 siap ditonton dan diunduh. Subtitle memakai timestamp hasil review VO.';
         $('assemblyProgress').style.width='100%';
       }catch(error){
@@ -1728,6 +1759,7 @@
       assemblyState.lastUrl=url;
       $('videoPlayer').src=url;$('videoPlayer').style.display='block';
       $('videoDownload').href=url;$('videoDownload').download=saved.name||'what-if-video.mp4';$('videoDownload').style.display='inline-block';
+      $('retryMp4Conversion').style.display=(saved.blob.type==='video/mp4'||/\\.mp4$/i.test(saved.name||''))?'none':'inline-block';
       $('renderStatus').textContent='Video hasil rakitan terakhir dipulihkan dari penyimpanan perangkat ('+(saved.name||'video')+').';
     }).catch(error=>console.warn('Tidak dapat memulihkan video tersimpan:',error));
   </script>
