@@ -1765,7 +1765,7 @@
       // Subtle activity indicator for every live progress line.
       const progressStatusIds = ['narrativeStatus','voiceStatus','storyboardStatus','imageStatus','assemblyReadiness','renderStatus'];
       const progressPattern = /sedang|membuat|menghubungi|menyiapkan|memproses|mengirim|mengunduh|mengonversi|menghasilkan|mengolah|konversi|merakit|persetujuan diterima|tahap [0-9]+\/|proses .*berjalan/i;
-      const failurePattern = /gagal|belum berhasil|tidak berhasil|error|tetap tersedia untuk diunduh/i;
+      const failurePattern = /gagal|belum berhasil|tidak berhasil|error|aborted|abort(?:ed)?|dibatalkan|tetap tersedia untuk diunduh/i;
       progressStatusIds.forEach((id) => {
         const element = document.getElementById(id);
         if (!element) return;
