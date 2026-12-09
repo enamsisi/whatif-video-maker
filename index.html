@@ -462,6 +462,14 @@
     function safeJsonParse(value, fallback) {
       try { return JSON.parse(value); } catch (error) { console.warn('Stored JSON is invalid:', error); return fallback; }
     }
+    function makeVideoFilenameBase(){
+      const raw=String($('idea')?.value||'').trim();
+      const slug=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)||'video';
+      const d=new Date();
+      const pad=n=>String(n).padStart(2,'0');
+      const stamp=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+String(d.getMilliseconds()).padStart(3,'0');
+      return 'what-if-'+slug+'-'+stamp;
+    }
     function openVideoStore(){
       return new Promise((resolve,reject)=>{
         if(!('indexedDB' in window)){reject(new Error('Penyimpanan video tidak didukung browser.'));return;}
@@ -1678,13 +1686,14 @@
         }
         audioElement.pause();recorder.stop();await stopped;
         let finalBlob=new Blob(chunks,{type:recorder.mimeType||mime});
-        let finalName='what-if-video.mp4';
+        const filenameBase=makeVideoFilenameBase();
+        let finalName=filenameBase+'.mp4';
         if(finalBlob.type.includes('webm')){
           try{
             finalBlob=await convertWebmToMp4(finalBlob);
           }catch(conversionError){
             console.warn('Konversi MP4 gagal; WebM tetap disediakan:',conversionError);
-            finalName='what-if-video.webm';
+            finalName=filenameBase+'.webm';
             $('renderStatus').classList.remove('busy');
             $('renderStatus').textContent='Konversi MP4 belum berhasil: '+(conversionError.message||conversionError)+'. Video WebM tetap tersedia untuk diunduh.';
           }
