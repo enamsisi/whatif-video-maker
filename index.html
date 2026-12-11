@@ -105,7 +105,7 @@
         </div>
         <div class="field">
           <label for="resolution">Resolusi</label>
-          <select id="resolution"><option value="1080x1920" selected>1080 × 1920 (Full HD)</option><option value="720x1280">720 × 1280 (HD)</option></select>
+          <select id="resolution"><option value="720x1280" selected>720 × 1280 (HD)</option></select>
         </div>
         <div class="field">
           <label for="voice">Gaya suara</label>
@@ -518,6 +518,14 @@
       safeStorage.setItem('whatif_style', '2d_illustration');
       updateVoiceOverButtonState();
     }
+    function syncResolutionWithFormat(){
+      const landscape = $('format').value === '16:9';
+      const width = landscape ? 1280 : 720;
+      const height = landscape ? 720 : 1280;
+      const value = width + 'x' + height;
+      $('resolution').innerHTML = '<option value="' + value + '">' + width + ' × ' + height + ' (HD)</option>';
+      $('resolution').value = value;
+    }
     function saveDraft(){
       for(const key of keys) safeStorage.setItem('whatif_'+key, $(key).value);
     }
@@ -659,6 +667,11 @@
     }
     // Image jobs are never resumed or polled automatically.
     loadDraft();
+    syncResolutionWithFormat();
+    $('format').addEventListener('change', () => {
+      syncResolutionWithFormat();
+      saveDraft();
+    });
     const voiceOverRestored = restoreSavedVoiceOver();
     updateVoiceOverButtonState();
     // Do not overwrite the restored-audio status after a page reload.
