@@ -48,9 +48,9 @@
     .scene-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .scene-preview{min-width:0}
     .scene-preview-label{display:block;color:var(--muted);font-size:.78rem;font-weight:700;margin:2px 0 6px}
-    .scene-preview img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:center}
+    .scene-preview img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
     .scene-preview a{display:inline-block;margin-top:5px;font-size:.8rem}
-    .scene-card img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:#292d34}
+    .scene-image-frame{width:100%;aspect-ratio:var(--scene-aspect-ratio,9 / 16);overflow:hidden;border-radius:8px;background:#292d34}\n    .scene-image-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
     .scene-card strong{display:block;margin:8px 0 4px}
     .scene-card a{color:#d4a17b;font-size:.9rem}
 
@@ -518,13 +518,18 @@
       safeStorage.setItem('whatif_style', '2d_illustration');
       updateVoiceOverButtonState();
     }
+    function syncSceneGalleryAspect(){
+      const ratio = $('format').value === '16:9' ? '16 / 9' : $('format').value === '1:1' ? '1 / 1' : '9 / 16';
+      $('sceneGallery').style.setProperty('--scene-aspect-ratio', ratio);
+    }
     function syncResolutionWithFormat(){
-      const landscape = $('format').value === '16:9';
-      const width = landscape ? 1280 : 720;
-      const height = landscape ? 720 : 1280;
+      const format = $('format').value;
+      const width = format === '16:9' ? 1280 : format === '1:1' ? 900 : 720;
+      const height = format === '16:9' ? 720 : format === '1:1' ? 900 : 1280;
       const value = width + 'x' + height;
-      $('resolution').innerHTML = '<option value="' + value + '">' + width + ' × ' + height + ' (HD)</option>';
+      $('resolution').innerHTML = '<option value="' + value + '">' + width + ' × ' + height + (format === '1:1' ? ' (Square)' : ' (HD)') + '</option>';
       $('resolution').value = value;
+      syncSceneGalleryAspect();
     }
     function saveDraft(){
       for(const key of keys) safeStorage.setItem('whatif_'+key, $(key).value);
@@ -597,23 +602,26 @@
           card.append(timing,narration,editor);
         }
         if (url) {
+          const frame = document.createElement('div');
+          frame.className = 'scene-image-frame';
           const img = document.createElement('img');
           img.src = url;
-          img.alt = 'Ilustrasi lengkap adegan ' + sceneNumber;
+          img.alt = 'Pratinjau potongan ilustrasi adegan ' + sceneNumber + ' sesuai format video';
           img.loading = 'lazy';
           img.onerror = () => {
-            img.style.display = 'none';
+            frame.style.display = 'none';
             const error = document.createElement('p');
             error.className = 'hint';
             error.textContent = 'Preview tidak dapat dimuat. Periksa URL publik R2.';
             card.appendChild(error);
           };
+          frame.appendChild(img);
           const link = document.createElement('a');
           link.href = url;
           link.target = '_blank';
           link.rel = 'noopener';
           link.textContent = 'Buka / unduh gambar';
-          card.append(img, link);
+          card.append(frame, link);
         } else {
           const missing = document.createElement('p');
           missing.className = 'hint';
