@@ -844,9 +844,10 @@
       $('storyboardStatus').classList.toggle('busy', running);
       safeStorage.setItem('whatif_image_status', message);
     }
-    async function startImageGeneration(storyboardSnapshot, resumeJobId, singleSceneNumber){
+    async function startImageGeneration(storyboardSnapshot, resumeJobId, singleSceneNumber, missingSceneNumbers){
       const isResume = !!resumeJobId;
       const isSingleScene = singleSceneNumber !== undefined && singleSceneNumber !== null;
+      const isExpiredResume = Array.isArray(missingSceneNumbers) && missingSceneNumbers.length > 0;
       const storyboard = String(storyboardSnapshot || '').trim();
       if(!isResume && !storyboard){
         setImageStatus('Storyboard masih kosong.');
@@ -1073,7 +1074,7 @@
         setImageStatus(error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan pembuatan gambar.');
       } finally {
         button.disabled = false;
-        button.textContent = 'Setujui storyboard';
+        button.textContent = 'Setujui storyboard & buat gambar';
       }
     });
     $('generateVoiceOver').addEventListener('click', async () => {
