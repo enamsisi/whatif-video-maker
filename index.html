@@ -901,11 +901,8 @@
       safeStorage.setItem('whatif_image_job_failed', 'false');
       resumeImageButton.hidden = true;
 
-      if(!isResume && !isSingleScene){
-        // A new story starts a clean gallery; resuming or regenerating one scene preserves completed images.
-        safeStorage.setItem('whatif_last_images', '[]');
-        $('sceneGallery').replaceChildren();
-      }
+      // Keep previously generated images visible while a newly approved storyboard is processed.
+      // New results are merged by scene number, so approval never makes the gallery disappear.
       if (!isSingleScene && !isResume && typeof assemblyState !== 'undefined') {
         assemblyState.clips = [];
         if (typeof renderMotionClipList === 'function') renderMotionClipList();
@@ -952,7 +949,7 @@
               return;
             }
             if(Array.isArray(payload.images) && payload.images.length && payload.images.length !== lastProgressCount){
-              renderSceneImages(payload.images, isSingleScene || isResume);
+              renderSceneImages(payload.images, true);
               lastProgressCount = payload.images.length;
             }
             if(payload.status === 'completed'){
