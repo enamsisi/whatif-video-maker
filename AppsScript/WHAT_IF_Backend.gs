@@ -317,6 +317,9 @@ function doPost(e) {
       const storyboard = String(body.storyboard || "").trim();
       const format = String(body.format || "9:16");
       const sceneNumber = Number(body.sceneNumber || 0);
+      const requestedSceneNumbers = Array.isArray(body.sceneNumbers)
+        ? Array.from(new Set(body.sceneNumbers.map(Number).filter(value => Number.isInteger(value) && value > 0)))
+        : [];
       if (!/^[A-Za-z0-9_-]{8,100}$/.test(jobId)) throw new Error("ID pekerjaan gambar tidak valid.");
       if (!storyboard) throw new Error("Storyboard masih kosong.");
       if (storyboard.length > 70000) throw new Error("Storyboard terlalu besar untuk antrean gambar (maksimal 70.000 karakter).");
@@ -325,6 +328,10 @@ function doPost(e) {
       if (sceneNumber > 0) {
         scenes = scenes.filter(scene => Number(scene.scene) === sceneNumber);
         if (!scenes.length) throw new Error("Storyboard untuk adegan " + sceneNumber + " tidak ditemukan.");
+      } else if (requestedSceneNumbers.length) {
+        scenes = scenes.filter(scene => requestedSceneNumbers.includes(Number(scene.scene)));
+        if (scenes.length !== requestedSceneNumbers.length) throw new Error("Sebagian adegan yang diminta tidak ditemukan di storyboard.");
+        if (!scenes.length) throw new Error("Tidak ada adegan yang perlu dilanjutkan.");
       }
       const job = {
         ok: true,
@@ -341,8 +348,9 @@ function doPost(e) {
       const serializedJob = JSON.stringify(job);
       if (serializedJob.length > 95000) throw new Error("Data antrean gambar terlalu besar untuk penyimpanan sementara.");
       cache.put(cacheKey, serializedJob, 21600);
-      // Generasi massal memulai galeri bersih; regenerasi satu adegan tidak menghapus gambar lain.
-      if (sceneNumber <= 0) {
+      // Hanya pekerjaan gambar baru penuh yang membersihkan galeri R2.
+      // Resume parsial dan regenerasi satu adegan wajib mempertahankan gambar yang sudah ada.
+      if (sceneNumber <= 0 && requestedSceneNumbers.length === 0) {
         try {
           clearR2Prefix_("whatif-scenes/");
         } catch (cleanupError) {
