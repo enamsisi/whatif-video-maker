@@ -1021,7 +1021,7 @@
     }
     resumeImageButton.addEventListener('click', async () => {
       const storyboard = String($('storyboard').value || '').trim();
-      const allSceneNumbers = Array.from(storyboard.matchAll(/(?:GAMBAR|ADEGAN)\\s+(\\d+)\\s*\\|\\s*DURASI\\s*:/gi))
+      const allSceneNumbers = Array.from(storyboard.matchAll(/(?:GAMBAR|ADEGAN)\s+(\d+)\s*\|\s*DURASI\s*:/gi))
         .map(match => Number(match[1])).filter(Number.isInteger);
       const savedImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
       const completedNumbers = new Set((Array.isArray(savedImages) ? savedImages : []).map(item => Number(item.scene)).filter(Number.isInteger));
