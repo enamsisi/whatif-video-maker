@@ -863,7 +863,7 @@
         return;
       }
 
-      const jobId = isResume ? String(resumeJobId) : (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
+      const jobId = resumeJobId && !isExpiredResume ? String(resumeJobId) : (crypto.randomUUID ? crypto.randomUUID() : ('job-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
       const startedAt = Date.now();
       let pollTimer = null;
       let pollScript = null;
@@ -906,7 +906,7 @@
         safeStorage.setItem('whatif_last_images', '[]');
         $('sceneGallery').replaceChildren();
       }
-      if (!isSingleScene && typeof assemblyState !== 'undefined') {
+      if (!isSingleScene && !isResume && typeof assemblyState !== 'undefined') {
         assemblyState.clips = [];
         if (typeof renderMotionClipList === 'function') renderMotionClipList();
       }
@@ -924,9 +924,9 @@
         form.target = iframe.name;
         form.style.display = 'none';
 
-        const payload = isResume
+        const payload = resumeJobId && !isExpiredResume
           ? { type: 'imageResume', jobId }
-          : { type: 'imageStart', jobId, storyboard, format: $('format').value || '9:16', ...(isSingleScene ? { sceneNumber: Number(singleSceneNumber) } : {}) };
+          : { type: 'imageStart', jobId, storyboard, format: $('format').value || '9:16', ...(isSingleScene ? { sceneNumber: Number(singleSceneNumber) } : {}), ...(isExpiredResume ? { sceneNumbers: missingSceneNumbers } : {}) };
         const payloadInput = document.createElement('input');
         payloadInput.type = 'hidden';
         payloadInput.name = 'payload';
@@ -952,7 +952,7 @@
               return;
             }
             if(Array.isArray(payload.images) && payload.images.length && payload.images.length !== lastProgressCount){
-              renderSceneImages(payload.images, isSingleScene);
+              renderSceneImages(payload.images, isSingleScene || isResume);
               lastProgressCount = payload.images.length;
             }
             if(payload.status === 'completed'){
@@ -962,7 +962,7 @@
               }
               settled = true;
               const elapsed = Math.round((Date.now() - startedAt) / 1000);
-              setImageStatus(isSingleScene ? 'Adegan ' + singleSceneNumber + ' berhasil dibuat ulang. Gambar lain tetap dipertahankan (' + elapsed + ' detik).' : payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
+              setImageStatus(isSingleScene ? 'Adegan ' + singleSceneNumber + ' berhasil dibuat ulang. Gambar lain tetap dipertahankan (' + elapsed + ' detik).' : isResume ? payload.images.length + ' adegan yang belum tersedia berhasil dilengkapi. Gambar sebelumnya tetap dipertahankan (' + elapsed + ' detik).' : payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
               safeStorage.removeItem('whatif_active_image_job');
               safeStorage.setItem('whatif_last_image_job', jobId);
               safeStorage.setItem('whatif_image_job_failed', 'false');
@@ -1020,16 +1020,26 @@
       }
     }
     resumeImageButton.addEventListener('click', async () => {
-      const jobId = safeStorage.getItem('whatif_last_image_job');
-      if (!jobId) {
-        setImageStatus('ID pekerjaan lama tidak ditemukan. Silakan mulai pekerjaan gambar baru.');
+      const storyboard = String($('storyboard').value || '').trim();
+      const allSceneNumbers = Array.from(storyboard.matchAll(/(?:GAMBAR|ADEGAN)\\s+(\\d+)\\s*\\|\\s*DURASI\\s*:/gi))
+        .map(match => Number(match[1])).filter(Number.isInteger);
+      const savedImages = safeJsonParse(safeStorage.getItem('whatif_last_images') || '[]', []);
+      const completedNumbers = new Set((Array.isArray(savedImages) ? savedImages : []).map(item => Number(item.scene)).filter(Number.isInteger));
+      const missingSceneNumbers = allSceneNumbers.filter(number => !completedNumbers.has(number));
+      if (!storyboard || !allSceneNumbers.length) {
+        setImageStatus('Storyboard tidak ditemukan atau tidak memiliki nomor adegan yang valid. Periksa dan simpan storyboard terlebih dahulu.');
+        return;
+      }
+      if (!missingSceneNumbers.length) {
+        setImageStatus('Semua adegan pada storyboard sudah memiliki gambar. Tidak ada yang perlu dilanjutkan.');
         resumeImageButton.hidden = true;
         return;
       }
       resumeImageButton.disabled = true;
-      resumeImageButton.textContent = 'Melanjutkan...';
+      resumeImageButton.textContent = 'Melanjutkan ' + missingSceneNumbers.length + ' adegan...';
       try {
-        await startImageGeneration($('storyboard').value, jobId);
+        // Buat antrean baru dari storyboard yang tersimpan; jangan bergantung pada cache job lama 6 jam.
+        await startImageGeneration(storyboard, null, null, missingSceneNumbers);
       } finally {
         resumeImageButton.disabled = false;
         resumeImageButton.textContent = 'Lanjutkan adegan yang gagal';
