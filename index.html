@@ -1872,15 +1872,27 @@
         button.disabled = true;
         button.textContent = 'Sedang membuat narasi...';
         status.classList.add('busy');
-        status.textContent = 'Menghubungi Google Apps Script dan Gemini. Narasi lama tetap aman selama proses berlangsung.';
+        status.textContent = 'Tahap 1/2: menyiapkan permintaan ke Google Apps Script. Narasi lama tetap aman.';
 
         const callbackName = '__whatifNarrative_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
         let scriptTag;
         let timeoutId;
+        let progressId;
         let settled = false;
+        const startedAt = Date.now();
+        let requestStage = 'Menyiapkan permintaan';
 
+        const showWaitingStatus = () => {
+          const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+          const minutes = Math.floor(elapsed / 60);
+          const seconds = elapsed % 60;
+          const elapsedLabel = minutes ? minutes + ' menit ' + seconds + ' detik' : elapsed + ' detik';
+          status.textContent = requestStage + '. Sudah menunggu ' + elapsedLabel +
+            '. Belum ada respons dari Gemini; halaman masih menunggu. Narasi lama tetap aman.';
+        };
         const cleanup = () => {
           if (timeoutId) clearTimeout(timeoutId);
+          if (progressId) clearInterval(progressId);
           if (scriptTag && scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
           try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
         };
@@ -1892,8 +1904,11 @@
               settled = true;
               cleanup();
               if (!payload || payload.ok !== true || !payload.text) {
-                reject(new Error(payload && payload.error ? payload.error : 'Backend tidak mengirim narasi.'));
+                const detail = payload && payload.error ? payload.error : 'Backend merespons, tetapi tidak mengirim teks narasi.';
+                reject(new Error('Google Apps Script/Gemini mengembalikan kegagalan: ' + detail));
               } else {
+                requestStage = 'Respons Gemini diterima';
+                status.textContent = 'Respons Gemini diterima. Menyiapkan narasi pada halaman...';
                 resolve(payload.text);
               }
             };
@@ -1914,13 +1929,16 @@
               if (settled) return;
               settled = true;
               cleanup();
-              reject(new Error('Tidak dapat memuat respons Google Apps Script.'));
+              reject(new Error('Browser gagal memuat respons dari URL Google Apps Script. Periksa koneksi internet, akses Web App, atau apakah server Google dapat dijangkau.'));
             };
+            requestStage = 'Permintaan terkirim ke Google Apps Script; Gemini sedang dipanggil';
+            showWaitingStatus();
+            progressId = setInterval(showWaitingStatus, 1000);
             timeoutId = setTimeout(() => {
               if (settled) return;
               settled = true;
               cleanup();
-              reject(new Error('Waktu tunggu habis setelah 300 detik.'));
+              reject(new Error('Tidak ada respons dari Google Apps Script/Gemini selama 300 detik. Proses mungkin berhenti di Apps Script, permintaan Gemini tertahan, atau server tidak mengembalikan respons. Periksa Executions di Apps Script untuk mengetahui error server yang lebih rinci.'));
             }, 300000);
             document.head.appendChild(scriptTag);
           });
@@ -1934,7 +1952,7 @@
             byId('storyboard').dispatchEvent(new Event('input', {bubbles: true}));
           }
           status.classList.remove('busy');
-          status.textContent = 'Berhasil. Narasi baru diterima dari Google Apps Script dan Gemini. Narasi lama telah digantikan oleh hasil baru.';
+          status.textContent = 'Selesai. Respons Gemini diterima dan narasi baru sudah dimuat. Narasi lama telah digantikan.';
           scriptField.focus();
         } catch (error) {
           status.classList.remove('busy');
