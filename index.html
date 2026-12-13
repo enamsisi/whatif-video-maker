@@ -54,6 +54,10 @@
     .scene-image-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
     .scene-card strong{display:block;margin:8px 0 4px}
     .scene-card a{color:#d4a17b;font-size:.9rem}
+    .scene-generation-status{display:flex;align-items:center;gap:8px;min-height:22px;margin:9px 0;color:#c9beb1;font-size:.82rem;line-height:1.4}
+    .scene-generation-status.busy:before{content:'';width:12px;height:12px;flex:0 0 12px;border:2px solid #80634a;border-top-color:#ffb477;border-radius:50%;animation:statusSpin .8s linear infinite}
+    .scene-generation-status.success{color:#9bc6a2}
+    .scene-generation-status.error{color:#e4a09a}
 
     .review-row{background:#191c21;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
     .review-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}.review-row-head strong{font-size:.9rem;white-space:nowrap}.review-row-head select{flex:0 1 180px}
@@ -570,6 +574,20 @@
       const index=blocks.findIndex(block=>{const match=block.match(/^\s*(?:GAMBAR|ADEGAN)\s+(\d+)\s*\|/mi);return Number(match&&match[1])===Number(sceneNumber);});
       if(index>=0){blocks[index]=String(value||'').trim();$('storyboard').value=blocks.join('').trim();}
     }
+    const sceneGenerationStates = new Map();
+    function setSceneGenerationStatus(sceneNumber, message, state='busy'){
+      const number=Number(sceneNumber);
+      if(!Number.isFinite(number))return;
+      sceneGenerationStates.set(number,{message,state});
+      const card=Array.from($('sceneGallery').children).find(item=>Number(item.dataset.sceneNumber)===number);
+      if(!card)return;
+      let status=card.querySelector('.scene-generation-status');
+      if(!status){status=document.createElement('div');status.className='scene-generation-status';card.appendChild(status);}
+      status.className='scene-generation-status '+state;
+      status.textContent=message;
+      status.setAttribute('role','status');
+      status.setAttribute('aria-live','polite');
+    }
     function renderSceneImages(images, merge=false){
       let visibleImages=Array.isArray(images)?images:[];
       if(merge){
@@ -591,6 +609,7 @@
         const url = scene.public_url || scene.background_url;
         const card = document.createElement('article');
         card.className = 'scene-card';
+        card.dataset.sceneNumber=String(sceneNumber);
         const title = document.createElement('strong');
         title.textContent = 'Adegan ' + sceneNumber;
         card.appendChild(title);
@@ -642,6 +661,15 @@
           startImageGeneration(latestBlock,null,sceneNumber);
         });
         card.appendChild(regenerate);
+        const generationState=sceneGenerationStates.get(Number(sceneNumber));
+        if(generationState){
+          const status=document.createElement('div');
+          status.className='scene-generation-status '+generationState.state;
+          status.textContent=generationState.message;
+          status.setAttribute('role','status');
+          status.setAttribute('aria-live','polite');
+          card.appendChild(status);
+        }
         gallery.appendChild(card);
       });
       if(typeof reviewState!=='undefined'&&reviewState.subtitleCues.length)renderReview();
@@ -897,6 +925,7 @@
       };
 
       setImageStatus(isResume ? 'Melanjutkan antrean lama dari adegan yang gagal. Gambar yang sudah selesai tidak dibuat ulang...' : (isSingleScene ? 'Menyiapkan generate ulang gambar adegan ' + singleSceneNumber + '...' : 'Menyiapkan antrean gambar di Google Apps Script...'));
+      if(isSingleScene)setSceneGenerationStatus(singleSceneNumber,'Menyiapkan permintaan generate ulang...','busy');
       safeStorage.setItem('whatif_active_image_job', jobId);
       safeStorage.setItem('whatif_last_image_job', jobId);
       safeStorage.setItem('whatif_image_job_failed', 'false');
@@ -934,6 +963,7 @@
         form.submit();
 
         setImageStatus('Permintaan diterima. Menunggu proses gambar dimulai di Cloudflare FLUX...');
+        if(isSingleScene)setSceneGenerationStatus(singleSceneNumber,'Permintaan terkirim. Menunggu FLUX mulai membuat gambar...','busy');
 
         const poll = () => {
           if(settled) return;
@@ -960,6 +990,7 @@
               }
               settled = true;
               const elapsed = Math.round((Date.now() - startedAt) / 1000);
+              if(isSingleScene)setSceneGenerationStatus(singleSceneNumber,'Berhasil dibuat ulang dan tersimpan di R2 ('+elapsed+' detik).','success');
               setImageStatus(isSingleScene ? 'Adegan ' + singleSceneNumber + ' berhasil dibuat ulang. Gambar lain tetap dipertahankan (' + elapsed + ' detik).' : isResume ? payload.images.length + ' adegan yang belum tersedia berhasil dilengkapi. Gambar sebelumnya tetap dipertahankan (' + elapsed + ' detik).' : payload.images.length + ' gambar berhasil dibuat oleh FLUX dan disimpan di R2 (' + elapsed + ' detik).');
               safeStorage.removeItem('whatif_active_image_job');
               safeStorage.setItem('whatif_last_image_job', jobId);
@@ -975,12 +1006,20 @@
                 : '';
               safeStorage.setItem('whatif_image_job_failed', 'true');
               resumeImageButton.hidden = false;
-              fail((payload.error || 'Pembuatan gambar gagal tanpa pesan kesalahan.') + sceneInfo + diagnostic);
+              const errorMessage=(payload.error || 'Pembuatan gambar gagal tanpa pesan kesalahan.') + sceneInfo;
+              if(isSingleScene)setSceneGenerationStatus(singleSceneNumber,'Gagal: '+errorMessage,'error');
+              fail(errorMessage + diagnostic);
               return;
             }
             const done = Array.isArray(payload.images) ? payload.images.length : 0;
             const total = Number.isFinite(Number(payload.total)) ? payload.total : '?';
-            setImageStatus('Gambar ' + done + ' dari ' + total + ' selesai. Apps Script sedang membuat gambar berikutnya...');
+            if(isSingleScene){
+              const elapsed=Math.round((Date.now()-startedAt)/1000);
+              setSceneGenerationStatus(singleSceneNumber,'FLUX sedang membuat gambar... ('+elapsed+' detik)','busy');
+              setImageStatus('Sedang membuat ulang gambar adegan '+singleSceneNumber+' melalui Cloudflare FLUX ('+elapsed+' detik).');
+            }else{
+              setImageStatus('Gambar ' + done + ' dari ' + total + ' selesai. Apps Script sedang membuat gambar berikutnya...');
+            }
             if(Date.now() - startedAt > 30 * 60 * 1000){
               fail('Batas waktu 30 menit tercapai. Periksa riwayat eksekusi Apps Script sebelum mencoba ulang.');
               return;
