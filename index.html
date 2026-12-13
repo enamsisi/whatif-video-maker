@@ -915,6 +915,7 @@
       const fail = (message) => {
         if(settled) return;
         settled = true;
+        if(isSingleScene)setSceneGenerationStatus(singleSceneNumber,'Gagal: '+message,'error');
         safeStorage.setItem('whatif_image_job_failed', 'true');
         resumeImageButton.hidden = isSingleScene;
         setImageStatus('GAGAL — ' + message);
