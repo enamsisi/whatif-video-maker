@@ -1,0 +1,111 @@
+name: WHAT IF FFmpeg Scene Motion
+run-name: WHATIF-MOTION-${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Unique scene motion job ID
+        required: true
+        type: string
+      scene_number:
+        description: Storyboard scene number
+        required: true
+        type: string
+      image_url:
+        description: Public R2 source image URL
+        required: true
+        type: string
+      duration:
+        description: Clip duration in seconds (1-12)
+        required: true
+        type: string
+      width:
+        description: Output width
+        required: true
+        type: string
+      height:
+        description: Output height
+        required: true
+        type: string
+      motion:
+        description: Camera motion preset
+        required: true
+        type: choice
+        options:
+          - zoom_in
+          - zoom_out
+          - pan_left
+          - pan_right
+          - drift
+      upload_url:
+        description: Short-lived signed R2 PUT URL
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whatif-motion-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate inputs
+        env:
+          IMAGE_URL: ${{ inputs.image_url }}
+          DURATION: ${{ inputs.duration }}
+          WIDTH: ${{ inputs.width }}
+          HEIGHT: ${{ inputs.height }}
+          MOTION: ${{ inputs.motion }}
+        run: |
+          python - <<'PY'
+          import os, urllib.parse
+          u=urllib.parse.urlparse(os.environ["IMAGE_URL"])
+          if u.scheme != "https" or not u.hostname or not u.hostname.endswith(".r2.dev"):
+              raise SystemExit("Source image must be an HTTPS Cloudflare R2 public URL")
+          if not (1 <= float(os.environ["DURATION"]) <= 12):
+              raise SystemExit("Duration must be between 1 and 12 seconds")
+          size=(os.environ["WIDTH"],os.environ["HEIGHT"])
+          if size not in [("720","1280"),("1280","720"),("900","900")]:
+              raise SystemExit("Unsupported output size")
+          if os.environ["MOTION"] not in ["zoom_in","zoom_out","pan_left","pan_right","drift"]:
+              raise SystemExit("Unsupported camera motion")
+          PY
+
+      - name: Download storyboard image
+        run: curl --fail --location --retry 3 "${{ inputs.image_url }}" --output source.jpg
+
+      - name: Render MP4 preview with FFmpeg
+        env:
+          DURATION: ${{ inputs.duration }}
+          WIDTH: ${{ inputs.width }}
+          HEIGHT: ${{ inputs.height }}
+          MOTION: ${{ inputs.motion }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          FRAMES=$(python -c "print(int(float('$DURATION')*24))")
+          case "$MOTION" in
+            zoom_in) Z="min(zoom+0.0009,1.07)"; X="iw/2-(iw/zoom/2)"; Y="ih/2-(ih/zoom/2)" ;;
+            zoom_out) Z="if(eq(on,1),1.07,max(zoom-0.0009,1.0))"; X="iw/2-(iw/zoom/2)"; Y="ih/2-(ih/zoom/2)" ;;
+            pan_left) Z="1.06"; X="(iw-iw/zoom)*(1-on/$FRAMES)"; Y="ih/2-(ih/zoom/2)" ;;
+            pan_right) Z="1.06"; X="(iw-iw/zoom)*on/$FRAMES"; Y="ih/2-(ih/zoom/2)" ;;
+            *) Z="min(zoom+0.00045,1.035)"; X="iw/2-(iw/zoom/2)+sin(on/35)*8"; Y="ih/2-(ih/zoom/2)+cos(on/42)*5" ;;
+          esac
+          ffmpeg -hide_banner -loglevel error -y -loop 1 -i source.jpg -t "$DURATION" \
+            -vf "scale=$((WIDTH*2)):$((HEIGHT*2)):force_original_aspect_ratio=increase,crop=$((WIDTH*2)):$((HEIGHT*2)),zoompan=z='$Z':x='$X':y='$Y':d=1:s=${WIDTH}x${HEIGHT}:fps=24,format=yuv420p" \
+            -an -c:v libx264 -preset veryfast -crf 22 -movflags +faststart preview.mp4
+          test -s preview.mp4
+          ffprobe -v error -show_entries format=duration -of default=nw=1 preview.mp4
+
+      - name: Upload preview to Cloudflare R2
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
+        run: |
+          curl --fail --silent --show-error --retry 2 \
+            -X PUT -H "Content-Type: video/mp4" --upload-file preview.mp4 "$UPLOAD_URL"
