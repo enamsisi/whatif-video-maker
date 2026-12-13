@@ -1314,7 +1314,7 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
         text: narration,
         speechMetadata: {
           style: "Bahasa Indonesia. " + delivery +
-            " Ucapkan semua kata dengan jelas dan alami. Jangan menambahkan kalimat, pembuka, penutup, atau komentar di luar naskah."
+            " Ucapkan semua kata dengan jelas dan alami. Beri jeda singkat yang alami sekitar setengah detik setiap berpindah paragraf, tanpa memutus frasa dalam satu paragraf. Jangan menambahkan kalimat, pembuka, penutup, atau komentar di luar naskah."
         }
       }]
     }],
@@ -1348,6 +1348,7 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
 
   // GenerateContent mengembalikan audio di candidates[].content.parts[].inlineData.data.
   let audioBase64 = "";
+  let audioMimeType = "";
   let finishReason = "";
   const candidates = Array.isArray(result.candidates) ? result.candidates : [];
   for (let i = 0; i < candidates.length; i++) {
@@ -1359,6 +1360,7 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
       const inlineData = parts[j] && (parts[j].inlineData || parts[j].inline_data);
       if (inlineData && inlineData.data) {
         audioBase64 = inlineData.data;
+        audioMimeType = String(inlineData.mimeType || inlineData.mime_type || "audio/pcm");
         break;
       }
     }
@@ -1376,8 +1378,12 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
     );
   }
 
-  const audioBytes = Utilities.base64Decode(audioBase64);
-  if (!audioBytes || !audioBytes.length) throw new Error("Data audio WAV dari Gemini kosong.");
+  const generatedAudioBytes = Utilities.base64Decode(audioBase64);
+  if (!generatedAudioBytes || !generatedAudioBytes.length) throw new Error("Data audio dari Gemini kosong.");
+
+  // Tambahkan keheningan sungguhan pada file WAV: 0,8 detik di awal dan 0,5 detik di akhir.
+  // Instruksi TTS di atas juga meminta jeda alami di antara paragraf.
+  const audioBytes = addVoiceoverPauses_(generatedAudioBytes, audioMimeType);
 
   // Catat perpindahan tahap berdasarkan respons nyata Gemini dan proses upload.
   CacheService.getScriptCache().put(VOICEOVER_CACHE_PREFIX + jobId, JSON.stringify({
@@ -1398,6 +1404,92 @@ function generateAndStoreVoiceOver_(narration, jobId, voiceStyle) {
     stage: "r2_uploaded", message: "Upload R2 mendapat respons sukses."
   }), 21600);
   return publicUrl;
+}
+
+
+function addVoiceoverPauses_(sourceBytes, mimeType) {
+  const bytes = sourceBytes.map(function (value) { return value & 255; });
+  const isWav = bytes.length >= 12 &&
+    String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF" &&
+    String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === "WAVE";
+
+  let sampleRate = 24000;
+  let channels = 1;
+  let bitsPerSample = 16;
+  let dataStart = 0;
+  let dataLength = bytes.length;
+  let dataSizeOffset = -1;
+  let header = [];
+
+  if (isWav) {
+    let offset = 12;
+    let formatFound = false;
+    while (offset + 8 <= bytes.length) {
+      const chunkId = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+      const chunkSize = (bytes[offset + 4] | (bytes[offset + 5] << 8) |
+        (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24)) >>> 0;
+      const chunkData = offset + 8;
+      if (chunkData + chunkSize > bytes.length) throw new Error("Struktur WAV dari Gemini tidak lengkap.");
+      if (chunkId === "fmt " && chunkSize >= 16) {
+        const audioFormat = bytes[chunkData] | (bytes[chunkData + 1] << 8);
+        channels = bytes[chunkData + 2] | (bytes[chunkData + 3] << 8);
+        sampleRate = (bytes[chunkData + 4] | (bytes[chunkData + 5] << 8) |
+          (bytes[chunkData + 6] << 16) | (bytes[chunkData + 7] << 24)) >>> 0;
+        bitsPerSample = bytes[chunkData + 14] | (bytes[chunkData + 15] << 8);
+        if (audioFormat !== 1) throw new Error("Format WAV Gemini bukan PCM standar; jeda audio tidak dapat ditambahkan dengan aman.");
+        formatFound = true;
+      }
+      if (chunkId === "data") {
+        dataStart = chunkData;
+        dataLength = chunkSize;
+        dataSizeOffset = offset + 4;
+        break;
+      }
+      offset = chunkData + chunkSize + (chunkSize % 2);
+    }
+    if (!formatFound || dataSizeOffset < 0) throw new Error("Header WAV Gemini tidak memiliki bagian PCM yang dikenali.");
+    header = bytes.slice(0, dataStart);
+  } else {
+    const rateMatch = String(mimeType || "").match(/rate=(\\d+)/i);
+    if (rateMatch) sampleRate = Number(rateMatch[1]);
+    // Gemini PCM TTS menggunakan audio PCM 16-bit; bila tidak ada metadata, gunakan 24 kHz mono.
+    if (!/^audio\\/(pcm|l16)/i.test(String(mimeType || "audio/pcm"))) {
+      throw new Error("Format audio Gemini tidak dikenali: " + mimeType);
+    }
+    header = [
+      82,73,70,70, 0,0,0,0, 87,65,86,69,
+      102,109,116,32, 16,0,0,0, 1,0, channels,0,
+      sampleRate & 255,(sampleRate >>> 8)&255,(sampleRate >>> 16)&255,(sampleRate >>> 24)&255,
+      (sampleRate*channels*bitsPerSample/8)&255,
+      ((sampleRate*channels*bitsPerSample/8)>>>8)&255,
+      ((sampleRate*channels*bitsPerSample/8)>>>16)&255,
+      ((sampleRate*channels*bitsPerSample/8)>>>24)&255,
+      (channels*bitsPerSample/8)&255,0,bitsPerSample,0,
+      100,97,116,97, 0,0,0,0
+    ];
+    dataSizeOffset = 40;
+  }
+
+  if (bitsPerSample !== 16 || !sampleRate || !channels) {
+    throw new Error("Format audio tidak didukung untuk penambahan jeda (diperlukan PCM 16-bit).");
+  }
+  const frameBytes = channels * bitsPerSample / 8;
+  const leadingLength = Math.round(sampleRate * 0.8) * frameBytes;
+  const trailingLength = Math.round(sampleRate * 0.5) * frameBytes;
+  const leading = new Array(leadingLength).fill(0);
+  const trailing = new Array(trailingLength).fill(0);
+  const audioData = bytes.slice(dataStart, dataStart + dataLength);
+  const result = header.concat(leading, audioData, trailing, bytes.slice(dataStart + dataLength));
+  const newDataLength = dataLength + leadingLength + trailingLength;
+  const writeUint32 = function (array, index, value) {
+    array[index] = value & 255;
+    array[index + 1] = (value >>> 8) & 255;
+    array[index + 2] = (value >>> 16) & 255;
+    array[index + 3] = (value >>> 24) & 255;
+  };
+  writeUint32(result, dataSizeOffset, newDataLength);
+  writeUint32(result, 4, result.length - 8);
+  return result.map(function (value) { return value > 127 ? value - 256 : value; });
 }
 
 function uploadBytesToR2_(payload, objectKey, contentType) {
