@@ -629,6 +629,18 @@
           missing.textContent = 'Gambar belum tersedia untuk adegan ini.';
           card.append(missing);
         }
+        const motionTools=document.createElement('div');
+        motionTools.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid #393d44;display:grid;gap:8px';
+        const motionSelect=document.createElement('select');
+        motionSelect.style.cssText='padding:8px;font-size:.85rem';
+        [['zoom_in','Zoom mendekat'],['zoom_out','Zoom menjauh'],['pan_left','Geser kiri'],['pan_right','Geser kanan'],['drift','Gerak lembut']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;motionSelect.appendChild(option);});
+        const motionButton=document.createElement('button');motionButton.type='button';motionButton.className='secondary';motionButton.textContent='Buat preview animasi gratis';
+        const motionStatus=document.createElement('div');motionStatus.className='review-small';motionStatus.textContent='FFmpeg · preview 5 detik';
+        const clips=safeJsonParse(safeStorage.getItem('whatif_motion_clips')||'{}',{});
+        const clipPreview=document.createElement('video');clipPreview.controls=true;clipPreview.playsInline=true;clipPreview.preload='metadata';clipPreview.style.cssText='display:none;width:100%;margin-top:8px;border-radius:8px;background:#101215';
+        const priorClip=clips[String(sceneNumber)];if(priorClip&&priorClip.url){clipPreview.src=priorClip.url;clipPreview.style.display='block';motionStatus.textContent='Preview animasi tersimpan di R2.';motionButton.textContent='Generate ulang animasi';}
+        motionButton.addEventListener('click',()=>startSceneMotion(sceneNumber,url,5,motionSelect.value,motionButton,motionStatus,clipPreview));
+        motionTools.append(motionSelect,motionButton,motionStatus,clipPreview);card.appendChild(motionTools);
         const regenerate=document.createElement('button');
         regenerate.type='button';
         regenerate.className='secondary';
@@ -645,6 +657,38 @@
         gallery.appendChild(card);
       });
       if(typeof reviewState!=='undefined'&&reviewState.subtitleCues.length)renderReview();
+    }
+    function motionJsonp(params){return new Promise((resolve,reject)=>{
+      const callback='__whatifMotion_'+Date.now()+'_'+Math.floor(Math.random()*100000),script=document.createElement('script');let done=false;
+      const cleanup=()=>{if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callback];}catch(_){window[callback]=undefined;}};
+      const timer=setTimeout(()=>{if(done)return;done=true;cleanup();reject(new Error('Waktu tunggu Apps Script habis.'));},30000);
+      window[callback]=data=>{if(done)return;done=true;clearTimeout(timer);cleanup();resolve(data);};
+      script.onerror=()=>{if(done)return;done=true;clearTimeout(timer);cleanup();reject(new Error('Tidak dapat menghubungi Apps Script.'));};
+      params.callback=callback;params._=String(Date.now());script.src=IMAGE_BACKEND_URL+'?'+new URLSearchParams(params).toString();document.head.appendChild(script);
+    });}
+    async function startSceneMotion(sceneNumber,imageUrl,duration,motion,button,statusElement,videoElement){
+      if(!imageUrl){statusElement.textContent='Gambar adegan belum tersedia.';return;}
+      const original=button.textContent;button.disabled=true;button.textContent='Menyiapkan FFmpeg…';statusElement.textContent='Mengirim pekerjaan ke GitHub Actions…';statusElement.classList.add('busy');
+      const jobId='motion_'+sceneNumber+'_'+Date.now();
+      try{
+        const format=$('format').value,width=format==='16:9'?1280:format==='1:1'?900:720,height=format==='16:9'?720:format==='1:1'?900:1280;
+        const accepted=await motionJsonp({action:'motionStart',jobId,sceneNumber:String(sceneNumber),imageUrl,duration:String(duration),width:String(width),height:String(height),motion});
+        if(!accepted||accepted.ok!==true)throw new Error(accepted&&accepted.error?accepted.error:'Apps Script menolak pekerjaan animasi.');
+        const began=Date.now();statusElement.textContent='Antrean diterima. Menunggu FFmpeg…';
+        while(Date.now()-began<600000){
+          await new Promise(resolve=>setTimeout(resolve,4000));
+          const result=await motionJsonp({action:'motionStatus',jobId});
+          if(result&&result.status==='completed'&&result.clip_url){
+            videoElement.src=result.clip_url;videoElement.style.display='block';videoElement.load();
+            const all=safeJsonParse(safeStorage.getItem('whatif_motion_clips')||'{}',{});all[String(sceneNumber)]={url:result.clip_url,jobId,motion,updatedAt:new Date().toISOString()};safeStorage.setItem('whatif_motion_clips',JSON.stringify(all));
+            statusElement.textContent='Preview selesai dan tersimpan di R2.';button.textContent='Generate ulang animasi';return;
+          }
+          if(!result||result.ok===false||result.status==='failed')throw new Error(result&&result.error?result.error:'FFmpeg gagal membuat preview.');
+          statusElement.textContent=result.message||'FFmpeg sedang merender adegan '+sceneNumber+'…';
+        }
+        throw new Error('Batas waktu 10 menit tercapai. Periksa riwayat GitHub Actions.');
+      }catch(error){statusElement.textContent='GAGAL — '+(error&&error.message?error.message:String(error));button.textContent=original;}
+      finally{button.disabled=false;statusElement.classList.remove('busy');}
     }
     function restoreSavedVoiceOver() {
       const savedVoiceUrl = safeStorage.getItem('whatif_last_voice_url');
