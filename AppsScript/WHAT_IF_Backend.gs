@@ -1450,10 +1450,10 @@ function addVoiceoverPauses_(sourceBytes, mimeType) {
     if (!formatFound || dataSizeOffset < 0) throw new Error("Header WAV Gemini tidak memiliki bagian PCM yang dikenali.");
     header = bytes.slice(0, dataStart);
   } else {
-    const rateMatch = String(mimeType || "").match(/rate=(\\d+)/i);
+    const rateMatch = String(mimeType || "").match(/rate=(\d+)/i);
     if (rateMatch) sampleRate = Number(rateMatch[1]);
     // Gemini PCM TTS menggunakan audio PCM 16-bit; bila tidak ada metadata, gunakan 24 kHz mono.
-    if (!/^audio\\/(pcm|l16)/i.test(String(mimeType || "audio/pcm"))) {
+    if (!/^audio\/(pcm|l16)/i.test(String(mimeType || "audio/pcm"))) {
       throw new Error("Format audio Gemini tidak dikenali: " + mimeType);
     }
     header = [
