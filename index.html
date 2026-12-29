@@ -1614,7 +1614,8 @@
       let lines=makeLines();
       while(lines.length>3&&fontSize>23){fontSize-=2;lines=makeLines();}
       const lineHeight=fontSize*1.22,boxHeight=lines.length*lineHeight+padY*2;
-      const boxWidth=maxWidth,x=(w-boxWidth)/2,y=h-boxHeight-Math.max(44,h*.055);
+      const bottomSafeArea=h>w?Math.max(44,h*.15):Math.max(44,h*.055);
+      const boxWidth=maxWidth,x=(w-boxWidth)/2,y=h-boxHeight-bottomSafeArea;
       ctx.fillStyle='rgba(12,16,22,0.78)';
       ctx.fillRect(x,y,boxWidth,boxHeight);
       ctx.textAlign='center';ctx.textBaseline='middle';
