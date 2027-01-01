@@ -1648,7 +1648,7 @@ function releaseTranscriptionDispatchSlot_(jobId) {
     const slotKey = "whatif_transcription_slot_" + jobId;
     // Slot hanya boleh dikembalikan sekali untuk setiap job.
     if (!cache.get(slotKey)) return false;
-    const countKey = "whatif_transcription_dispatch_hour";
+    const countKey = "whatif_transcription_dispatch_hour_v2";
     const count = Number(cache.get(countKey) || 0);
     cache.put(countKey, String(Math.max(0, count - 1)), 3600);
     cache.remove(slotKey);
@@ -1683,7 +1683,7 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) throw new Error("Antrean transkripsi sedang sibuk. Coba lagi sebentar.");
   try {
-    const countKey = "whatif_transcription_dispatch_hour";
+    const countKey = "whatif_transcription_dispatch_hour_v2";
     const count = Number(cache.get(countKey) || 0);
     if (count >= 5) throw new Error("Batas keamanan tercapai: maksimal 5 transkripsi per jam. Coba lagi nanti.");
     cache.put(countKey, String(count + 1), 3600);
