@@ -1,4 +1,6 @@
 const MODEL = "gemini-3.5-flash-lite";
+// Satu sumber pedoman gaya untuk semua gambar; tidak ditulis sebagai isi storyboard per adegan.
+const IMAGE_STYLE_GUIDE = "Refined 2D editorial educational illustration for a vintage illustrated knowledge book; clean confident ink outlines; accurate natural proportions; consistent line weight and detail level; carefully controlled rich colors; subtle 2D shading; warm gentle lighting; softly textured aged yellowish-cream paper background. Clearly illustrated, never photorealistic and never 3D.";
 const STORYBOARD_CACHE_PREFIX = "whatif_storyboard_job_";
 const GROUPING_CACHE_PREFIX = "whatif_grouping_job_";
 const VOICEOVER_CACHE_PREFIX = "whatif_voiceover_job_";
@@ -790,7 +792,7 @@ function generateGroupedStoryboard_(groups, format, resolution) {
     "Untuk penjelasan ilmiah yang abstrak, gunakan diagram sederhana hanya jika diperlukan. Sebutkan bentuk diagram dan elemen yang terlihat secara spesifik; jangan memakai simbol abstrak sebagai pengganti adegan konkret jika narasi sebenarnya menggambarkan kejadian nyata.",
     "HINDARI: kata-kata kabur seperti 'dramatis', 'chaotic', 'spektakuler', 'interaksi kompleks', atau 'suasana penuh energi' tanpa menjelaskan apa yang benar-benar terlihat. Jangan menulis istilah teknis gaya render seperti 3D, clay, smooth material, pastel lighting, safe zone, atau prompt kamera.",
     "Jangan mengarang tokoh, objek, aktivitas, tulisan, angka, lokasi, atau akibat yang tidak didukung kelompok narasi. Jangan menghilangkan unsur penting yang disebutkan secara eksplisit.",
-    "GAYA VISUAL GLOBAL: ilustrasi editorial edukasi 2D bergaya buku pengetahuan vintage; garis tinta tegas, anatomi dan proporsi wajar, warna kaya tetapi terkendali, bayangan 2D sederhana, cahaya hangat, latar kertas krem kekuningan bertekstur halus. Bukan foto dan bukan 3D. Terapkan gaya ini tanpa mengulang uraian gaya panjang di setiap adegan.",
+    "GAYA VISUAL GLOBAL (pedoman sistem, bukan isi adegan): " + IMAGE_STYLE_GUIDE + " Gunakan pedoman yang sama persis untuk semua gambar dalam satu video.",
     "KOMPOSISI: satu ilustrasi utuh, satu fokus utama, sudut pandang mudah dipahami. Sisakan ruang bawah yang relatif tenang untuk subtitle. " + safeArea,
     "FORMAT VIDEO: " + format + ", resolusi " + resolution + ".",
     "OUTPUT: keluarkan HANYA JSON valid berupa array dengan jumlah item tepat sama dengan jumlah kelompok, urutan sama, dan bentuk [{\"scene\":1,\"visual\":\"deskripsi adegan konkret dalam Bahasa Indonesia\"}]. Deskripsi visual cukup 2–4 kalimat langsung. Jangan sertakan SEGMENT_VO di JSON.",
@@ -931,8 +933,8 @@ function optimizeFluxPrompt_(scene, format) {
     "- Translate the storyboard into a literal, drawable scene. Preserve the described person, clothing, place, action, visible objects, and their positions. Do not replace a concrete event with a generic icon, abstract symbol, trophy, or decorative composition.",
     "- Keep the image prompt focused on the actual scene. Do not add cinematic spectacle, extra characters, extra props, or background events that are not in the storyboard.",
     "- Write natural, direct English visual description. Keep it concise and under 1300 characters.",
-    "FIXED ART DIRECTION — preserve this style in every image:",
-    "A refined 2D editorial educational illustration for a vintage illustrated knowledge book. Clean confident ink outlines, accurate natural proportions, carefully controlled rich colors, subtle 2D shading, warm gentle lighting, and a softly textured aged yellowish-cream paper background. Clearly illustrated, not photorealistic, not 3D.",
+    "FIXED ART DIRECTION — this is a system-level style lock, identical for every scene in the video:",
+    IMAGE_STYLE_GUIDE,
     "COMPOSITION:",
     layout,
     "Create one complete, static illustration. Keep the main subject clearly centered and visually dominant. No decorative lettering, random text, logos, or watermarks.",
