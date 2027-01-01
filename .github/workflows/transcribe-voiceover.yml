@@ -38,7 +38,9 @@ jobs:
   transcribe:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     needs: validate
-    runs-on: ubuntu-latest
+    # PyAV 14.4.0 is not compatible with the newer FFmpeg headers on ubuntu-latest.
+    # Use the Ubuntu 22.04 runner (FFmpeg 4.4) for a compatible build environment.
+    runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
       - name: Checkout repository
