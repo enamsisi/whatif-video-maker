@@ -1323,7 +1323,7 @@
         const lastIndex=indices.length?indices[indices.length-1]:-1;
         const first=firstIndex>=0?cues[firstIndex]:null;
         const last=lastIndex>=0?cues[lastIndex]:null;
-        const text=indices.map(function(i){return cues[i]&&cues[i].text||'';}).join(' ').replace(/\\s+/g,' ').trim();
+        const text=indices.map(function(i){return cues[i]&&cues[i].text||'';}).join(' ').replace(/\s+/g,' ').trim();
         const startTime=first?Number(first.start):0;
         const endTime=last?Number(last.end):0;
         const segmentVo=typeof group.editedText==='string'?group.editedText:text;
@@ -1419,12 +1419,12 @@
         const indices=Array.isArray(group.cueIndices)?group.cueIndices:[];
         const cues=indices.map(index=>reviewState.subtitleCues[index]).filter(Boolean);
         if(!cues.length)return;
-        const original=cues.map(cue=>String(cue.text||'').trim()).join(' ').replace(/\\s+/g,' ').trim();
-        const edited=typeof group.editedText==='string'?group.editedText.replace(/\\s+/g,' ').trim():original;
+        const original=cues.map(cue=>String(cue.text||'').trim()).join(' ').replace(/\s+/g,' ').trim();
+        const edited=typeof group.editedText==='string'?group.editedText.replace(/\s+/g,' ').trim():original;
         let parts=cues.map(cue=>String(cue.text||'').trim());
         if(edited!==original){
-          const words=edited.split(/\\s+/).filter(Boolean);
-          const weights=cues.map(cue=>Math.max(1,String(cue.text||'').trim().split(/\\s+/).filter(Boolean).length));
+          const words=edited.split(/\s+/).filter(Boolean);
+          const weights=cues.map(cue=>Math.max(1,String(cue.text||'').trim().split(/\s+/).filter(Boolean).length));
           const totalWeight=weights.reduce((sum,value)=>sum+value,0)||cues.length;
           let consumed=0,weightBefore=0;
           parts=cues.map((cue,index)=>{
@@ -1644,7 +1644,7 @@
       let fontSize=Math.max(25,Math.min(38,w*.048));
       const makeLines=()=>{
         ctx.font='700 '+fontSize+'px Arial, sans-serif';
-        const words=String(text).split(/\\s+/),lines=[];let line='';
+        const words=String(text).split(/\s+/),lines=[];let line='';
         for(const word of words){
           const test=line?line+' '+word:word;
           if(ctx.measureText(test).width>maxWidth-padX*2&&line){lines.push(line);line=word;}else line=test;
