@@ -780,23 +780,28 @@ function generateGroupedStoryboard_(groups, format, resolution) {
     return { scene: index + 1, start: start, end: end, duration: end - start, text: text };
   });
   const prompt = [
-    "Buat storyboard video edukasi WHAT IF berdasarkan kelompok timestamp voice-over yang sudah ditetapkan.",
-    "WAJIB menghasilkan tepat satu unit storyboard untuk setiap kelompok. Jangan menggabungkan, memecah, mengurutkan ulang, atau menghilangkan kelompok.",
-    "Teks narasi tiap kelompok harus dipertahankan persis sebagai SEGMENT_VO. Jangan parafrasekan.",
-    "Setiap gambar adalah Minimalist 3D Illustration bergaya edukasi, komposisi vertikal sesuai format, bentuk sederhana dan bersih, pencahayaan lembut, material dan warna objek jelas, latar tidak ramai. Sudut pandang orang ketiga; narator hanya berupa voice-over dan tidak tampil sebagai karakter. Gambar diam, tanpa gerakan kamera, bukan foto, bukan kolase, bukan panel.",
-    "Narator hanya suara dan tidak muncul sebagai karakter. Jangan tambahkan fakta, objek, angka, atau akibat yang tidak didukung narasi.",
-    "Buat instruksi visual konkret: subjek utama, objek yang terlihat, tindakan/kondisi, posisi, hubungan antarobjek, dan detail penting.",
-    "Gunakan satu ilustrasi yang paling menjelaskan kelompok narasi. Tidak perlu gerakan kamera.",
-    "Format " + format + ", resolusi " + resolution + ". " + safeArea,
-    "Keluarkan HANYA JSON valid berupa array: [{\"scene\":1,\"visual\":\"deskripsi visual rinci\"}].",
-    "KELOMPOK TIMESTAMP: " + JSON.stringify(normalized)
+    "Kamu adalah penulis storyboard visual untuk video edukasi. Tugasmu menerjemahkan SETIAP KELOMPOK NARASI menjadi satu adegan gambar yang konkret dan mudah dibayangkan.",
+    "SUMBER ADEGAN: gunakan hanya isi kelompok yang sedang dikerjakan. Kelompok adalah hasil pengelompokan timestamp yang sudah ditetapkan editor. Jangan menggabungkan isi kelompok lain, jangan memecah satu kelompok menjadi beberapa gambar, dan jangan membuat adegan baru untuk mengisi durasi.",
+    "SATU KELOMPOK = SATU MOMEN YANG BISA DIGAMBAR: tulis satu kejadian diam pada satu tempat dan satu waktu. Pilih momen paling jelas yang mewakili kelompok tersebut.",
+    "JELASKAN ADEGAN SECARA LANGSUNG: sebutkan siapa atau apa yang terlihat; sedang melakukan apa atau dalam kondisi apa; berada di mana; benda apa yang terlihat; dan bagaimana posisi serta hubungan antarobjek. Gunakan kata benda dan kata kerja sehari-hari yang spesifik.",
+    "Jika narasi menyebut manusia atau tindakan manusia, tampilkan orang yang relevan sedang melakukan tindakan itu. Gambarkan manusia berpakaian lengkap dan wajar sesuai tempat/aktivitas, misalnya kaus atau kemeja, celana, dan alas kaki bila sesuai. Jelaskan pakaian secara singkat; jangan tampilkan manusia telanjang atau tanpa busana.",
+    "Jika narasi menyebut lokasi atau lingkungan tertentu, tampilkan petunjuk tempat yang membuatnya mudah dikenali. Jika menyebut benda tertentu, gambarkan benda itu secara literal dan jangan menggantinya dengan ikon atau simbol generik.",
+    "Untuk humor atau perumpamaan, gambarkan adegan yang benar-benar dimaksud oleh narasi. Jangan mengubah kiasan menjadi kejadian faktual. Jika perumpamaan sulit digambar secara harfiah, gunakan satu ilustrasi yang jelas menyampaikan maksudnya tanpa menambahkan kejadian baru.",
+    "Untuk penjelasan ilmiah yang abstrak, gunakan diagram sederhana hanya jika diperlukan. Sebutkan bentuk diagram dan elemen yang terlihat secara spesifik; jangan memakai simbol abstrak sebagai pengganti adegan konkret jika narasi sebenarnya menggambarkan kejadian nyata.",
+    "HINDARI: kata-kata kabur seperti 'dramatis', 'chaotic', 'spektakuler', 'interaksi kompleks', atau 'suasana penuh energi' tanpa menjelaskan apa yang benar-benar terlihat. Jangan menulis istilah teknis gaya render seperti 3D, clay, smooth material, pastel lighting, safe zone, atau prompt kamera.",
+    "Jangan mengarang tokoh, objek, aktivitas, tulisan, angka, lokasi, atau akibat yang tidak didukung kelompok narasi. Jangan menghilangkan unsur penting yang disebutkan secara eksplisit.",
+    "GAYA VISUAL GLOBAL: ilustrasi editorial edukasi 2D bergaya buku pengetahuan vintage; garis tinta tegas, anatomi dan proporsi wajar, warna kaya tetapi terkendali, bayangan 2D sederhana, cahaya hangat, latar kertas krem kekuningan bertekstur halus. Bukan foto dan bukan 3D. Terapkan gaya ini tanpa mengulang uraian gaya panjang di setiap adegan.",
+    "KOMPOSISI: satu ilustrasi utuh, satu fokus utama, sudut pandang mudah dipahami. Sisakan ruang bawah yang relatif tenang untuk subtitle. " + safeArea,
+    "FORMAT VIDEO: " + format + ", resolusi " + resolution + ".",
+    "OUTPUT: keluarkan HANYA JSON valid berupa array dengan jumlah item tepat sama dengan jumlah kelompok, urutan sama, dan bentuk [{\"scene\":1,\"visual\":\"deskripsi adegan konkret dalam Bahasa Indonesia\"}]. Deskripsi visual cukup 2–4 kalimat langsung. Jangan sertakan SEGMENT_VO di JSON.",
+    "KELOMPOK TIMESTAMP (gunakan teks ini sebagai dasar adegan, jangan ubah): " + JSON.stringify(normalized)
   ].join("\n\n");
   const apiKey = getScriptProperty_("GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_API_KEY belum tersimpan untuk storyboard.");
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
   const response = UrlFetchApp.fetch(url, {
     method: "post", contentType: "application/json", headers: { "x-goog-api-key": apiKey },
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.45, maxOutputTokens: 7000 } }),
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.25, maxOutputTokens: 7000 } }),
     muteHttpExceptions: true
   });
   const data = JSON.parse(response.getContentText() || "{}");
@@ -818,7 +823,6 @@ function generateGroupedStoryboard_(groups, format, resolution) {
     ].join("\n");
   }).join("\n\n");
 }
-
 function parseStoryboardScenes_(storyboard) {
   const text = String(storyboard || "").replace(/\r/g, "");
   const matches = text.match(/(?:^|\n)\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\|\s*DURASI\s*:[^\n]*(?:\n|$)[\s\S]*?(?=\n\s*(?:GAMBAR|ADEGAN)\s+\d+\s*\||$)/gi) || [];
@@ -923,6 +927,9 @@ function optimizeFluxPrompt_(scene, format) {
     "- Do not invent, replace, omit, embellish, or reinterpret scene content. Never turn one scene into a comic, storyboard page, collage, grid, or multiple panels.",
     "- Do not include narration, voice-over, scene labels, field names, explanations, or meta-instructions in the final prompt.",
     "- If a detail is ambiguous, choose the most literal interpretation supported by the storyboard; do not add assumptions.",
+    "- If a person is explicitly present or clearly required by the described action, show that person fully clothed in ordinary context-appropriate clothing. Never depict a person nude, topless, or without clothing. Do not add people when the storyboard does not call for them.",
+    "- Translate the storyboard into a literal, drawable scene. Preserve the described person, clothing, place, action, visible objects, and their positions. Do not replace a concrete event with a generic icon, abstract symbol, trophy, or decorative composition.",
+    "- Keep the image prompt focused on the actual scene. Do not add cinematic spectacle, extra characters, extra props, or background events that are not in the storyboard.",
     "- Write natural, direct English visual description. Keep it concise and under 1300 characters.",
     "FIXED ART DIRECTION — preserve this style in every image:",
     "A refined 2D editorial educational illustration for a vintage illustrated knowledge book. Clean confident ink outlines, accurate natural proportions, carefully controlled rich colors, subtle 2D shading, warm gentle lighting, and a softly textured aged yellowish-cream paper background. Clearly illustrated, not photorealistic, not 3D.",
