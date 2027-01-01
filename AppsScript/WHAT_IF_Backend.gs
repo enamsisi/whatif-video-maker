@@ -1675,6 +1675,8 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
         String(item.display_title || "") === "Transcribe VO " + jobId
       );
       if (existingRun && (existingRun.status !== "completed" || existingRun.conclusion === "success")) return;
+      // Jika dispatch lama gagal atau tidak pernah muncul sebagai run, kembalikan slot lamanya.
+      releaseTranscriptionDispatchSlot_(jobId);
       cache.remove(jobKey);
     }
   }
