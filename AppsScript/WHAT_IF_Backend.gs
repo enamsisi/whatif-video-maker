@@ -1700,7 +1700,9 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
       });
     } catch (error) {
       cache.put(jobKey, JSON.stringify({ ok: false, status: "failed", jobId: jobId, error: error.message || "GitHub gagal menerima pekerjaan transkripsi." }), 21600);
-      releaseTranscriptionDispatchSlot_(jobId);
+      // Lock script masih dipegang fungsi ini; rollback langsung tanpa mengambil lock kedua.
+      cache.put(countKey, String(Math.max(0, count)), 3600);
+      cache.remove("whatif_transcription_slot_" + jobId);
       throw error;
     }
   } finally {
