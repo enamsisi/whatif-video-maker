@@ -1431,7 +1431,7 @@
     });
     $('transcribeVoice').addEventListener('click',()=>{
       const button=$('transcribeVoice');
-      const showTranscriptionStatus=message=>{const el=$('transcriptionStatus');if(el)el.textContent=message;reviewStatus(message);};
+      const showTranscriptionStatus=(message,ok=false)=>{const el=$('transcriptionStatus');if(el)el.textContent=message;reviewStatus(message,ok);};
       const audioUrl=safeStorage.getItem('whatif_last_voice_url');
       const jobId=safeStorage.getItem('whatif_last_voice_job') || (audioUrl&&((audioUrl.match(/[?&]v=([^&]+)/)||[])[1]||''));
       if(!audioUrl||!jobId){showTranscriptionStatus('Voice-over terakhir belum ditemukan. Buat voice-over terlebih dahulu.');return;}
