@@ -1414,8 +1414,11 @@
     }
     function updateReviewPreview(){
       const audio=$('reviewAudio');if(!audio)return;const t=audio.currentTime||0;
-      const cue=reviewState.subtitleCues.find(x=>t>=x.start&&t<x.end);$('reviewPreviewSubtitle').textContent=cue?cue.text:'—';
-      const ordered=reviewState.scenes.slice().sort((a,b)=>Number(a.start||0)-Number(b.start||0));let active=ordered[0];
+      syncReviewSceneRows();
+      const ordered=reviewState.scenes.slice().sort((a,b)=>Number(a.start||0)-Number(b.start||0));
+      const activeSubtitle=ordered.find(item=>t>=Number(item.start||0)&&t<Number(item.end||0));
+      $('reviewPreviewSubtitle').textContent=activeSubtitle?String(activeSubtitle.segmentVo||'').trim():'—';
+      let active=ordered[0];
       for(const item of ordered){if(t>=Number(item.start||0))active=item;else break;}
       if(active){const imgs=safeJsonParse(safeStorage.getItem('whatif_last_images')||'[]',[]),img=imgs.find(x=>Number(x.scene)===Number(active.imageScene));const url=img&&(img.public_url||img.background_url);if(url&&$('reviewPreviewImage').src!==url)$('reviewPreviewImage').src=url;$('reviewPreviewScene').textContent='Adegan '+active.scene+' · Gambar '+active.imageScene;}
     }
@@ -1773,7 +1776,10 @@
         const audioDuration=audioElement.duration;if(!Number.isFinite(audioDuration)||audioDuration<=0)throw new Error('Durasi voice-over tidak terbaca.');
         $('renderStatus').textContent='Menyesuaikan durasi adegan dan subtitle dengan panjang voice-over...';
         timeline.sort((a,b)=>a.start-b.start);if(timeline.length){for(let i=0;i<timeline.length;i++){timeline[i].start=Math.min(audioDuration-.05,Math.max(0,timeline[i].start));timeline[i].end=Math.min(audioDuration,Math.max(timeline[i].start+.05,timeline[i].end||timeline[i].start+.25));if(i>0)timeline[i].start=Math.max(timeline[i-1].start,timeline[i].start);timeline[i].end=Math.max(timeline[i].start+.05,timeline[i].end);}timeline.forEach(item=>{item.duration=Math.max(.05,item.end-item.start);});}
-        assemblyState.subtitleCues=reviewState.subtitleCues.map(x=>({start:Math.max(0,Number(x.start)||0),end:Math.min(audioDuration,Math.max(Number(x.start)+.05,Number(x.end)||Number(x.start)+.25)),text:String(x.text||'').trim()})).filter(x=>x.text&&x.end>x.start);
+        // Use the reviewed group text, not the original Whisper phrase text.
+        // Each edited group becomes one subtitle cue spanning its group's timestamp range.
+        syncReviewSceneRows();
+        assemblyState.subtitleCues=reviewState.scenes.map(scene=>({start:Math.max(0,Number(scene.start)||0),end:Math.min(audioDuration,Math.max(Number(scene.start)+.05,Number(scene.end)||Number(scene.start)+.25)),text:String(scene.segmentVo||'').trim()})).filter(x=>x.text&&x.end>x.start);
         const canvas=$('assemblyCanvas'),stream=canvas.captureStream(12),audioStream=audioElement.captureStream?audioElement.captureStream():audioElement.mozCaptureStream?.();
         if(!audioStream||!audioStream.getAudioTracks().length)throw new Error('Browser tidak dapat mengambil audio. Gunakan Chrome desktop.');
         audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
