@@ -1640,6 +1640,24 @@ function validateTranscriptionAudioUrl_(audioUrl, jobId) {
   if (version && version !== jobId) throw new Error("ID pekerjaan tidak cocok dengan file voice-over.");
 }
 
+function releaseTranscriptionDispatchSlot_(jobId) {
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return false;
+  try {
+    const slotKey = "whatif_transcription_slot_" + jobId;
+    // Slot hanya boleh dikembalikan sekali untuk setiap job.
+    if (!cache.get(slotKey)) return false;
+    const countKey = "whatif_transcription_dispatch_hour";
+    const count = Number(cache.get(countKey) || 0);
+    cache.put(countKey, String(Math.max(0, count - 1)), 3600);
+    cache.remove(slotKey);
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function startTranscriptionWorkflow_(jobId, audioUrl) {
   const cache = CacheService.getScriptCache();
   const jobKey = TRANSCRIPTION_CACHE_PREFIX + jobId;
@@ -1667,6 +1685,8 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
     const count = Number(cache.get(countKey) || 0);
     if (count >= 5) throw new Error("Batas keamanan tercapai: maksimal 5 transkripsi per jam. Coba lagi nanti.");
     cache.put(countKey, String(count + 1), 3600);
+    // Tandai slot per job agar bisa dikembalikan tepat satu kali bila workflow gagal.
+    cache.put("whatif_transcription_slot_" + jobId, "reserved", 3600);
     cache.put(jobKey, JSON.stringify({ ok: true, status: "queued", jobId: jobId, startedAt: new Date().toISOString() }), 21600);
     const payload = {
       ref: "main",
@@ -1680,7 +1700,7 @@ function startTranscriptionWorkflow_(jobId, audioUrl) {
       });
     } catch (error) {
       cache.put(jobKey, JSON.stringify({ ok: false, status: "failed", jobId: jobId, error: error.message || "GitHub gagal menerima pekerjaan transkripsi." }), 21600);
-      cache.put(countKey, String(Math.max(0, count)), 3600);
+      releaseTranscriptionDispatchSlot_(jobId);
       throw error;
     }
   } finally {
@@ -1710,6 +1730,7 @@ function getTranscriptionStatus_(jobId) {
   if (!run) {
     const started = Date.parse(job.startedAt || "");
     if (started && Date.now() - started > 15 * 60 * 1000) {
+      releaseTranscriptionDispatchSlot_(jobId);
       return { ok: false, status: "failed", error: "GitHub tidak menemukan proses transkripsi setelah 15 menit. Coba jalankan ulang." };
     }
     return { ok: true, status: "queued", jobId: jobId, message: "Menunggu GitHub Actions memulai Whisper..." };
@@ -1718,7 +1739,13 @@ function getTranscriptionStatus_(jobId) {
     return { ok: true, status: run.status === "queued" ? "queued" : "in_progress", jobId: jobId, runId: run.id, runUrl: run.html_url || "", message: "Whisper sedang memproses voice-over di GitHub Actions (Run #" + run.id + ")." };
   }
   if (run.conclusion !== "success") {
-    return { ok: false, status: "failed", jobId: jobId, error: "Proses Whisper berakhir dengan status " + String(run.conclusion || "unknown") + ". Buka riwayat GitHub Actions untuk detail." };
+    // Kegagalan/cancel pada workflow tidak boleh menghabiskan jatah transkripsi.
+    releaseTranscriptionDispatchSlot_(jobId);
+    cache.put(jobKey, JSON.stringify({
+      ok: false, status: "failed", jobId: jobId, runId: run.id,
+      error: "Proses Whisper berakhir dengan status " + String(run.conclusion || "unknown") + ". Jatah transkripsi dikembalikan. Buka riwayat GitHub Actions untuk detail."
+    }), 21600);
+    return { ok: false, status: "failed", jobId: jobId, error: "Proses Whisper berakhir dengan status " + String(run.conclusion || "unknown") + ". Jatah transkripsi dikembalikan. Buka riwayat GitHub Actions untuk detail." };
   }
   const artifactsResponse = githubApiRequest_("/repos/enamsisi/whatif-video-maker/actions/runs/" + run.id + "/artifacts");
   const artifacts = (JSON.parse(artifactsResponse.getContentText()).artifacts || []);
